@@ -63,7 +63,8 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 
 ### Fase 5 — Devnet pubblica e preparazione all'audit
 - Deploy su devnet con keypair di sviluppo, keeper di test e documentazione per gli auditor (skill `tob-audit-prep-assistant`), freeze del codice.
-- **Stop.** Il passo successivo (audit indipendente, bug bounty, parere legale, eventuale mainnet) richiede la tua approvazione esplicita.
+- Controlli compensativi di ADR 0006 (audit interno finale in una sessione nuova, tetti sui depositi, bug bounty).
+- **Stop.** Il mainnet richiede la tua approvazione esplicita, data al momento. Resta consigliato un parere legale.
 
 ### Dopo l'MVP
 `jar_sell` (SELL condizionale), servizi al 3% sui token esterni, adattatori per locker di terze parti, routing Jupiter.

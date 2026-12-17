@@ -24,7 +24,7 @@
 | M1-01 | **Alta** | Corretto | Una transfer fee modificabile permette all'autorità del token di confiscare i token bloccati |
 | M1-02 | **Media** | Corretto | Un admin compromesso può annullare le pause dei guardian ed esaurirne il limite |
 | M1-03 | Bassa | Aperto | Le modifiche in coda sopravvivono alla rotazione dell'admin |
-| M1-04 | Bassa (design) | Decisione del proprietario | Una maggioranza di guardian può bloccare per sempre la governance con il veto |
+| M1-04 | Bassa (design) | Accettato (ADR 0006) | Una maggioranza di guardian può bloccare per sempre la governance con il veto |
 | M1-05 | Bassa | Aperto | `AddQuoteAsset` su un mint già registrato resta in coda non eseguibile |
 | M1-06 | Info | Fase 2 | Il ritiro di un token tassato paga la tassa del token |
 | M1-07 | Info | Documentato | I token donati direttamente al `lock_vault` restano bloccati |

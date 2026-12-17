@@ -23,7 +23,7 @@
 | Creatore di token o di lancio | Nessuna | Parametri entro i tetti, fissati alla creazione |
 | Guardian (M-di-N) | Limitata | Pausa delle nuove entrate con scadenza, veto sulle modifiche in coda |
 | Admin (multisig) | Limitata e ritardata | Modifiche di parametri entro i tetti, con timelock |
-| Upgrade authority | **Massima: rischio residuo principale** | Sostituire il codice. Mitigazione: multisig, timelock, verifiable build e immutabilità di `jar_vault` dopo l'audit |
+| Upgrade authority | **Massima: rischio residuo principale** | Sostituire il codice. Mitigazione: multisig, timelock, verifiable build e immutabilità di `jar_vault` prima del mainnet (ADR 0006) |
 
 ## 3. Invarianti (da verificare con test di proprietà e fuzzing Trident)
 
@@ -82,7 +82,7 @@
 ## 6. Processo
 
 - Ogni PR su `programs/` richiede: test verdi, test di attacco aggiornati, revisione del Security Engineer e report del Smart Contract Auditor (skill `auditor-skill`, `tob-solana-vulnerability-scanner`, `tob-differential-review`).
-- Prima di un'eventuale proposta di mainnet: freeze del codice, **audit indipendente esterno**, bug bounty, verifiable build e approvazione esplicita del proprietario del progetto. Nessuno di questi passaggi è nello scope attuale.
+- Prima di un'eventuale proposta di mainnet: freeze del codice, controlli compensativi di ADR 0006 (audit interno in una sessione nuova, fuzzing sull'architettura pubblicata, tetti sui depositi, bug bounty), verifiable build, upgrade authority rimossa dai programmi di custodia e approvazione esplicita del proprietario. L'audit esterno resta raccomandato, ma il proprietario vi ha rinunciato (ADR 0006).
 
 ## 7. Rischi residui dichiarati
 

@@ -6,7 +6,7 @@
 
 ## Regole non negoziabili
 1. Mai fondi reali, chiavi private personali o wallet di produzione. Solo keypair usa-e-getta per localnet e devnet, mai committate.
-2. Mai deploy su mainnet. Serve un audit indipendente e l'approvazione esplicita del proprietario.
+2. Mai deploy su mainnet senza l'approvazione esplicita del proprietario, data al momento. Il proprietario ha rinunciato all'audit esterno: prima del mainnet servono i controlli compensativi di `docs/adr/0006-governance-minima-e-audit.md`.
 3. Nessun admin, guardian o keeper può spostare fondi depositati dagli utenti. Vedi le invarianti I1–I10 in `docs/02-modello-sicurezza.md`.
 4. Niente funzionalità simulate nel prodotto: "operativo" significa implementato on-chain e verificato da test.
 5. TDD: test (LiteSVM), invarianti e test di attacco prima di dichiarare completa una funzione.
