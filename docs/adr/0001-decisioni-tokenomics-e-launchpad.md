@@ -33,6 +33,8 @@
 ## Decisioni aperte
 
 ### 5. Ricompense a snapshot per tutti i detentori
+
+> **Aggiornamento 17/12/2026:** design con radice di Merkle pubblicata on-chain e finestra di contestazione **accettato** dal proprietario. Restano da decidere chi pubblica la radice e la difesa dal gioco dello snapshot.
 Richiesta: in un dato momento si fa uno snapshot di tutti i detentori e si distribuiscono le ricompense.
 
 Limite tecnico: un programma Solana non può leggere da solo l'elenco dei detentori. Lo snapshot va calcolato off-chain. Design proposto, il più verificabile possibile:
@@ -50,6 +52,7 @@ Rischi da decidere:
 ### 6. Collegare i token ad asset reali (es. SpaceX)
 - Creare token che "replicano" il valore di aziende o azioni (in particolare società private come SpaceX) significa probabilmente emettere strumenti finanziari regolamentati e usare marchi di terzi. Serve un **parere legale** prima di qualsiasi sviluppo. Inoltre per una società privata non esiste un prezzo on-chain affidabile (oracolo).
 - Alternativa proposta, a rischio molto più basso: permettere di pagare le **ricompense** in un token di asset tokenizzato **già esistente** su Solana ed emesso da un emittente regolamentato, se disponibile. JAR non creerebbe esposizione sintetica, userebbe solo quel token come valuta delle ricompense.
+- Nota del proprietario: esistono già token di esposizione ad asset come SpaceX su Solana; l'idea è solo accoppiarli (come valuta di ricompensa o di pool), non crearli. Da verificare per ciascun token: emittente, natura dell'esposizione (azione tokenizzata reale o memecoin con lo stesso nome), restrizioni geografiche e KYC, estensioni Token-2022 (PermanentDelegate o Freeze sono incompatibili con la regola T10 del vault).
 - Stato: **in attesa di decisione e di parere legale**. Non incluso nelle Fasi 1–3.
 
 ### 7. Destinazioni della parte personalizzabile della tassa
