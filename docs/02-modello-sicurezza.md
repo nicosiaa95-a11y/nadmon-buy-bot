@@ -1,0 +1,82 @@
+# JAR — Modello di sicurezza
+
+> Stato: proposta v0.1 (17/12/2026). Owner: Security Engineer. Revisione: Smart Contract Auditor. Ogni minaccia elencata deve avere un test di attacco in `tests/attacks/` che **fallisce in modo atteso** prima che il modulo sia dichiarato operativo.
+
+## 1. Asset da proteggere
+
+| Asset | Dove vive | Chi può farlo uscire |
+|---|---|---|
+| Token in LOCK | `lock_vault` (proprietario: PDA `VaultAuthority`) | Solo il `beneficiary`, dopo lo sblocco |
+| Ricompense | `reward_vault` | Solo l'utente con `claim`, in proporzione al peso |
+| Escrow SELL | `order_escrow` PDA | Il proprietario (`cancel`), oppure `execute` con controllo degli esiti |
+| SOL della curva del launchpad | `curve_vault` PDA | `graduate` (verso il pool Raydium) oppure `refund` agli acquirenti |
+| LP della graduation | Bruciati, oppure in `jar_vault` senza percorso di uscita revocabile | Nessuno (se bruciati) |
+| Tasse trattenute | Account dei detentori → mint → PDA del Tax Engine | Solo `distribute`, secondo `TaxPolicy` |
+| Tesoreria del protocollo | `ProtocolTreasury` PDA | Governance con timelock verso destinazioni pubblicate |
+
+## 2. Attori e fiducia
+
+| Attore | Fiducia | Poteri |
+|---|---|---|
+| Utente | Nessuna | Solo sulle proprie posizioni |
+| Keeper (esegue SELL, harvest, graduation) | Nessuna | Istruzioni permissionless, con esiti verificati on-chain |
+| Creatore di token o di lancio | Nessuna | Parametri entro i tetti, fissati alla creazione |
+| Guardian (M-di-N) | Limitata | Pausa delle nuove entrate con scadenza, veto sulle modifiche in coda |
+| Admin (multisig) | Limitata e ritardata | Modifiche di parametri entro i tetti, con timelock |
+| Upgrade authority | **Massima: rischio residuo principale** | Sostituire il codice. Mitigazione: multisig, timelock, verifiable build e immutabilità di `jar_vault` dopo l'audit |
+
+## 3. Invarianti (da verificare con test di proprietà e fuzzing Trident)
+
+- **I1 Conservazione del vault:** per ogni mint, `saldo(lock_vault) ≥ Σ (amount − withdrawn)` di tutte le `LockPosition`.
+- **I2 Nessuna uscita non autorizzata:** ogni diminuzione di un vault di custodia corrisponde a `withdraw`, `claim`, `cancel`, `execute` (con esiti verificati), `graduate` o `refund`. Nessun'altra istruzione riduce i vault.
+- **I3 Monotonicità del tempo:** `withdraw` prima di `unlock_ts` (o oltre la quota di vesting) fallisce sempre.
+- **I4 Ricompense solvibili:** `Σ pending_rewards ≤ saldo(reward_vault)`; `acc_reward_per_share` non decresce mai.
+- **I5 Tetti delle commissioni:** per ogni azione, `fee ≤ amount × MAX_PROTOCOL_FEE_BPS / 10 000`; per ogni token, `transfer_fee_bps ≤ MAX_TOKEN_TAX_BPS`.
+- **I6 Split completo:** nella distribuzione delle tasse, `burn + rewards + treasury + protocol = withdrawn` (resto di arrotondamento verso burn o rewards, mai verso il protocollo).
+- **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim` e `refund` restano eseguibili.
+- **I8 Ordini SELL:** dopo `execute`, `Δescrow ≤ amount` e `Δoutput_utente ≥ min_out`. Altrimenti la transazione è annullata.
+- **I9 Offerta del launchpad:** dopo la graduation `mint_authority == None`; i token creati non superano mai l'offerta dichiarata.
+- **I10 Rimborso completo:** in stato `Failed`, `Σ refund ≤ SOL raccolto` e ogni acquirente può riavere la propria quota.
+
+## 4. Minacce e mitigazioni (tassonomia Solana)
+
+| # | Minaccia | Mitigazione | Test di attacco |
+|---|---|---|---|
+| T1 | Firma mancante (missing signer) | `Signer<'info>` e `has_one = owner` / `beneficiary` | Ritiro con un firmatario diverso |
+| T2 | Owner check mancante / account falsificato | Tipi Anchor `Account`/`InterfaceAccount`, `owner =`, discriminatori | Passare un account forgiato con gli stessi byte |
+| T3 | PDA con seed collidenti o bump non canonico | Prefissi letterali distinti e bump salvato | Seed costruiti per collidere tra moduli |
+| T4 | Type cosplay | Discriminatori Anchor; zero-copy rifiutato se sottodimensionato | Un `SellOrder` passato come `LockPosition` |
+| T5 | CPI arbitraria (program ID non verificato) | `Program<T>` / `address = ID` e allowlist dei venue | Un finto "Raydium" che ruba l'escrow |
+| T6 | Overflow o arrotondamenti | `checked_*`, u128 per i prodotti, arrotondamento a favore del protocollo e mai a sfavore dei vault | Fuzzing su valori estremi |
+| T7 | Reinizializzazione | `init` (non `init_if_needed`) sugli account di stato | Re-init di una posizione esistente |
+| T8 | Account duplicati mutabili | Vincolo `dup` di Anchor 1.x e controlli di chiavi distinte | Stesso account come sorgente e destinazione |
+| T9 | Importo con transfer fee non contabilizzato | Contabilizzare il saldo ricevuto (dopo − prima) e usare `transfer_checked` | Deposito di un token con il 5% di tassa |
+| T10 | Mint con estensioni pericolose (PermanentDelegate, Freeze, Hook malevolo) | La Factory non le crea; il vault rifiuta i mint con estensioni non in allowlist | Lock di un mint con PermanentDelegate |
+| T11 | Manipolazione del prezzo / sandwich su SELL e graduation | `min_out` firmato dall'utente; graduation con rapporto della curva; niente oracoli spot | Sandwich simulato in LiteSVM o Surfpool |
+| T12 | Abuso dei poteri del guardian | Pausa con scadenza e solo sulle entrate; eventi; set di guardian sotto timelock | Un guardian prova a congelare i ritiri |
+| T13 | Takeover dell'admin | Multisig, timelock e veto dei guardian; tetti costanti | Modifica dei parametri fuori tetto o senza attesa |
+| T14 | Front-running della graduation o snipe del pool | Graduation atomica (creazione del pool e della liquidità nella stessa istruzione) | Creazione anticipata del pool da parte di terzi |
+| T15 | DoS su `remaining_accounts` / limiti di CU | Limiti massimi di account per chiamata e harvest a lotti | Harvest con 1 000 account |
+| T16 | Supply chain (crate o npm malevoli) | `Cargo.lock` e lockfile committati, `cargo audit`/`cargo deny`, versioni fissate, skill ToB supply-chain | Revisione in CI |
+| T17 | Fuga di chiavi | Nessuna chiave nel repo; `.gitignore` per `*.json` keypair; keypair usa-e-getta; regole di diniego di Claude per `~/.config/solana` | Scansione dei segreti in CI |
+| T18 | Rischi del frontend (phishing, transazione diversa da quella mostrata) | Simulazione prima della firma; visualizzazione di tutti i trasferimenti; CSP | Test E2E di confronto tra transazione e riepilogo |
+
+## 5. Simulazioni di attacco previste
+
+1. **Drain del vault**: ogni istruzione chiamata con account avversari (fuzzing Trident con flussi multi-istruzione e invarianti I1–I4).
+2. **Keeper malevolo**: `execute` con route verso un programma falso, con slippage estremo e con account di output sostituiti.
+3. **Governance ostile**: admin compromesso che prova a spostare fondi o ad alzare le tasse oltre il tetto; guardian compromesso che prova a intrappolare gli utenti.
+4. **Token ostili**: mint con PermanentDelegate, Freeze authority attiva, transfer hook che fallisce sempre, decimali estremi.
+5. **Economici**: sandwich sulla curva e sulla graduation, manipolazione del peso delle ricompense (lock e unlock ripetuti, flash deposit prima della distribuzione).
+6. **Fork di mainnet con Surfpool**: test di integrazione contro gli account reali di Raydium CPMM in un ambiente locale (nessun fondo reale).
+
+## 6. Processo
+
+- Ogni PR su `programs/` richiede: test verdi, test di attacco aggiornati, revisione del Security Engineer e report del Smart Contract Auditor (skill `auditor-skill`, `tob-solana-vulnerability-scanner`, `tob-differential-review`).
+- Prima di un'eventuale proposta di mainnet: freeze del codice, **audit indipendente esterno**, bug bounty, verifiable build e approvazione esplicita del proprietario del progetto. Nessuno di questi passaggi è nello scope attuale.
+
+## 7. Rischi residui dichiarati
+
+- L'upgrade authority può cambiare il codice finché non viene resa immutabile o sottoposta a timelock: va dichiarato nella dashboard.
+- Il comportamento di Raydium e Jupiter con Token-2022 dipende da terzi e può cambiare: test di compatibilità periodici su devnet.
+- Le tasse di trasferimento sono visibili ma restano un costo per gli utenti; il tetto le limita ma non le elimina.

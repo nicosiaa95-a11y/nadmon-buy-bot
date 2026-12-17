@@ -1,0 +1,12 @@
+# Chiavi: mai nel repository
+*keypair*.json
+id.json
+**/deploy/*.json
+.env
+.env.*
+# Build
+target/
+node_modules/
+.anchor/
+test-ledger/
+.surfpool/

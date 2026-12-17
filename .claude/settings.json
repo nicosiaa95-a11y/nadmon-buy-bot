@@ -1,0 +1,37 @@
+{
+  "enabledMcpjsonServers": ["solana-mcp"],
+  "permissions": {
+    "allow": [
+      "Bash(anchor build*)",
+      "Bash(anchor test*)",
+      "Bash(anchor keys list*)",
+      "Bash(cargo build*)",
+      "Bash(cargo test*)",
+      "Bash(cargo check*)",
+      "Bash(cargo clippy*)",
+      "Bash(cargo fmt*)",
+      "Bash(cargo tree*)",
+      "Bash(trident fuzz run*)",
+      "Bash(surfpool start*)",
+      "Bash(solana --version)",
+      "Bash(solana config get*)",
+      "mcp__solana-mcp"
+    ],
+    "deny": [
+      "Read(~/.config/solana/**)",
+      "Read(**/id.json)",
+      "Read(**/*keypair*.json)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Bash(solana program deploy*mainnet*)",
+      "Bash(solana program deploy*-um*)",
+      "Bash(solana *--url m*)",
+      "Bash(solana *-u m*)",
+      "Bash(anchor deploy*mainnet*)",
+      "Bash(anchor upgrade*mainnet*)",
+      "Bash(anchor *--provider.cluster m*)",
+      "Bash(solana program set-upgrade-authority*)",
+      "Bash(solana-keygen recover*)"
+    ]
+  }
+}
