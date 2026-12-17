@@ -54,9 +54,9 @@
 | T7 | Reinizializzazione | `init` (non `init_if_needed`) sugli account di stato | Re-init di una posizione esistente |
 | T8 | Account duplicati mutabili | Vincolo `dup` di Anchor 1.x e controlli di chiavi distinte | Stesso account come sorgente e destinazione |
 | T9 | Importo con transfer fee non contabilizzato | Contabilizzare il saldo ricevuto (dopo − prima) e usare `transfer_checked` | Deposito di un token con il 5% di tassa |
-| T10 | Mint con estensioni pericolose (PermanentDelegate, Freeze, Hook malevolo) | La Factory non le crea; il vault rifiuta i mint con estensioni non in allowlist | Lock di un mint con PermanentDelegate |
+| T10 | Mint con estensioni pericolose (PermanentDelegate, Freeze, Hook malevolo) | La Factory non le crea; il vault rifiuta i mint con estensioni non in allowlist, con freeze authority o con transfer fee modificabile da un'autorità esterna (audit M1-01) | Lock di un mint con PermanentDelegate |
 | T11 | Manipolazione del prezzo / sandwich su SELL e graduation | `min_out` firmato dall'utente; graduation con rapporto della curva; niente oracoli spot | Sandwich simulato in LiteSVM o Surfpool |
-| T12 | Abuso dei poteri del guardian | Pausa con scadenza e solo sulle entrate; eventi; set di guardian sotto timelock | Un guardian prova a congelare i ritiri |
+| T12 | Abuso dei poteri del guardian | Pausa con scadenza e solo sulle entrate; revocabile solo dalla soglia dei guardian, non dall'admin (audit M1-02); eventi; set di guardian sotto timelock | Un guardian prova a congelare i ritiri |
 | T13 | Takeover dell'admin | Multisig, timelock e veto dei guardian; tetti costanti | Modifica dei parametri fuori tetto o senza attesa |
 | T14 | Front-running della graduation o snipe del pool | Graduation atomica (creazione del pool e della liquidità nella stessa istruzione) | Creazione anticipata del pool da parte di terzi |
 | T15 | DoS su `remaining_accounts` / limiti di CU | Limiti massimi di account per chiamata e harvest a lotti | Harvest con 1 000 account |

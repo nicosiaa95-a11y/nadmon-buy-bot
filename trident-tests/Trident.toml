@@ -1,0 +1,8 @@
+[fuzz.metrics]
+enabled = true
+
+
+[[fuzz.programs]]
+address = "6YZHpcFpTn1cwCysxuUfAeD4qZWRnEsJdGUdEiXva9S9"
+program = "../target/deploy-fuzz/jar_vault.so"
+ 

@@ -10,6 +10,8 @@ pub enum VaultError {
     FreezeAuthorityNotAllowed,
     #[msg("Il mint ha un'estensione Token-2022 non ammessa")]
     ExtensionNotAllowed,
+    #[msg("Transfer fee modificabile da un'autorità esterna: non ammessa nel vault")]
+    MutableTransferFee,
     #[msg("Importo nullo")]
     ZeroAmount,
     #[msg("Il vault non ha ricevuto token")]

@@ -143,6 +143,7 @@ pub mod jar_governance {
         q.decimals = info.decimals;
         q.has_freeze_authority = info.has_freeze_authority;
         q.has_transfer_fee = info.has_transfer_fee;
+        q.has_mutable_transfer_fee = info.has_mutable_transfer_fee;
         q.added_at = now;
         q.bump = ctx.bumps.quote_asset;
         emit!(QuoteAssetAdded {
@@ -212,22 +213,23 @@ pub mod jar_governance {
         Ok(())
     }
 
-    /// Fine anticipata della pausa: l'admin oppure la soglia dei guardian.
+    /// Fine anticipata della pausa: solo la soglia dei guardian.
+    ///
+    /// L'admin non può revocare una pausa (audit M1, finding M1-02): un admin compromesso
+    /// potrebbe altrimenti annullare ogni pausa e far esaurire ai guardian il limite di
+    /// pause consecutive.
     pub fn unpause<'info>(ctx: Context<'info, Unpause<'info>>, module: u8) -> Result<()> {
         let c = &ctx.accounts.config;
-        let by_admin = ctx.accounts.signer.key() == c.admin;
-        if !by_admin {
-            // Il firmatario principale conta come uno dei guardian.
-            let mut all = vec![ctx.accounts.signer.to_account_info()];
-            all.extend(ctx.remaining_accounts.iter().cloned());
-            c.count_guardian_signers(&all)?;
-        }
+        // Il firmatario principale conta come uno dei guardian.
+        let mut all = vec![ctx.accounts.signer.to_account_info()];
+        all.extend(ctx.remaining_accounts.iter().cloned());
+        let guardians = c.count_guardian_signers(&all)?;
         let now = Clock::get()?.unix_timestamp;
         let p = &mut ctx.accounts.pause;
         if p.paused_until > now {
             p.paused_until = now;
         }
-        emit!(Unpaused { module, by_admin });
+        emit!(Unpaused { module, guardians });
         Ok(())
     }
 }

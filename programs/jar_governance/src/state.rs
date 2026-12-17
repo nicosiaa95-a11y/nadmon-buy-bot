@@ -159,6 +159,8 @@ pub struct QuoteAsset {
     pub decimals: u8,
     pub has_freeze_authority: bool,
     pub has_transfer_fee: bool,
+    /// La transfer fee può essere cambiata dalla sua autorità (rischio da mostrare in UI).
+    pub has_mutable_transfer_fee: bool,
     pub added_at: i64,
     pub bump: u8,
 }

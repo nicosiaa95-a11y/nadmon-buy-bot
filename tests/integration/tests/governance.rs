@@ -327,23 +327,30 @@ fn estraneo_non_puo_mettere_in_pausa() {
 }
 
 #[test]
-fn sblocco_anticipato_da_admin_o_guardian() {
+fn sblocco_anticipato_solo_dalla_soglia_dei_guardian() {
     let (mut svm, g) = setup();
     let (a, b) = (g.g(0).insecure_clone(), g.g(1).insecure_clone());
     g.pause(&mut svm, MODULE_LAUNCHPAD, 3600, &[&a, &b])
         .unwrap();
+    // M1-02: l'admin non può revocare la pausa dei guardian.
     let admin = g.admin.insecure_clone();
-    g.unpause(&mut svm, MODULE_LAUNCHPAD, &admin, &[]).unwrap();
-    assert!(!read::<PauseState>(&svm, &pause_pda(MODULE_LAUNCHPAD)).is_paused(now(&svm)));
-
-    g.pause(&mut svm, MODULE_LAUNCHPAD, 3600, &[&a, &b])
-        .unwrap();
+    assert_err(
+        g.unpause(&mut svm, MODULE_LAUNCHPAD, &admin, &[]),
+        "NotGuardian",
+    );
+    // Un solo guardian non basta (soglia 2).
+    assert_err(
+        g.unpause(&mut svm, MODULE_LAUNCHPAD, &a, &[]),
+        "GuardianThresholdNotMet",
+    );
+    assert!(read::<PauseState>(&svm, &pause_pda(MODULE_LAUNCHPAD)).is_paused(now(&svm)));
     let x = funded(&mut svm);
     assert_err(
         g.unpause(&mut svm, MODULE_LAUNCHPAD, &x, &[]),
         "NotGuardian",
     );
     g.unpause(&mut svm, MODULE_LAUNCHPAD, &a, &[&b]).unwrap();
+    assert!(!read::<PauseState>(&svm, &pause_pda(MODULE_LAUNCHPAD)).is_paused(now(&svm)));
 }
 
 // ----------------------------------------------------------------- registro asset (T10)
@@ -357,6 +364,7 @@ fn registro_asset_accetta_mint_sicuri_e_segnala_freeze() {
         &payer,
         MintOpts {
             fee_bps: Some(100),
+            mutable_fee: true,
             ..Default::default()
         },
     );
@@ -399,7 +407,7 @@ fn registro_asset_accetta_mint_sicuri_e_segnala_freeze() {
     g.execute_add_quote(&mut svm, id2, &stable.mint).unwrap();
 
     let q: QuoteAsset = read(&svm, &quote_pda(&fee_mint.mint));
-    assert!(q.has_transfer_fee && !q.has_freeze_authority);
+    assert!(q.has_transfer_fee && q.has_mutable_transfer_fee && !q.has_freeze_authority);
     let s: QuoteAsset = read(&svm, &quote_pda(&stable.mint));
     assert!(
         s.has_freeze_authority,

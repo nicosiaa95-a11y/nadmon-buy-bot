@@ -10,3 +10,8 @@ node_modules/
 .anchor/
 test-ledger/
 .surfpool/
+
+# Trident
+trident-tests/target/
+trident-tests/fuzz_failures.log
+trident-tests/.fuzz-artifacts/

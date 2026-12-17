@@ -4,7 +4,10 @@
 //! quelle che verranno aggiunte in futuro a Token-2022.
 
 use spl_token_2022_interface::{
-    extension::{BaseStateWithExtensions, ExtensionType, StateWithExtensions},
+    extension::{
+        transfer_fee::TransferFeeConfig, BaseStateWithExtensions, ExtensionType,
+        StateWithExtensions,
+    },
     state::Mint,
 };
 
@@ -26,6 +29,10 @@ pub enum MintRejection {
     FreezeAuthority,
     /// Estensione non in allowlist.
     Extension(ExtensionType),
+    /// Transfer fee modificabile da un'autorità esterna (vietata per il vault: l'autorità
+    /// potrebbe alzare la tassa fino al 100% mentre i token sono bloccati e incassarla al
+    /// ritiro). Nella Fase 2 sarà ammessa solo l'autorità del Tax Engine JAR, con tetto.
+    MutableTransferFee,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +40,8 @@ pub struct MintInfo {
     pub decimals: u8,
     pub has_transfer_fee: bool,
     pub has_freeze_authority: bool,
+    /// La transfer fee ha una `transfer_fee_config_authority` (può cambiare).
+    pub has_mutable_transfer_fee: bool,
 }
 
 fn allowed(ext: ExtensionType, usage: MintUse) -> bool {
@@ -63,10 +72,24 @@ pub fn check_mint(data: &[u8], usage: MintUse) -> Result<MintInfo, MintRejection
     if has_freeze_authority && usage == MintUse::Vault {
         return Err(MintRejection::FreezeAuthority);
     }
+    let has_mutable_transfer_fee = match st.get_extension::<TransferFeeConfig>() {
+        // OptionalNonZeroPubkey: tutti zeri = nessuna autorità.
+        Ok(cfg) => cfg
+            .transfer_fee_config_authority
+            .0
+            .as_ref()
+            .iter()
+            .any(|b| *b != 0),
+        Err(_) => false,
+    };
+    if has_mutable_transfer_fee && usage == MintUse::Vault {
+        return Err(MintRejection::MutableTransferFee);
+    }
     Ok(MintInfo {
         decimals: st.base.decimals,
         has_transfer_fee: exts.contains(&ExtensionType::TransferFeeConfig),
         has_freeze_authority,
+        has_mutable_transfer_fee,
     })
 }
 
@@ -146,7 +169,27 @@ mod tests {
     #[test]
     fn transfer_fee_ammessa() {
         let d = mint_bytes(&[ExtensionType::TransferFeeConfig], false);
-        assert!(check_mint(&d, MintUse::Vault).unwrap().has_transfer_fee);
+        let info = check_mint(&d, MintUse::Vault).unwrap();
+        assert!(info.has_transfer_fee && !info.has_mutable_transfer_fee);
+    }
+
+    #[test]
+    fn transfer_fee_modificabile_vietata_nel_vault() {
+        let mut d = mint_bytes(&[ExtensionType::TransferFeeConfig], false);
+        {
+            let mut st = StateWithExtensionsMut::<Mint>::unpack(&mut d).unwrap();
+            let cfg = st.get_extension_mut::<TransferFeeConfig>().unwrap();
+            cfg.transfer_fee_config_authority = Some(Pubkey::new_unique()).try_into().unwrap();
+        }
+        assert_eq!(
+            check_mint(&d, MintUse::Vault),
+            Err(MintRejection::MutableTransferFee)
+        );
+        assert!(
+            check_mint(&d, MintUse::QuoteAsset)
+                .unwrap()
+                .has_mutable_transfer_fee
+        );
     }
 
     #[test]

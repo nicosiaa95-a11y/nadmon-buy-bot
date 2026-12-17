@@ -9,7 +9,9 @@
 //!   beneficiario della posizione; non esiste alcuna istruzione admin di uscita;
 //! - **I3** `withdraw` oltre la quota sbloccata fallisce sempre;
 //! - **I7** la pausa dei guardian blocca solo i nuovi `lock`: `withdraw` non legge la pausa;
-//! - **T9** si accredita l'importo effettivamente ricevuto (saldo dopo − prima).
+//! - **T9** si accredita l'importo effettivamente ricevuto (saldo dopo − prima);
+//! - **T10** solo mint senza freeze authority, con estensioni in allowlist e con transfer
+//!   fee non modificabile (audit M1, finding M1-01).
 //!
 //! Questo programma non ha admin, configurazione né autorità: nessuno, nemmeno il team JAR,
 //! ha istruzioni privilegiate su di esso. Il rischio residuo è l'upgrade authority
@@ -272,6 +274,7 @@ fn check_vault_mint(mint: &AccountInfo) -> Result<()> {
         MintRejection::Invalid => error!(VaultError::InvalidMint),
         MintRejection::FreezeAuthority => error!(VaultError::FreezeAuthorityNotAllowed),
         MintRejection::Extension(_) => error!(VaultError::ExtensionNotAllowed),
+        MintRejection::MutableTransferFee => error!(VaultError::MutableTransferFee),
     })?;
     Ok(())
 }

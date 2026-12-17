@@ -54,5 +54,5 @@ pub struct Paused {
 #[event]
 pub struct Unpaused {
     pub module: u8,
-    pub by_admin: bool,
+    pub guardians: u8,
 }

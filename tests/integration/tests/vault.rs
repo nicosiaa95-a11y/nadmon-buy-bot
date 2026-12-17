@@ -266,6 +266,15 @@ fn t10_mint_pericolosi_rifiutati() {
             },
             "ExtensionNotAllowed",
         ),
+        // M1-01: tassa modificabile da un'autorità esterna.
+        (
+            MintOpts {
+                fee_bps: Some(100),
+                mutable_fee: true,
+                ..Default::default()
+            },
+            "MutableTransferFee",
+        ),
     ] {
         let mut e = Env::new(opts);
         assert_err(e.init_mint_vault(), err);

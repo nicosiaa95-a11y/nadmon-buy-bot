@@ -21,6 +21,8 @@ pub const DECIMALS: u8 = 6;
 pub struct MintOpts {
     /// Transfer fee in bps (Token-2022).
     pub fee_bps: Option<u16>,
+    /// La transfer fee ha una `transfer_fee_config_authority` (quindi è modificabile).
+    pub mutable_fee: bool,
     pub permanent_delegate: bool,
     pub transfer_hook: bool,
     pub freeze_authority: bool,
@@ -88,7 +90,7 @@ pub fn create_mint(svm: &mut LiteSVM, payer: &Keypair, o: MintOpts) -> TestMint 
                 tf::initialize_transfer_fee_config(
                     &TOKEN_2022,
                     &mint.pubkey(),
-                    Some(&authority.pubkey()),
+                    o.mutable_fee.then(|| authority.pubkey()).as_ref(),
                     Some(&authority.pubkey()),
                     bps,
                     u64::MAX,
