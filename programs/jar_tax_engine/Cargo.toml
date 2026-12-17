@@ -1,0 +1,29 @@
+[package]
+name = "jar-tax-engine"
+version = "0.1.0"
+description = "JAR: raccolta e ripartizione delle tasse dei token JAR, riserva JAR, quote del creatore, rimborso della tassa sui lock"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "jar_tax_engine"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "jar-factory/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "1.2.2"
+anchor-spl = { version = "1.2.2", default-features = false, features = ["token", "token_2022", "token_2022_extensions", "solana-v3"] }
+jar-common = { path = "../../crates/jar_common" }
+jar-factory = { path = "../jar_factory", features = ["cpi"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

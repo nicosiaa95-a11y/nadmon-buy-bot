@@ -10,11 +10,13 @@ skip-lint = false
 # ambiente: `anchor keys sync` e ricompilazione.
 [programs.localnet]
 jar_factory = "2muRa6C6Nopf5GLQug6JwWMm2pJ8ujE7Usn7Jxo6zFtr"
+jar_tax_engine = "9w92FXrSk7cE6hTmfJzaZxKLdQRXXgXGyf5SYan4VuPm"
 jar_governance = "J4tZv7QuyP6LXC6Y3CkGu33BcoTyxnkBWnwUGUyAg9L4"
 jar_vault = "6YZHpcFpTn1cwCysxuUfAeD4qZWRnEsJdGUdEiXva9S9"
 
 [programs.devnet]
 jar_factory = "2muRa6C6Nopf5GLQug6JwWMm2pJ8ujE7Usn7Jxo6zFtr"
+jar_tax_engine = "9w92FXrSk7cE6hTmfJzaZxKLdQRXXgXGyf5SYan4VuPm"
 jar_governance = "J4tZv7QuyP6LXC6Y3CkGu33BcoTyxnkBWnwUGUyAg9L4"
 jar_vault = "6YZHpcFpTn1cwCysxuUfAeD4qZWRnEsJdGUdEiXva9S9"
 

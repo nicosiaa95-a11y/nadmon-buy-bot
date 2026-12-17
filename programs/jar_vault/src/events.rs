@@ -47,3 +47,20 @@ pub struct Burned {
     pub total_burned: u64,
     pub supply_after: u64,
 }
+
+/// Un `lock_jar`: tassa rimborsata e quota JAR dell'1% messa da parte.
+#[event]
+pub struct JarLockFee {
+    pub position: Pubkey,
+    pub mint: Pubkey,
+    pub sent: u64,
+    pub jar_cut: u64,
+    pub jar_owed: u64,
+}
+
+/// Versamento al Tax Engine della quota JAR accumulata.
+#[event]
+pub struct JarOwedSwept {
+    pub mint: Pubkey,
+    pub amount: u64,
+}

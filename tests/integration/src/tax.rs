@@ -1,0 +1,281 @@
+//! Setup e chiamate di jar_tax_engine (e della modalità JAR di jar_vault) per i test.
+
+use anchor_lang::prelude::Pubkey;
+use jar_factory::CreateTokenArgs;
+use jar_tax_engine::{accounts as acc, instruction as ins, state::*};
+use litesvm::LiteSVM;
+use solana_keypair::Keypair;
+use solana_signer::Signer;
+use spl_token_2022_interface::instruction as t22;
+
+use crate::factory::*;
+use crate::governance::{pause_pda, read, Gov};
+use crate::tokens::*;
+use crate::vault::*;
+use crate::*;
+
+pub const TAX: Pubkey = jar_tax_engine::ID;
+
+pub fn withheld_authority_pda() -> Pubkey {
+    Pubkey::find_program_address(&[WITHHELD_AUTHORITY_SEED], &TAX).0
+}
+pub fn tax_state_pda(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[TAX_STATE_SEED, mint.as_ref()], &TAX).0
+}
+pub fn engine_vault_pda(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[ENGINE_VAULT_SEED, mint.as_ref()], &TAX).0
+}
+
+/// Ambiente con governance, vault, factory e tax engine reali e un token della factory
+/// (creatore e destinatario dell'offerta: `payer`). Custodia e contabilità già create.
+pub fn jar_env(args: CreateTokenArgs) -> Env {
+    let mut svm = LiteSVM::new();
+    let gov = Gov::setup(&mut svm);
+    let payer = funded(&mut svm);
+    load_factory(&mut svm, &payer.pubkey());
+    load_program(&mut svm, VAULT, "jar_vault.so", &payer.pubkey());
+    load_program(&mut svm, TAX, "jar_tax_engine.so", &payer.pubkey());
+    let mint = create_token(&mut svm, &payer, &payer.pubkey(), args).unwrap();
+    let m = TestMint {
+        mint: mint.pubkey(),
+        program: TOKEN_2022,
+        authority: Keypair::new(),
+    };
+    let mut e = Env { svm, gov, payer, m };
+    e.init_mint_vault().unwrap();
+    e.init_tax_state().unwrap();
+    e
+}
+
+impl Env {
+    pub fn creator_ata(&self) -> Pubkey {
+        ata(&self.payer.pubkey(), &self.m.mint)
+    }
+
+    pub fn init_tax_state(&mut self) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix(
+            TAX,
+            acc::InitTaxState {
+                payer: self.payer.pubkey(),
+                mint,
+                record: record_pda(&mint),
+                withheld_authority: withheld_authority_pda(),
+                tax_state: tax_state_pda(&mint),
+                engine_vault: engine_vault_pda(&mint),
+                token_program: TOKEN_2022,
+                system_program: SYSTEM,
+            },
+            ins::InitTaxState {},
+        );
+        let p = self.payer.insecure_clone();
+        send(&mut self.svm, &p, &[i], &[])
+    }
+
+    /// Trasferimento ordinario (paga la tassa).
+    pub fn transfer(&mut self, signer: &Keypair, from: &Pubkey, to: &Pubkey, amount: u64) {
+        let i = t22::transfer_checked(
+            &TOKEN_2022,
+            from,
+            &self.m.mint,
+            to,
+            &signer.pubkey(),
+            &[],
+            amount,
+            DECIMALS,
+        )
+        .unwrap();
+        send(&mut self.svm, signer, &[i], &[]).unwrap();
+    }
+
+    /// Nuovo utente con `amount` token ricevuti (netti) dal creatore.
+    pub fn jar_user(&mut self, gross: u64) -> User {
+        let kp = funded(&mut self.svm);
+        let p = self.payer.insecure_clone();
+        let acc = create_account(&mut self.svm, &p, &self.m, &kp.pubkey());
+        if gross > 0 {
+            let from = self.creator_ata();
+            self.transfer(&p, &from, &acc, gross);
+        }
+        User { kp, acc }
+    }
+
+    pub fn harvest(&mut self, accounts: &[Pubkey]) -> Result<Vec<String>, String> {
+        let i = ix_with_remaining(
+            TAX,
+            acc::Harvest {
+                mint: self.m.mint,
+                token_program: TOKEN_2022,
+            },
+            ins::Harvest {},
+            accounts
+                .iter()
+                .map(|a| AccountMeta::new(*a, false))
+                .collect(),
+        );
+        let p = self.payer.insecure_clone();
+        send(&mut self.svm, &p, &[i], &[])
+    }
+
+    pub fn distribute(&mut self) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix(
+            TAX,
+            acc::Distribute {
+                mint,
+                tax_state: tax_state_pda(&mint),
+                withheld_authority: withheld_authority_pda(),
+                engine_vault: engine_vault_pda(&mint),
+                token_program: TOKEN_2022,
+            },
+            ins::Distribute {},
+        );
+        let p = self.payer.insecure_clone();
+        send(&mut self.svm, &p, &[i], &[])
+    }
+
+    pub fn claim_creator(
+        &mut self,
+        signer: &Keypair,
+        destination: &Pubkey,
+    ) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix(
+            TAX,
+            acc::ClaimCreator {
+                creator: signer.pubkey(),
+                mint,
+                tax_state: tax_state_pda(&mint),
+                withheld_authority: withheld_authority_pda(),
+                engine_vault: engine_vault_pda(&mint),
+                destination: *destination,
+                token_program: TOKEN_2022,
+            },
+            ins::ClaimCreator {},
+        );
+        send(&mut self.svm, signer, &[i], &[])
+    }
+
+    pub fn tax_state(&self) -> TaxState {
+        read(&self.svm, &tax_state_pda(&self.m.mint))
+    }
+
+    pub fn engine_balance(&self) -> u64 {
+        balance(&self.svm, &engine_vault_pda(&self.m.mint))
+    }
+
+    /// Invariante di solvibilità del Tax Engine: saldo ≥ Σ secchi.
+    pub fn assert_solvent(&self) {
+        let t = self.tax_state();
+        assert!(
+            self.engine_balance() >= t.buckets().unwrap(),
+            "Tax Engine insolvente: saldo {} < secchi {}",
+            self.engine_balance(),
+            t.buckets().unwrap()
+        );
+    }
+
+    pub fn lock_jar_accounts(
+        &self,
+        owner: &Pubkey,
+        source: &Pubkey,
+        nonce: u64,
+    ) -> jar_vault::accounts::LockJar {
+        let mint = self.m.mint;
+        jar_vault::accounts::LockJar {
+            owner: *owner,
+            mint,
+            mint_vault: mint_vault_pda(&mint),
+            lock_vault: lock_vault_pda(&mint),
+            source: *source,
+            position: position_pda(owner, &mint, nonce),
+            pause: pause_pda(jar_common::constants::MODULE_VAULT),
+            vault_authority: authority_pda(),
+            tax_state: tax_state_pda(&mint),
+            withheld_authority: withheld_authority_pda(),
+            tax_engine_program: TAX,
+            token_program: TOKEN_2022,
+            system_program: SYSTEM,
+        }
+    }
+
+    pub fn lock_jar(
+        &mut self,
+        u: &User,
+        nonce: u64,
+        amount: u64,
+        secs: i64,
+    ) -> Result<Vec<String>, String> {
+        let t = now(&self.svm) + secs;
+        let i = ix(
+            VAULT,
+            self.lock_jar_accounts(&u.kp.pubkey(), &u.acc, nonce),
+            jar_vault::instruction::LockJar {
+                nonce,
+                amount,
+                cliff_ts: t,
+                unlock_ts: t,
+                beneficiary: u.kp.pubkey(),
+            },
+        );
+        send(&mut self.svm, &u.kp, &[compute_budget(400_000), i], &[])
+    }
+
+    pub fn withdraw_jar_accounts(
+        &self,
+        beneficiary: &Pubkey,
+        position: &Pubkey,
+        destination: &Pubkey,
+    ) -> jar_vault::accounts::WithdrawJar {
+        let mint = self.m.mint;
+        jar_vault::accounts::WithdrawJar {
+            beneficiary: *beneficiary,
+            position: *position,
+            mint,
+            mint_vault: mint_vault_pda(&mint),
+            lock_vault: lock_vault_pda(&mint),
+            vault_authority: authority_pda(),
+            destination: *destination,
+            tax_state: tax_state_pda(&mint),
+            withheld_authority: withheld_authority_pda(),
+            tax_engine_program: TAX,
+            token_program: TOKEN_2022,
+        }
+    }
+
+    pub fn withdraw_jar(
+        &mut self,
+        signer: &Keypair,
+        position: &Pubkey,
+        destination: &Pubkey,
+        amount: u64,
+    ) -> Result<Vec<String>, String> {
+        let i = ix(
+            VAULT,
+            self.withdraw_jar_accounts(&signer.pubkey(), position, destination),
+            jar_vault::instruction::WithdrawJar { amount },
+        );
+        send(&mut self.svm, signer, &[compute_budget(400_000), i], &[])
+    }
+
+    pub fn sweep_jar_owed(&mut self) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix(
+            VAULT,
+            jar_vault::accounts::SweepJarOwed {
+                mint,
+                mint_vault: mint_vault_pda(&mint),
+                lock_vault: lock_vault_pda(&mint),
+                vault_authority: authority_pda(),
+                tax_state: tax_state_pda(&mint),
+                withheld_authority: withheld_authority_pda(),
+                engine_vault: engine_vault_pda(&mint),
+                tax_engine_program: TAX,
+                token_program: TOKEN_2022,
+            },
+            jar_vault::instruction::SweepJarOwed {},
+        );
+        let p = self.payer.insecure_clone();
+        send(&mut self.svm, &p, &[compute_budget(400_000), i], &[])
+    }
+}

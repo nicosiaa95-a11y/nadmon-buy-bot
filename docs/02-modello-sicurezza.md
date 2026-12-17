@@ -27,12 +27,12 @@
 
 ## 3. Invarianti (da verificare con test di proprietà e fuzzing Trident)
 
-- **I1 Conservazione del vault:** per ogni mint, `saldo(lock_vault) ≥ Σ (amount − withdrawn)` di tutte le `LockPosition`.
+- **I1 Conservazione del vault:** per ogni mint, `saldo(lock_vault) ≥ Σ (amount − withdrawn) + jar_owed` (posizioni più la quota JAR dei `lock_jar` non ancora versata).
 - **I2 Nessuna uscita non autorizzata:** ogni diminuzione di un vault di custodia corrisponde a `withdraw`, `claim`, `cancel`, `execute` (con esiti verificati), `graduate` o `refund`. Nessun'altra istruzione riduce i vault.
 - **I3 Monotonicità del tempo:** `withdraw` prima di `unlock_ts` (o oltre la quota di vesting) fallisce sempre.
 - **I4 Ricompense solvibili:** `Σ pending_rewards ≤ saldo(reward_vault)`; `acc_reward_per_share` non decresce mai.
 - **I5 Tetti delle commissioni:** per ogni azione, `fee ≤ amount × MAX_PROTOCOL_FEE_BPS / 10 000`; per ogni token, `transfer_fee_bps ≤ MAX_TOKEN_TAX_BPS`.
-- **I6 Split completo:** nella distribuzione delle tasse, `burn + rewards + treasury + protocol = withdrawn` (resto di arrotondamento verso burn o rewards, mai verso il protocollo).
+- **I6 Split completo:** nella distribuzione delle tasse, `jar + burn + rewards + creator + liquidity = prelevato` (resto di arrotondamento verso il burn, mai verso il protocollo). Il Tax Engine resta solvibile: `saldo(engine_vault) ≥ Σ quote in attesa`.
 - **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim` e `refund` restano eseguibili.
 - **I8 Ordini SELL:** dopo `execute`, `Δescrow ≤ amount` e `Δoutput_utente ≥ min_out`. Altrimenti la transazione è annullata.
 - **I9 Offerta del launchpad:** dopo la graduation `mint_authority == None`; i token creati non superano mai l'offerta dichiarata.
@@ -66,8 +66,8 @@
 | T20 | Gioco dello snapshot (compra prima, vendi dopo) | Slot non annunciato o media di più snapshot; soglia minima | Simulazione di acquisto e vendita attorno allo slot |
 | T21 | Doppio claim o claim con prova altrui | Bitmap dei claim per epoch; foglia legata al wallet firmatario | Claim ripetuto e claim con prova di un altro |
 | T22 | Sandwich su buyback JAR e auto-liquidità | `min_out` dal pool, lotti massimi, intervallo minimo tra esecuzioni | Sandwich simulato con Surfpool |
-| T23 | Rimborso della tassa sui lock che incassa tasse altrui | Harvest obbligatorio dell'account di destinazione nella stessa istruzione (ADR 0003) | `t6b` nello spike, poi test di regressione su `jar_vault` |
-| T24 | Abuso dell'istruzione di rimborso del Tax Engine | Chiamabile solo con la firma della PDA di `jar_vault`; sorgente e destinazione vincolate | Chiamata diretta da un wallet o da un altro programma |
+| T23 | Rimborso della tassa sui lock che incassa tasse altrui | Harvest obbligatorio dell'account di destinazione nella stessa istruzione (ADR 0003) | `t6b` nello spike; `t23_harvest_preventivo_sul_vault` e `withdraw_jar_importo_pieno` (ADR 0007) |
+| T24 | Abuso dell'istruzione di rimborso del Tax Engine | Chiamabile solo con la firma della PDA di `jar_vault`; sorgente e destinazione vincolate | Chiamata diretta da un wallet: `t24_rimborso_solo_dal_vault` (ADR 0007) |
 | T18 | Rischi del frontend (phishing, transazione diversa da quella mostrata) | Simulazione prima della firma; visualizzazione di tutti i trasferimenti; CSP | Test E2E di confronto tra transazione e riepilogo |
 
 ## 5. Simulazioni di attacco previste

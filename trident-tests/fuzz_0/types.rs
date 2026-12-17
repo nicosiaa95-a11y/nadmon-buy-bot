@@ -1177,6 +1177,8 @@ pub struct MintVault {
     pub bump: u8,
 
     pub lock_vault_bump: u8,
+
+    pub jar_owed: u64,
 }
 
 impl MintVault {
@@ -1194,6 +1196,8 @@ impl MintVault {
         bump: u8,
 
         lock_vault_bump: u8,
+
+        jar_owed: u64,
     ) -> Self {
         Self {
             mint,
@@ -1209,6 +1213,8 @@ impl MintVault {
             bump,
 
             lock_vault_bump,
+
+            jar_owed,
         }
     }
 }

@@ -255,14 +255,15 @@ impl Env {
         balance(&self.svm, &lock_vault_pda(&self.m.mint))
     }
 
-    /// I1: saldo del vault ≥ total_locked.
+    /// I1: saldo del vault ≥ total_locked + jar_owed.
     pub fn assert_i1(&self) {
         let mv = self.mint_vault();
         assert!(
-            self.vault_balance() >= mv.total_locked,
-            "I1 violata: saldo {} < total_locked {}",
+            self.vault_balance() >= mv.total_locked + mv.jar_owed,
+            "I1 violata: saldo {} < total_locked {} + jar_owed {}",
             self.vault_balance(),
-            mv.total_locked
+            mv.total_locked,
+            mv.jar_owed
         );
     }
 }

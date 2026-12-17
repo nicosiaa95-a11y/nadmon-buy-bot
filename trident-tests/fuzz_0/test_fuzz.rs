@@ -498,7 +498,14 @@ impl FuzzTest {
         let bal = token_balance(&mut self.trident, &self.m.lock_vault.clone());
         let sum: u64 = self.m.positions.iter().map(|p| p.amount - p.withdrawn).sum();
         let open = self.m.positions.iter().filter(|p| !p.closed).count() as u64;
-        check!(bal >= mv.total_locked, "I1: saldo {bal} < total_locked {}", mv.total_locked);
+        check!(
+            bal >= mv.total_locked + mv.jar_owed,
+            "I1: saldo {bal} < total_locked {} + jar_owed {}",
+            mv.total_locked,
+            mv.jar_owed
+        );
+        // Questa campagna non usa lock_jar: nessuna quota JAR può comparire.
+        check_eq!(mv.jar_owed, 0, "jar_owed senza lock_jar");
         check_eq!(mv.total_locked, sum, "total_locked diverso dal modello");
         check_eq!(mv.open_positions, open, "open_positions diverso dal modello");
     }

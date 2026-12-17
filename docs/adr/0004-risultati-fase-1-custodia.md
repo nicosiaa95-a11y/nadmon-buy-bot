@@ -27,7 +27,7 @@ T1 (firmatario diverso, incluso admin, guardian e upgrade authority), T2 (custod
 Prova di mutazione manuale: togliendo il controllo della quota sbloccata da `withdraw`, 4 test falliscono.
 
 ## Limiti noti (da risolvere nelle fasi successive)
-1. **Tassa in uscita:** per i token con transfer fee, `withdraw` paga la tassa del token. Il rimborso della tassa sui lock (ADR 0003, T23/T24) arriva con `jar_tax_engine` nella Fase 2.
+1. **Tassa in uscita:** per i token con transfer fee, `withdraw` paga la tassa del token. Per i token JAR è risolto da `lock_jar`/`withdraw_jar` (ADR 0007); per gli altri token tassati resta così.
 2. **Donazioni:** chi trasferisce token direttamente al `lock_vault` li perde (nessuno può reclamarli). Lo snapshot delle ricompense (I11) deve usare Σ posizioni, non il saldo.
 3. **Beneficiario immutabile** nel MVP (scelta prudente).
 4. **Fuzzing Trident e audit interno M1:** completati, vedi `docs/audit/M1-audit-interno.md` (2 problemi corretti, 3 aperti di gravità bassa).

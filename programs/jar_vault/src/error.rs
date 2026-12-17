@@ -32,6 +32,8 @@ pub enum VaultError {
     PositionNotEmpty,
     #[msg("Overflow aritmetico")]
     Overflow,
-    #[msg("Invariante violata: saldo del vault inferiore al totale bloccato")]
+    #[msg("Nessuna quota JAR da versare")]
+    NothingToSweep,
+    #[msg("Invariante violata: saldo del vault inferiore al totale bloccato più la quota JAR")]
     InvariantViolated,
 }

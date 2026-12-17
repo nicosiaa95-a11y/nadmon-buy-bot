@@ -6,8 +6,9 @@ pub const LOCK_VAULT_SEED: &[u8] = b"lock_vault";
 pub const LOCK_SEED: &[u8] = b"lock";
 pub const BURN_STATS_SEED: &[u8] = b"burn_stats";
 
-/// Contabilità di custodia per un mint. Invariante I1: `saldo(lock_vault) ≥ total_locked`,
-/// verificata on-chain alla fine di ogni `lock` e `withdraw`.
+/// Contabilità di custodia per un mint. Invariante I1:
+/// `saldo(lock_vault) ≥ total_locked + jar_owed`, verificata on-chain alla fine di ogni
+/// istruzione che muove token del vault.
 #[account]
 #[derive(InitSpace)]
 pub struct MintVault {
@@ -20,6 +21,16 @@ pub struct MintVault {
     pub open_positions: u64,
     pub bump: u8,
     pub lock_vault_bump: u8,
+    /// Quota JAR dell'1% trattenuta dai `lock_jar` e non ancora versata al Tax Engine
+    /// (`sweep_jar_owed`). Non appartiene a nessuna posizione.
+    pub jar_owed: u64,
+}
+
+impl MintVault {
+    /// Quanto il `lock_vault` deve contenere almeno (I1).
+    pub fn required_balance(&self) -> Option<u64> {
+        self.total_locked.checked_add(self.jar_owed)
+    }
 }
 
 /// Una posizione LOCK. `owner` è chi ha depositato (e paga il rent), `beneficiary` è

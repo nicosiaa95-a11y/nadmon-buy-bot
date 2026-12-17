@@ -1753,6 +1753,7 @@ dependencies = [
  "jar-common",
  "jar-factory",
  "jar-governance",
+ "jar-tax-engine",
  "jar-vault",
  "litesvm",
  "proptest",
@@ -1791,6 +1792,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jar-tax-engine"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "jar-common",
+ "jar-factory",
+]
+
+[[package]]
 name = "jar-vault"
 version = "0.1.0"
 dependencies = [
@@ -1798,6 +1809,7 @@ dependencies = [
  "anchor-spl",
  "jar-common",
  "jar-governance",
+ "jar-tax-engine",
 ]
 
 [[package]]
