@@ -28,6 +28,56 @@ pub struct Split {
     pub liquidity_bps: u16,
 }
 
+/// Quote di una distribuzione della tassa (invariante I6: la somma è l'importo raccolto).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TaxParts {
+    pub jar: u64,
+    pub burn: u64,
+    pub rewards: u64,
+    pub creator: u64,
+    pub liquidity: u64,
+}
+
+impl TaxParts {
+    pub fn total(&self) -> u128 {
+        self.jar as u128
+            + self.burn as u128
+            + self.rewards as u128
+            + self.creator as u128
+            + self.liquidity as u128
+    }
+}
+
+/// Divide `amount` di tassa raccolta.
+/// - quota JAR = `amount × 100 / tax_bps`, arrotondata **per difetto** (mai a favore del
+///   protocollo);
+/// - il resto va diviso secondo `split`, ogni quota per difetto;
+/// - l'arrotondamento residuo va al **burn** (ADR 0001, invariante I6).
+pub fn split_tax(amount: u64, tax_bps: u16, split: &Split) -> TaxParts {
+    if amount == 0 || tax_bps == 0 {
+        return TaxParts::default();
+    }
+    let jar = ((amount as u128 * JAR_BURN_BPS as u128) / tax_bps as u128) as u64;
+    let rest = amount - jar;
+    let part = |bps: u16| ((rest as u128 * bps as u128) / BPS_DENOMINATOR as u128) as u64;
+    let rewards = part(split.rewards_bps);
+    let creator = part(split.creator_bps);
+    let liquidity = part(split.liquidity_bps);
+    TaxParts {
+        jar,
+        burn: rest - rewards - creator - liquidity,
+        rewards,
+        creator,
+        liquidity,
+    }
+}
+
+/// Quota JAR dell'1% su un trasferimento di `amount` (per difetto): quella che resta
+/// dovuta a JAR quando la tassa di un lock viene rimborsata.
+pub fn jar_cut(amount: u64) -> u64 {
+    ((amount as u128 * JAR_BURN_BPS as u128) / BPS_DENOMINATOR as u128) as u64
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParamError {
     TaxOutOfRange,
@@ -166,6 +216,27 @@ mod tests {
     }
 
     #[test]
+    fn esempio_split() {
+        // Tassa 5%, 1 000 token raccolti: 200 a JAR (1/5), 800 divisi 25% ciascuno.
+        let p = split_tax(1_000, 500, &S);
+        assert_eq!(
+            p,
+            TaxParts {
+                jar: 200,
+                burn: 200,
+                rewards: 200,
+                creator: 200,
+                liquidity: 200
+            }
+        );
+        // Tassa 1%: tutto a JAR.
+        assert_eq!(split_tax(777, 100, &S).jar, 777);
+        assert_eq!(split_tax(0, 500, &S), TaxParts::default());
+        assert_eq!(jar_cut(1_000), 10);
+        assert_eq!(jar_cut(99), 0);
+    }
+
+    #[test]
     fn metadati() {
         assert!(validate_metadata("Jar Token", "JAR", "https://a.b/m.json", 6, 1).is_ok());
         assert!(validate_metadata("J", "$J", "ipfs://bafy", 0, 1).is_ok());
@@ -268,6 +339,37 @@ mod tests {
                 prop_assert!(t.is_empty() || t.starts_with("https://t.me/"));
                 prop_assert!(w.is_ascii() && t.is_ascii() && x.is_ascii());
             }
+        }
+
+        /// I6: la somma delle quote è sempre l'importo; la quota JAR non supera mai l'1%
+        /// della tassa e il burn prende solo l'arrotondamento in più.
+        #[test]
+        fn i6_split_completo(
+            amount in any::<u64>(),
+            tax in 100u16..=1_000,
+            a in 0u16..=10_000, b in 0u16..=10_000, c in 0u16..=10_000,
+        ) {
+            let mut v = [a, b, c];
+            v.sort();
+            let s = Split {
+                rewards_bps: v[0],
+                creator_bps: v[1] - v[0],
+                liquidity_bps: v[2] - v[1],
+                burn_bps: 10_000 - v[2],
+            };
+            prop_assert!(validate_tax(tax, &s).is_ok());
+            let p = split_tax(amount, tax, &s);
+            prop_assert_eq!(p.total(), amount as u128);
+            prop_assert!(p.jar as u128 * tax as u128 <= amount as u128 * 100);
+            let rest = (amount - p.jar) as u128;
+            prop_assert!(p.burn as u128 * 10_000 >= rest * s.burn_bps as u128);
+            prop_assert!(p.burn as u128 * 10_000 < rest * s.burn_bps as u128 + 3 * 10_000);
+        }
+
+        #[test]
+        fn jar_cut_per_difetto(x in any::<u64>()) {
+            prop_assert!(jar_cut(x) as u128 * 100 <= x as u128);
+            prop_assert!(x as u128 - jar_cut(x) as u128 * 100 < 100);
         }
 
         #[test]
