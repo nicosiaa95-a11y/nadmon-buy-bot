@@ -43,6 +43,7 @@ fn attacco_front_run_initialize_rifiutato() {
         admin: Keypair::new(),
         guardians: vec![],
         publisher: Keypair::new(),
+        fee_receiver: Keypair::new(),
         threshold: 1,
         timelock: DAY,
     };
@@ -70,6 +71,7 @@ fn parametri_iniziali_non_validi_rifiutati() {
             admin: Keypair::new(),
             guardians: vec![],
             publisher: Keypair::new(),
+            fee_receiver: Keypair::new(),
             threshold: th,
             timelock: tl,
         };

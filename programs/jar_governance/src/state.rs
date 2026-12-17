@@ -29,6 +29,9 @@ pub struct Config {
     /// Unico indirizzo che può pubblicare le radici delle ricompense a snapshot (ADR 0008).
     /// Non ha alcun potere sui fondi; si cambia solo con timelock e veto dei guardian.
     pub reward_publisher: Pubkey,
+    /// Conto che riceve le commissioni in SOL del launchpad (ADR 0009). Riceve soltanto:
+    /// nessuna istruzione gli dà poteri. Si cambia solo con timelock e veto dei guardian.
+    pub fee_receiver: Pubkey,
 }
 
 impl Config {
@@ -112,6 +115,9 @@ pub enum Change {
     SetRewardPublisher {
         publisher: Pubkey,
     },
+    SetFeeReceiver {
+        receiver: Pubkey,
+    },
 }
 
 impl Change {
@@ -140,6 +146,9 @@ impl Change {
                 GovError::InvalidQuoteKind
             ),
             Change::RemoveQuoteAsset { .. } => {}
+            Change::SetFeeReceiver { receiver } => {
+                require!(*receiver != Pubkey::default(), GovError::InvalidFeeReceiver)
+            }
             Change::SetRewardPublisher { publisher } => {
                 require!(
                     *publisher != Pubkey::default(),

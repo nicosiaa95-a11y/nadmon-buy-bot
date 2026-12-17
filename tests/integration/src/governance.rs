@@ -15,6 +15,7 @@ pub struct Gov {
     pub admin: Keypair,
     pub guardians: Vec<Keypair>,
     pub publisher: Keypair,
+    pub fee_receiver: Keypair,
     pub threshold: u8,
     pub timelock: i64,
 }
@@ -46,6 +47,7 @@ impl Gov {
             admin: funded(svm),
             guardians: (0..3).map(|_| funded(svm)).collect(),
             publisher: funded(svm),
+            fee_receiver: Keypair::new(),
             threshold: 2,
             timelock: 2 * DAY,
             deployer,
@@ -85,6 +87,7 @@ impl Gov {
                 threshold,
                 timelock_secs: timelock,
                 reward_publisher: self.publisher.pubkey(),
+                fee_receiver: self.fee_receiver.pubkey(),
             },
         )
     }

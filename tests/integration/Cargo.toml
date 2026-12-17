@@ -13,6 +13,7 @@ jar-governance = { path = "../../programs/jar_governance", features = ["no-entry
 jar-vault = { path = "../../programs/jar_vault", features = ["no-entrypoint"] }
 jar-factory = { path = "../../programs/jar_factory", features = ["no-entrypoint"] }
 jar-tax-engine = { path = "../../programs/jar_tax_engine", features = ["no-entrypoint"] }
+jar-launchpad = { path = "../../programs/jar_launchpad", features = ["no-entrypoint"] }
 jar-common = { path = "../../crates/jar_common" }
 jar-snapshot = { path = "../../tools/snapshot" }
 serde_json = "1"

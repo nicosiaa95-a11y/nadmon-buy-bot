@@ -53,7 +53,8 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 4. ✅ Audit interno M2 (`docs/audit/M2-audit-interno.md`).
 
 ### Fase 3 — Launchpad (≈3 settimane)
-1. `jar_launchpad`: curva, buy e sell con aliquote distinte, anti-sniping, deadline, refund, graduation atomica su Raydium CPMM (SOL o asset in whitelist) con **LP bruciati al 100%**. Test: I9, I10, T11, T14 e fork Surfpool.
+1. ✅ F3-1 (ADR 0009) `jar_launchpad`: curva fissa come pump.fun (niente scadenza né rimborsi), creazione del lancio, buy e sell con la tassa del token e commissione dell'1%, pausa solo sugli acquisti. Test: I7, I10, T9.
+1b. F3-2: graduation atomica su Raydium CPMM con **LP bruciati al 100%** e commissione dell'1,5%. Test: I9, I13, T11, T14 e fork Surfpool.
 2. Campagna Trident 2 (multi-programma) + audit interno M3.
 
 ### Fase 4 — Prodotto (≈3 settimane, in parallelo dalla Fase 2)

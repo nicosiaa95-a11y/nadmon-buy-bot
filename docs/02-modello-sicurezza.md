@@ -33,13 +33,13 @@
 - **I4 Ricompense solvibili:** per ogni periodo `claimed ≤ total`; `saldo(engine_vault) ≥ Σ quote in attesa + ricompense messe da parte` (ADR 0008).
 - **I5 Tetti delle commissioni:** per ogni azione, `fee ≤ amount × MAX_PROTOCOL_FEE_BPS / 10 000`; per ogni token, `transfer_fee_bps ≤ MAX_TOKEN_TAX_BPS`.
 - **I6 Split completo:** nella distribuzione delle tasse, `jar + burn + rewards + creator + liquidity = prelevato` (resto di arrotondamento verso il burn, mai verso il protocollo). Il Tax Engine resta solvibile: `saldo(engine_vault) ≥ Σ quote in attesa`.
-- **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim` e `refund` restano eseguibili.
+- **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim`, `refund` e la vendita sulla curva del launchpad restano eseguibili.
 - **I8 Ordini SELL:** dopo `execute`, `Δescrow ≤ amount` e `Δoutput_utente ≥ min_out`. Altrimenti la transazione è annullata.
 - **I9 Offerta del launchpad:** dopo la graduation `mint_authority == None`; i token creati non superano mai l'offerta dichiarata.
 - **I11 Lock e ricompense:** in ogni snapshot il peso di `lock_vault` è 0 e le `LockPosition` contano per i loro beneficiari; `saldo(lock_vault) == Σ posizioni attive`, altrimenti lo snapshot viene rifiutato.
 - **I12 Tassa sui lock:** `saldo(lock_vault) + withheld rimborsabile ≥ Σ posizioni`; il rimborso non tocca mai l'1% JAR.
 - **I13 LP mai detenuti:** dopo la graduation e dopo ogni auto-liquidità, i token LP detenuti da JAR, dal creatore o dal keeper sono 0.
-- **I10 Rimborso completo:** in stato `Failed`, `Σ refund ≤ SOL raccolto` e ogni acquirente può riavere la propria quota.
+- **I10 Custodia della curva:** dopo ogni `buy` e `sell`, `lamport(PDA del lancio) ≥ rent + SOL raccolti` e `token(curva) ≥ token in vendita + token del pool`. **Modificata da ADR 0009:** niente scadenza né rimborsi; chi vuole uscire vende sulla curva.
 
 ## 4. Minacce e mitigazioni (tassonomia Solana)
 

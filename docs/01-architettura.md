@@ -124,10 +124,12 @@ L'utente autorizza la vendita **depositando** in un escrow PDA e firmando condiz
 
 ### 3.6 `jar_launchpad` — LAUNCHPAD
 
-- `Launch` PDA `["launch", mint]`: parametri della curva (costante e pubblicata), `raise_target`, `deadline`, allocazione del creatore (obbligatoriamente in LOCK/vesting su `jar_vault`), stato (`Active → Graduated | Failed`).
-- Acquisto e vendita sulla curva: SOL in `curve_vault` PDA. La commissione JAR è separata e dichiarata.
-- **Graduation** (permissionless quando si raggiunge il target): CPI a Raydium CPMM per creare il pool con la liquidità della curva. I token LP sono **bruciati o bloccati in `jar_vault` senza scadenza revocabile**, a scelta pubblicata del lancio. Il `mint_authority` viene revocato.
-- **Failed** (deadline senza target): ogni acquirente esegue `refund` per la propria quota. Nessuno può trattenere il SOL raccolto.
+Decisioni e dettagli in ADR 0009 (curva fissa come pump.fun, niente scadenza né rimborsi).
+- `Launch` PDA `["launch", mint]`: riserve virtuali e reali della curva (uguale per tutti, costanti in `jar_common::curve`), stato `ACTIVE → COMPLETE → GRADUATED`, commissioni pagate, numero di operazioni.
+- PDA di sistema `["launch_signer", mint]`: custodisce i SOL raccolti e possiede il conto dei token della curva (ATA). Firma solo dentro `buy`, `sell` e `graduate`.
+- `create_launch`: solo il creatore del token, nella stessa transazione di `jar_factory::create_token`, con offerta (1 miliardo) e decimali (6) fissi e l'intera offerta sulla curva. Nessuna allocazione al creatore.
+- `buy` / `sell`: prodotto costante sulle riserve virtuali, `min_out` scelto dall'utente, commissione dell'1% in SOL a `Config.fee_receiver`, tassa del token applicata dal Token-2022 (la vendita è pagata sui token ricevuti). La pausa blocca lanci e acquisti, mai le vendite.
+- **Graduation** (F3-2, permissionless a curva esaurita): commissione 1,5%, CPI a Raydium CPMM con pool all'indirizzo PDA `["pool", mint]`, SOL in WSOL, 100% degli LP bruciati nella stessa istruzione.
 
 ### 3.7 DASHBOARD
 
