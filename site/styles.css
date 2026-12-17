@@ -207,6 +207,17 @@ html.no-webgl body { background: radial-gradient(60vw 50vh at 80% 30%, rgba(155,
 .mod-card h3 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 10px; transform: translateZ(30px); }
 .mod-card p { color: var(--muted); font-size: 16px; max-width: 24ch; transform: translateZ(20px); }
 
+/* Moduli in orizzontale (desktop, con movimento) */
+.modules.is-h { height: 100vh; padding-top: 0; padding-bottom: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.modules.is-h .section-head { margin-bottom: 48px; }
+.modules.is-h .mod-grid { display: flex; gap: 24px; width: max-content; padding-right: var(--gutter); }
+.modules.is-h .mod-card { width: min(400px, 30vw); min-height: 360px; display: flex; flex-direction: column; }
+.modules.is-h .mod-card svg { width: 64px; height: 64px; margin-bottom: auto; }
+.modules.is-h .mod-card h3 { font-size: 34px; margin-top: 48px; }
+.mod-progress { display: none; }
+.modules.is-h .mod-progress { display: block; height: 2px; margin-top: 40px; max-width: 420px; background: rgba(176,156,255,.18); border-radius: 2px; overflow: hidden; }
+.mod-progress span { display: block; height: 100%; background: var(--sol); transform-origin: left; transform: scaleX(0); }
+
 /* ---------- Passi ---------- */
 .steps { padding-top: 160px; padding-bottom: 40px; }
 .step-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; position: relative; }

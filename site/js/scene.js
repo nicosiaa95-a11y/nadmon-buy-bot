@@ -30,8 +30,8 @@ export function createJarScene(canvas, opts = {}) {
   scene.background = new THREE.Color(C.void);
   scene.fog = new THREE.FogExp2(C.void, 0.018);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.35;
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.02).texture;
+  scene.environmentIntensity = 0.6;
 
   const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 200);
   camera.position.set(0, 0.35, 10);
@@ -58,6 +58,62 @@ export function createJarScene(canvas, opts = {}) {
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: true }));
   scene.add(stars);
 
+  // ---------- Mondo: pianeta, nebulose, pavimento neon ----------
+  const world = new THREE.Group(); scene.add(world);
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(7, 64, 48), new THREE.ShaderMaterial({
+    uniforms: { uLight: { value: new THREE.Vector3(-0.6, 0.5, 0.6).normalize() } },
+    vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `uniform vec3 uLight; varying vec3 vN; varying vec3 vP;
+      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
+      float n(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      void main(){
+        float d = max(dot(vN, uLight), 0.0);
+        float bands = n(vec3(vP.y*0.9, vP.x*0.15, vP.z*0.15)) * 0.6 + n(vP*0.8) * 0.4;
+        vec3 base = mix(vec3(0.10,0.04,0.30), vec3(0.45,0.25,0.95), bands);
+        vec3 col = base * (0.08 + d*0.9);
+        float rimF = pow(1.0 - max(dot(vN, vec3(0,0,1)), 0.0), 3.0);
+        col += vec3(0.55,0.35,1.0) * rimF * (0.15 + d) * 0.6;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }));
+  planet.position.set(31, 17, -75);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(7.9, 48, 32), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+    vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vN; void main(){ float f = pow(0.72 - dot(vN, vec3(0,0,1.0)), 3.0); gl_FragColor = vec4(vec3(0.55,0.35,1.0)*f*1.1, f); }`,
+  }));
+  atmo.position.copy(planet.position);
+  world.add(planet, atmo);
+
+  const nebulaTex = makeNebulaTexture();
+  const nebulae = [
+    [-16, 4, -40, 34, "#7b3cff", 0.55], [10, -2, -46, 40, "#e040fb", 0.32], [-4, 10, -50, 44, "#2ee6e6", 0.18], [20, 12, -55, 30, "#5a7bff", 0.35],
+  ].map(([x, y, z, s, col, o], i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s * 0.7), new THREE.MeshBasicMaterial({ map: nebulaTex, color: new THREE.Color(col), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.set(x, y, z); m.rotation.z = i * 1.3; world.add(m); return m;
+  });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160, 1, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uT: { value: 0 }, uFog: { value: new THREE.Color(C.void) } },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform float uT; varying vec3 vW;
+      float line(float x, float w){ float d = abs(fract(x) - 0.5); return smoothstep(w, 0.0, 0.5 - d) ; }
+      void main(){
+        vec2 p = vW.xz * 0.5; p.y += uT * 0.15;
+        float g = max(line(p.x, 0.018), line(p.y, 0.018));
+        float dist = length(vW.xz - vec2(0.0, 0.0));
+        float fade = exp(-dist * 0.09);
+        vec3 c = mix(vec3(0.18,0.9,0.9), vec3(0.6,0.35,1.0), smoothstep(2.0, 18.0, dist));
+        float a = g * fade * 0.32 + exp(-dist*0.25)*0.1;
+        gl_FragColor = vec4(c * a * 1.4, a);
+      }`,
+  }));
+  floor.rotation.x = -Math.PI / 2;
+  world.add(floor);
+
   // ---------- Il jar ----------
   const jar = new THREE.Group();
   scene.add(jar);
@@ -69,14 +125,28 @@ export function createJarScene(canvas, opts = {}) {
   ].map(([x, y]) => new THREE.Vector2(x, y));
   const bodyGeo = new THREE.LatheGeometry(profile, 96);
 
+  // Interno scuro (come la mascotte): dà profondità e fa risaltare monete ed etichetta
+  const innerVol = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ color: 0x10053a, transparent: true, opacity: 0.86, side: THREE.BackSide, depthWrite: false }));
+  innerVol.scale.setScalar(0.985); innerVol.renderOrder = 0; jar.add(innerVol);
+  // Vetro: riflessi d'ambiente, clearcoat, leggermente viola
   const glass = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#9d86ff"), metalness: 0, roughness: 0.12,
-    transmission: 0.92, thickness: 0.5, ior: 1.38, transparent: true,
-    attenuationColor: new THREE.Color("#3a1a9e"), attenuationDistance: 0.9,
-    clearcoat: 1, clearcoatRoughness: 0.08, specularIntensity: 0.6, envMapIntensity: 0.5,
+    color: new THREE.Color("#8f74ff"), metalness: 0, roughness: 0.04,
+    transparent: true, opacity: 0.14, depthWrite: false,
+    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.55, specularIntensity: 0.8, ior: 1.5,
   });
   const body = new THREE.Mesh(bodyGeo, glass);
+  body.renderOrder = 3;
   jar.add(body);
+  // Riflessi verticali sul vetro (il trucco dei render di prodotto)
+  const streakTex = makeStreakTexture();
+  [[-0.62, 0.3, 0.55], [0.5, 0.1, 0.3]].forEach(([th, w, o]) => {
+    const st = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.07, 1.07, 1.55, 24, 1, true, th, w),
+      new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+    );
+    st.position.y = -0.02; st.renderOrder = 5; st.userData.streak = true;
+    jar.add(st);
+  });
 
   // Bordo neon (fresnel) attorno al vetro
   const rimMat = new THREE.ShaderMaterial({
@@ -85,10 +155,10 @@ export function createJarScene(canvas, opts = {}) {
     vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY;
       void main(){ vec4 wp = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-wp.xyz); vY = position.y; gl_Position = projectionMatrix*wp; }`,
     fragmentShader: `uniform vec3 uA; uniform vec3 uB; uniform float uI; varying vec3 vN; varying vec3 vV; varying float vY;
-      void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); vec3 c = mix(uA, uB, smoothstep(-1.1, 1.1, vY)); gl_FragColor = vec4(c * f * uI, f); }`,
+      void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 4.0); vec3 c = mix(uA, uB, smoothstep(-1.1, 1.1, vY)); gl_FragColor = vec4(c * f * uI, f); }`,
   });
   const rim = new THREE.Mesh(bodyGeo, rimMat);
-  rim.scale.setScalar(1.012);
+  rim.scale.setScalar(1.012); rim.renderOrder = 4;
   jar.add(rim);
 
   // Etichetta: occhi e logo sul vetro
@@ -155,11 +225,11 @@ export function createJarScene(canvas, opts = {}) {
   // ---------- Monete ----------
   const coinCount = small ? 44 : 72;
   const coinTex = makeCoinTexture();
-  const coinGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.045, 40);
+  const coinGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.055, 48);
   const coinMats = [
-    new THREE.MeshStandardMaterial({ color: 0x9b7bff, metalness: 1, roughness: 0.25, emissive: C.cyan, emissiveIntensity: 1.6 }),
-    new THREE.MeshStandardMaterial({ map: coinTex, metalness: 0.6, roughness: 0.3, emissive: 0xffffff, emissiveMap: coinTex, emissiveIntensity: 0.9 }),
-    new THREE.MeshStandardMaterial({ map: coinTex, metalness: 0.6, roughness: 0.3, emissive: 0xffffff, emissiveMap: coinTex, emissiveIntensity: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: 0xb9c2ff, metalness: 1, roughness: 0.18, emissive: C.cyan, emissiveIntensity: 0.55 }),
+    new THREE.MeshStandardMaterial({ map: coinTex, metalness: 0.75, roughness: 0.22, emissive: 0xffffff, emissiveMap: coinTex, emissiveIntensity: 0.38 }),
+    new THREE.MeshStandardMaterial({ map: coinTex, metalness: 0.75, roughness: 0.22, emissive: 0xffffff, emissiveMap: coinTex, emissiveIntensity: 0.38 }),
   ];
   const coins = new THREE.InstancedMesh(coinGeo, coinMats, coinCount);
   coins.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -192,7 +262,7 @@ export function createJarScene(canvas, opts = {}) {
   // ---------- Post-processing ----------
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.7, 0.5, 0.82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.38, 0.86);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -302,6 +372,11 @@ export function createJarScene(canvas, opts = {}) {
       sparkGeo.attributes.position.needsUpdate = true;
     }
     ringA.rotation.z = t * 0.3; ringB.rotation.z = -t * 0.2;
+    floor.position.set(place.x, place.y - 1.33 * place.s, place.z);
+    floor.material.uniforms.uT.value = t;
+    planet.rotation.y = t * 0.02;
+    nebulae.forEach((m, i) => { m.rotation.z += dt * 0.004 * (i % 2 ? 1 : -1); });
+    world.position.x = -mouse.x * 0.6; world.position.y = mouse.y * 0.3;
 
     // Monete
     const cm = mode.coins;
@@ -388,21 +463,63 @@ function makeLabelTexture() {
 }
 
 function makeCoinTexture() {
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d");
-  const bg = g.createRadialGradient(128, 110, 10, 128, 128, 128);
-  bg.addColorStop(0, "#3b2a8f"); bg.addColorStop(1, "#140b3d");
-  g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
-  g.lineWidth = 14; const ring = g.createLinearGradient(0, 0, 256, 256);
-  ring.addColorStop(0, "#2ee6e6"); ring.addColorStop(1, "#e040fb");
-  g.strokeStyle = ring; g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
+  const S = 512, c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d"), m = S / 2;
+  const bg = g.createRadialGradient(m * 0.8, m * 0.7, 10, m, m, m);
+  bg.addColorStop(0, "#4b33b8"); bg.addColorStop(0.6, "#22126b"); bg.addColorStop(1, "#0e0636");
+  g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  // bordo smussato
+  const ring = g.createLinearGradient(0, 0, S, S);
+  ring.addColorStop(0, "#7ff6f6"); ring.addColorStop(0.5, "#b08cff"); ring.addColorStop(1, "#f07bff");
+  g.lineWidth = 30; g.strokeStyle = ring; g.beginPath(); g.arc(m, m, m - 22, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 4; g.strokeStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.arc(m, m, m - 44, 0, Math.PI * 2); g.stroke();
+  // tacche sul bordo
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 3;
+  for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2; g.beginPath(); g.moveTo(m + Math.cos(a) * (m - 12), m + Math.sin(a) * (m - 12)); g.lineTo(m + Math.cos(a) * (m - 30), m + Math.sin(a) * (m - 30)); g.stroke(); }
   // icona barattolo
-  g.strokeStyle = "#7ff6f6"; g.lineWidth = 10; g.lineJoin = "round";
-  g.strokeRect(100, 58, 56, 20);
-  roundRect(g, 74, 84, 108, 112, 26); g.stroke();
-  g.lineCap = "round"; g.beginPath(); g.moveTo(102, 162); g.lineTo(154, 136); g.moveTo(102, 136); g.lineTo(154, 110); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  g.save(); g.translate(m, m + 6); g.scale(1.9, 1.9);
+  g.shadowColor = "#2ee6e6"; g.shadowBlur = 12;
+  g.strokeStyle = "#8ffcfc"; g.lineWidth = 9; g.lineJoin = "round"; g.lineCap = "round";
+  roundRect(g, -30, -72, 60, 20, 6); g.stroke();
+  roundRect(g, -52, -46, 104, 108, 24); g.stroke();
+  g.beginPath(); g.moveTo(-26, 34); g.lineTo(26, 8); g.moveTo(-26, 8); g.lineTo(26, -18); g.stroke();
+  g.restore();
+  // lucentezza
+  const sh = g.createLinearGradient(0, 0, S, S);
+  sh.addColorStop(0, "rgba(255,255,255,.22)"); sh.addColorStop(0.45, "rgba(255,255,255,0)");
+  g.fillStyle = sh; g.beginPath(); g.arc(m, m, m - 8, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
+}
+
+function makeStreakTexture() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 256;
+  const g = c.getContext("2d");
+  const h = g.createLinearGradient(0, 0, 64, 0);
+  h.addColorStop(0, "rgba(255,255,255,0)"); h.addColorStop(0.35, "rgba(255,255,255,0.55)"); h.addColorStop(0.5, "rgba(255,255,255,0.9)"); h.addColorStop(0.65, "rgba(255,255,255,0.55)"); h.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = h; g.fillRect(0, 0, 64, 256);
+  g.globalCompositeOperation = "destination-in";
+  const v = g.createLinearGradient(0, 0, 0, 256);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(0.15, "rgba(0,0,0,0.5)"); v.addColorStop(0.5, "rgba(0,0,0,0.35)"); v.addColorStop(0.85, "rgba(0,0,0,0.6)"); v.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = v; g.fillRect(0, 0, 64, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function makeNebulaTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d");
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) {
+    const x = 256 + (rnd() - 0.5) * 300, y = 256 + (rnd() - 0.5) * 220, r = 40 + rnd() * 140;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(255,255,255,${0.05 + rnd() * 0.08})`); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  }
+  g.globalCompositeOperation = "destination-in";
+  const m = g.createRadialGradient(256, 256, 60, 256, 256, 256);
+  m.addColorStop(0, "rgba(0,0,0,1)"); m.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = m; g.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 function makeRadialTexture() {

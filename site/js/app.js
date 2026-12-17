@@ -66,6 +66,7 @@ async function boot() {
 }
 
 function revealPage() {
+  window.__jarBooted = true;
   if (!hasGsap || reduced) { loader.remove(); setupScroll(); return; }
   const tl = gsap.timeline();
   tl.to(".loader-inner", { scale: 0.85, opacity: 0, duration: 0.45, ease: "power2.in" })
@@ -149,8 +150,23 @@ function setupScroll() {
       .to(kids, { opacity: 0, y: -60, stagger: 0.04, ease: "power2.in", duration: 0.3 }, 0.7);
   });
 
-  // Card dei moduli
-  gsap.from(".mod-card", { opacity: 0, y: 80, rotateX: -12, duration: 1.1, ease: "expo.out", stagger: 0.08, scrollTrigger: { trigger: ".mod-grid", start: "top 80%" } });
+  // Card dei moduli: in orizzontale con la sezione bloccata su desktop, in griglia su mobile
+  const mm = gsap.matchMedia();
+  mm.add("(min-width: 1100px)", () => {
+    const sec = $(".modules"), grid = $(".mod-grid");
+    sec.classList.add("is-h");
+    const dist = () => Math.max(0, grid.scrollWidth - sec.clientWidth + grid.getBoundingClientRect().left * 0);
+    const tw = gsap.to(grid, {
+      x: () => -dist(), ease: "none",
+      scrollTrigger: { trigger: sec, start: "top top", end: () => "+=" + dist() * 1.1, pin: true, scrub: 0.8, invalidateOnRefresh: true },
+    });
+    gsap.to(".mod-progress span", { scaleX: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top top", end: () => "+=" + dist() * 1.1, scrub: true } });
+    gsap.from(".mod-card", { opacity: 0, x: 120, duration: 1.1, ease: "expo.out", stagger: 0.07, scrollTrigger: { trigger: sec, start: "top 70%" } });
+    return () => { sec.classList.remove("is-h"); tw.scrollTrigger?.kill(); gsap.set(grid, { clearProps: "x" }); };
+  });
+  mm.add("(max-width: 1099px)", () => {
+    gsap.from(".mod-card", { opacity: 0, y: 60, duration: 1, ease: "expo.out", stagger: 0.08, scrollTrigger: { trigger: ".mod-grid", start: "top 85%" } });
+  });
 
   // Linea dei passi che si disegna
   gsap.fromTo(".step-line span", { scaleX: 0 }, { scaleX: 1, ease: "none", scrollTrigger: { trigger: ".step-track", start: "top 75%", end: "bottom 55%", scrub: true } });
