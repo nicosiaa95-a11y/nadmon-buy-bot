@@ -1,0 +1,9 @@
+# Eccezioni motivate per `cargo audit`. Ogni voce va rivalutata a ogni milestone (vedi docs/adr/0003).
+[advisories]
+ignore = [
+  # curve25519-dalek 4.1.3: bug aritmetico nel backend AVX-512.
+  # Presente solo come dipendenza di TEST (litesvm -> solana-keypair -> ed25519-dalek).
+  # Non entra nei programmi on-chain (target SBF, nessun AVX-512). Rimuovere appena
+  # solana-keypair/litesvm passano a curve25519-dalek >= 5.1.0.
+  "RUSTSEC-2026-0620",
+]

@@ -1,0 +1,5 @@
+# Host toolchain: LiteSVM 0.18.x richiede Rust >= 1.97.1 (vedi docs/adr/0003).
+# I programmi on-chain si compilano con la toolchain SBF di platform-tools v1.54.
+[toolchain]
+channel = "1.97.1"
+components = ["rustfmt", "clippy"]

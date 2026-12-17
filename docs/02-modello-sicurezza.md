@@ -66,6 +66,8 @@
 | T20 | Gioco dello snapshot (compra prima, vendi dopo) | Slot non annunciato o media di più snapshot; soglia minima | Simulazione di acquisto e vendita attorno allo slot |
 | T21 | Doppio claim o claim con prova altrui | Bitmap dei claim per epoch; foglia legata al wallet firmatario | Claim ripetuto e claim con prova di un altro |
 | T22 | Sandwich su buyback JAR e auto-liquidità | `min_out` dal pool, lotti massimi, intervallo minimo tra esecuzioni | Sandwich simulato con Surfpool |
+| T23 | Rimborso della tassa sui lock che incassa tasse altrui | Harvest obbligatorio dell'account di destinazione nella stessa istruzione (ADR 0003) | `t6b` nello spike, poi test di regressione su `jar_vault` |
+| T24 | Abuso dell'istruzione di rimborso del Tax Engine | Chiamabile solo con la firma della PDA di `jar_vault`; sorgente e destinazione vincolate | Chiamata diretta da un wallet o da un altro programma |
 | T18 | Rischi del frontend (phishing, transazione diversa da quella mostrata) | Simulazione prima della firma; visualizzazione di tutti i trasferimenti; CSP | Test E2E di confronto tra transazione e riepilogo |
 
 ## 5. Simulazioni di attacco previste
