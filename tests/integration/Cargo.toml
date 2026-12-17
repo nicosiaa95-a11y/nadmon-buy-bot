@@ -11,6 +11,7 @@ anchor-lang = "1.2.2"
 anchor-spl = "1.2.2"
 jar-governance = { path = "../../programs/jar_governance", features = ["no-entrypoint"] }
 jar-vault = { path = "../../programs/jar_vault", features = ["no-entrypoint"] }
+jar-factory = { path = "../../programs/jar_factory", features = ["no-entrypoint"] }
 jar-common = { path = "../../crates/jar_common" }
 solana-keypair = "3.1.2"
 solana-signer = "3.0.1"

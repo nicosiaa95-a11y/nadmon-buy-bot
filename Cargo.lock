@@ -1728,6 +1728,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jar-factory"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "jar-common",
+]
+
+[[package]]
 name = "jar-governance"
 version = "0.1.0"
 dependencies = [
@@ -1742,6 +1751,7 @@ dependencies = [
  "anchor-lang",
  "anchor-spl",
  "jar-common",
+ "jar-factory",
  "jar-governance",
  "jar-vault",
  "litesvm",

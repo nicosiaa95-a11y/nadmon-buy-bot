@@ -27,3 +27,6 @@ Ogni parametro di un token creato con JAR viene fissato nella transazione di cre
 - La `withdraw_withheld_authority` resta la PDA del Tax Engine. Serve solo a **raccogliere** le tasse già trattenute per distribuirle secondo lo split fisso, non a cambiarle.
 - Il timelock per le modifiche della tassa e il doppio preavviso di 2 epoch (ADR 0001 §1) non servono più per i token JAR.
 - Errori del creatore non sono correggibili: l'interfaccia deve mostrare un riepilogo chiaro e chiedere una conferma esplicita prima della firma.
+
+## Stato dell'implementazione (17/12/2026)
+`jar_factory` (`2muRa6C6…`) implementa la decisione: `create_token` e `set_links`, con 7 test di integrazione e di attacco sul `.so` reale. I test verificano anche che nessuno, né il creatore né chi ha la keypair del mint, possa cambiare tassa, offerta, nome o freeze authority, e che i token creati si possano bloccare in `jar_vault`. La PDA `["withheld_authority"]` di `jar_tax_engine` (`9w92FXrS…`) è l'unica autorità di raccolta delle tasse.

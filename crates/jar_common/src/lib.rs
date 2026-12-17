@@ -4,6 +4,7 @@
 pub mod lock_bonus;
 pub mod mint_policy;
 pub mod pause;
+pub mod token_params;
 pub mod vesting;
 
 /// Costanti di protocollo. Sono **costanti del codice**, non parametri: cambiarle richiede
