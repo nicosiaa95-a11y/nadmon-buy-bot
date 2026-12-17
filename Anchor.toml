@@ -1,0 +1,25 @@
+[toolchain]
+anchor_version = "1.2.2"
+solana_version = "4.1.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+# ID generati con keypair usa-e-getta (target/deploy, mai committate). Per un nuovo
+# ambiente: `anchor keys sync` e ricompilazione.
+[programs.localnet]
+jar_governance = "J4tZv7QuyP6LXC6Y3CkGu33BcoTyxnkBWnwUGUyAg9L4"
+jar_vault = "6YZHpcFpTn1cwCysxuUfAeD4qZWRnEsJdGUdEiXva9S9"
+
+[programs.devnet]
+jar_governance = "J4tZv7QuyP6LXC6Y3CkGu33BcoTyxnkBWnwUGUyAg9L4"
+jar_vault = "6YZHpcFpTn1cwCysxuUfAeD4qZWRnEsJdGUdEiXva9S9"
+
+[provider]
+cluster = "localnet"
+# Solo keypair usa-e-getta di sviluppo. Mai un wallet con fondi reali.
+wallet = "~/.config/solana/jar-dev-throwaway.json"
+
+[scripts]
+test = "cargo test --workspace"

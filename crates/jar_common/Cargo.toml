@@ -1,0 +1,19 @@
+[package]
+name = "jar-common"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Logica pura condivisa dai programmi JAR: costanti, vesting, regole di pausa, controllo estensioni dei mint"
+
+[lib]
+name = "jar_common"
+
+[dependencies]
+# Stessa versione usata da anchor-spl 1.2.2 (feature solana-v3).
+spl-token-2022-interface = "2"
+
+[dev-dependencies]
+proptest = "1"
+solana-program-pack = "3"
+solana-program-option = "3"
+solana-pubkey = "3"

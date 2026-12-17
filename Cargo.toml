@@ -1,6 +1,6 @@
 [workspace]
 # I programmi on-chain (programs/*) entrano dalla Fase 1.
-members = ["tests/spikes"]
+members = ["crates/*", "programs/*", "tests/spikes", "tests/integration"]
 resolver = "2"
 
 [profile.release]
