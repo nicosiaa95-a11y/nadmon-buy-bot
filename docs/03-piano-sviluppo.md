@@ -75,7 +75,11 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 6. Verifica su devnet con la firma della transazione registrata nel PR.
 7. Revisione del Security Engineer e nota dell'auditor interno.
 
-## Decisioni aperte (servono le tue risposte)
+## Decisioni
+
+> Le decisioni 1–5 sono state prese il 17/12/2026: vedi `docs/adr/0001-decisioni-tokenomics-e-launchpad.md` (tassa 1–10% con 1% fisso per il buyback & burn di JAR, 3% di servizio sui token esterni, LP bruciati, ricompense nello stesso token). Restano aperti: snapshot delle ricompense, asset reali e destinazioni della tassa (ADR 0001 §5–7), più i punti 6–7 qui sotto.
+
+### Elenco originale
 1. **Commissione JAR:** confermi il 3% come *tetto* massimo, con valori per azione più bassi (proposta in architettura §6.1)? Oppure vuoi il 3% applicato a un'azione specifica?
 2. **Tetto della tassa sui token** creati dalla Factory: proposta 5% (500 bps) con `maximum_fee` obbligatorio.
 3. **LP alla graduation:** bruciati (irreversibile) oppure bloccati a tempo in `jar_vault`?

@@ -176,6 +176,8 @@ Riserva: un hook *opzionale e in sola lettura* (es. statistiche) potrà essere v
 | Meccanismo | Calcolo esplicito nell'istruzione e trasferimento a `ProtocolTreasury` | Estensione Transfer Fee di Token-2022, trattenuta nell'account destinatario |
 | Dove finisce | `ProtocolTreasury` PDA (uscite solo via governance con timelock, verso indirizzi pubblicati) | Split della `TaxPolicy`: burn, rewards, treasury del progetto ed eventuale quota JAR |
 
+> **Aggiornamento:** le decisioni finali su tassa e commissioni sono in `docs/adr/0001-decisioni-tokenomics-e-launchpad.md` e prevalgono su §6.1.
+
 ### 6.1 Valutazione della commissione JAR del 3%
 - **Come tetto massimo assoluto (`MAX_PROTOCOL_FEE_BPS = 300`)**: ragionevole e trasparente.
 - **Come valore applicato a ogni azione**: sconsigliato. Esempio di una vendita SELL su DEX di un token con tassa del 3%: 3% (tassa del token) + 3% (JAR) + ~0,25% (DEX) ≈ **6,2% di costo**. Con Jupiter multi-hop la tassa del token si applica più volte. Questo spinge gli utenti fuori dal protocollo e peggiora il routing.
