@@ -252,3 +252,180 @@ impl Lp {
         );
     }
 }
+
+// ---------------------------------------------------------------------------------------
+// Graduation su Raydium CPMM (programma reale di devnet, fixture della Fase 0).
+
+use jar_launchpad::raydium::{self as ray, AMM_CONFIG, CPMM_PROGRAM, CREATE_POOL_FEE, NATIVE_MINT};
+
+pub const TOKEN_CLASSIC: Pubkey =
+    anchor_lang::pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+pub const RENT_SYSVAR: Pubkey = anchor_lang::pubkey!("SysvarRent111111111111111111111111111111111");
+const FIXTURES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../spikes/fixtures/raydium-cpmm-devnet"
+);
+
+pub fn ata_of(owner: &Pubkey, mint: &Pubkey, program: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[owner.as_ref(), program.as_ref(), mint.as_ref()],
+        &ATA_PROGRAM,
+    )
+    .0
+}
+
+fn load_fixture(svm: &mut LiteSVM, addr: &Pubkey) {
+    use base64::Engine;
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(format!("{FIXTURES}/{addr}.json")).unwrap())
+            .unwrap();
+    let a = &v["account"];
+    let data = base64::engine::general_purpose::STANDARD
+        .decode(a["data"][0].as_str().unwrap())
+        .unwrap();
+    svm.set_account(
+        *addr,
+        solana_account::Account {
+            lamports: a["lamports"].as_u64().unwrap(),
+            data,
+            owner: a["owner"].as_str().unwrap().parse().unwrap(),
+            executable: false,
+            rent_epoch: 0,
+        },
+    )
+    .unwrap();
+}
+
+/// Carica Raydium CPMM, la sua configurazione e il mint WSOL.
+pub fn load_raydium(svm: &mut LiteSVM) {
+    svm.add_program_from_file(CPMM_PROGRAM, format!("{FIXTURES}/cpmm.so"))
+        .unwrap();
+    load_fixture(svm, &AMM_CONFIG);
+    load_fixture(svm, &CREATE_POOL_FEE);
+    if svm.get_account(&NATIVE_MINT).is_none() {
+        let mut data = vec![0u8; 82];
+        data[44] = 9; // decimali
+        data[45] = 1; // inizializzato
+        svm.set_account(
+            NATIVE_MINT,
+            solana_account::Account {
+                lamports: svm.minimum_balance_for_rent_exemption(82),
+                data,
+                owner: TOKEN_CLASSIC,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .unwrap();
+    }
+}
+
+pub struct PoolAddrs {
+    pub state: Pubkey,
+    pub authority: Pubkey,
+    pub lp_mint: Pubkey,
+    pub creator_lp: Pubkey,
+    pub mint0: Pubkey,
+    pub mint1: Pubkey,
+    pub vault0: Pubkey,
+    pub vault1: Pubkey,
+    pub observation: Pubkey,
+    pub wsol_account: Pubkey,
+}
+
+impl PoolAddrs {
+    pub fn token_vault(&self, mint: &Pubkey) -> Pubkey {
+        if *mint == self.mint0 {
+            self.vault0
+        } else {
+            self.vault1
+        }
+    }
+    pub fn wsol_vault(&self) -> Pubkey {
+        self.token_vault(&NATIVE_MINT)
+    }
+}
+
+pub fn pool_addrs(mint: &Pubkey) -> PoolAddrs {
+    let state = Pubkey::find_program_address(&[POOL_SEED, mint.as_ref()], &LAUNCHPAD).0;
+    let signer = launch_signer_pda(mint);
+    let lp_mint = ray::pda(&[ray::LP_MINT_SEED, state.as_ref()]);
+    let (mint0, mint1) = if NATIVE_MINT < *mint {
+        (NATIVE_MINT, *mint)
+    } else {
+        (*mint, NATIVE_MINT)
+    };
+    PoolAddrs {
+        state,
+        authority: ray::pda(&[ray::AUTH_SEED]),
+        lp_mint,
+        creator_lp: ata_of(&signer, &lp_mint, &TOKEN_CLASSIC),
+        mint0,
+        mint1,
+        vault0: ray::pda(&[ray::POOL_VAULT_SEED, state.as_ref(), mint0.as_ref()]),
+        vault1: ray::pda(&[ray::POOL_VAULT_SEED, state.as_ref(), mint1.as_ref()]),
+        observation: ray::pda(&[ray::OBSERVATION_SEED, state.as_ref()]),
+        wsol_account: ata_of(&signer, &NATIVE_MINT, &TOKEN_CLASSIC),
+    }
+}
+
+impl Lp {
+    pub fn graduate_accounts(&self, caller: &Pubkey) -> acc::Graduate {
+        let p = pool_addrs(&self.mint);
+        acc::Graduate {
+            caller: *caller,
+            launch: launch_pda(&self.mint),
+            mint: self.mint,
+            launch_signer: launch_signer_pda(&self.mint),
+            curve_vault: curve_vault(&self.mint),
+            config: config_pda(),
+            fee_receiver: self.fee_receiver(),
+            wsol_mint: NATIVE_MINT,
+            wsol_account: p.wsol_account,
+            cpmm_program: CPMM_PROGRAM,
+            amm_config: AMM_CONFIG,
+            cpmm_authority: p.authority,
+            pool_state: p.state,
+            lp_mint: p.lp_mint,
+            creator_lp: p.creator_lp,
+            token_0_vault: p.vault0,
+            token_1_vault: p.vault1,
+            create_pool_fee: CREATE_POOL_FEE,
+            observation: p.observation,
+            token_program: TOKEN_CLASSIC,
+            token_2022_program: TOKEN_2022,
+            associated_token_program: ATA_PROGRAM,
+            system_program: SYSTEM,
+            rent: RENT_SYSVAR,
+        }
+    }
+
+    pub fn graduate_with(
+        &mut self,
+        caller: &Keypair,
+        a: acc::Graduate,
+    ) -> Result<Vec<String>, String> {
+        let i = ix(LAUNCHPAD, a, ins::Graduate {});
+        send(&mut self.svm, caller, &[compute_budget(1_400_000), i], &[])
+    }
+
+    pub fn graduate(&mut self, caller: &Keypair) -> Result<Vec<String>, String> {
+        let a = self.graduate_accounts(&caller.pubkey());
+        self.graduate_with(caller, a)
+    }
+
+    /// Compra tutti i token rimasti sulla curva.
+    pub fn fill_curve(&mut self) -> Trader {
+        let whale = self.trader(200 * SOL);
+        self.buy(&whale, 150 * SOL, 0).unwrap();
+        assert_eq!(self.launch().status, STATUS_COMPLETE);
+        whale
+    }
+}
+
+/// Lancio con Raydium caricato.
+pub fn lp_ray(tax_bps: u16) -> Lp {
+    let mut e = lp(tax_bps);
+    load_raydium(&mut e.svm);
+    e
+}

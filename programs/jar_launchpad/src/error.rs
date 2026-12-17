@@ -30,6 +30,12 @@ pub enum LaunchError {
     NotComplete,
     #[msg("Mint non ammesso")]
     InvalidMint,
+    #[msg("Raydium ha disattivato la creazione di pool con questa configurazione")]
+    PoolCreationDisabled,
+    #[msg("SOL raccolti insufficienti per creare il pool")]
+    InsufficientForPool,
+    #[msg("Account Raydium non valido")]
+    InvalidPoolAccount,
 }
 
 impl From<jar_common::curve::CurveError> for LaunchError {

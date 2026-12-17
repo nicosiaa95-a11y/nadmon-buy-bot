@@ -14,6 +14,10 @@ pub const STATUS_ACTIVE: u8 = 0;
 pub const STATUS_COMPLETE: u8 = 1;
 pub const STATUS_GRADUATED: u8 = 2;
 
+/// Termine per la graduation: passato questo tempo da quando la curva si è esaurita senza
+/// graduation, le vendite sulla curva si riaprono (nessuna autorità coinvolta).
+pub const GRADUATION_GRACE: i64 = 7 * 86_400;
+
 #[account]
 #[derive(InitSpace)]
 pub struct Launch {
@@ -36,6 +40,12 @@ pub struct Launch {
 }
 
 impl Launch {
+    pub fn can_sell(&self, now: i64) -> bool {
+        self.status == STATUS_ACTIVE
+            || (self.status == STATUS_COMPLETE
+                && now >= self.completed_at.saturating_add(GRADUATION_GRACE))
+    }
+
     pub fn curve(&self) -> Curve {
         Curve {
             virtual_sol: self.virtual_sol,

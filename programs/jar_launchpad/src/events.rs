@@ -29,3 +29,29 @@ pub struct LaunchCompleted {
     pub mint: Pubkey,
     pub real_sol: u64,
 }
+
+#[event]
+pub struct Graduated {
+    pub mint: Pubkey,
+    /// Stato del pool Raydium (PDA `["pool", mint]` di questo programma).
+    pub pool: Pubkey,
+    pub lp_mint: Pubkey,
+    pub sol_to_pool: u64,
+    pub tokens_to_pool: u64,
+    /// Commissione di graduation (1,5% dei SOL raccolti).
+    pub fee: u64,
+    /// Costo di creazione del pool pagato a Raydium.
+    pub raydium_fee: u64,
+    /// LP bruciati: tutti quelli ricevuti.
+    pub lp_burned: u64,
+    /// Token rimasti sulla curva (es. donazioni) bruciati.
+    pub tokens_burned: u64,
+    /// Lamport del margine per gli account non spesi, inviati a `fee_receiver`.
+    pub reserve_leftover: u64,
+}
+
+/// La curva esaurita torna aperta perché la graduation non è avvenuta entro il termine.
+#[event]
+pub struct LaunchReopened {
+    pub mint: Pubkey,
+}

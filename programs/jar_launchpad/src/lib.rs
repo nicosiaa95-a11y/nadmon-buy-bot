@@ -18,22 +18,29 @@
 //! - la pausa dei guardian blocca nuovi lanci e acquisti, mai le vendite (I7).
 
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
+use anchor_lang::solana_program::program::invoke_signed;
 use anchor_lang::system_program::{self, Transfer as SolTransfer};
-use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::associated_token::{self as ata, get_associated_token_address, AssociatedToken};
+use anchor_spl::token::{self, Token};
 use anchor_spl::token_2022::{self, Token2022, TransferChecked};
 use anchor_spl::token_interface::{Mint, TokenAccount};
 use jar_common::constants::MODULE_LAUNCHPAD;
-use jar_common::curve::{fee, Curve, CURVE_FEE_BPS, LAUNCH_DECIMALS, LAUNCH_SUPPLY, LP_TOKENS};
+use jar_common::curve::{
+    fee, Curve, CURVE_FEE_BPS, GRADUATION_FEE_BPS, LAUNCH_DECIMALS, LAUNCH_SUPPLY, LP_TOKENS,
+};
 use jar_common::mint_policy::{check_mint, MintUse};
 use jar_factory::state::{TokenRecord, RECORD_SEED};
 use jar_governance::state::{Config, PauseState, CONFIG_SEED, PAUSE_SEED};
 
 pub mod error;
 pub mod events;
+pub mod raydium;
 pub mod state;
 
 use error::LaunchError;
 use events::*;
+use raydium::*;
 use state::*;
 
 declare_id!("3dx7iC77ve7tF1FCditjbH2yCXhaocP6kLz673kC2bpq");
@@ -193,12 +200,12 @@ pub mod jar_launchpad {
 
     /// Vende `tokens_in` token per almeno `min_sol_out` lamport netti. La curva paga in
     /// base ai token che riceve davvero (al netto della tassa del token). **Non legge la
-    /// pausa** (I7).
+    /// pausa** (I7). Se la curva è esaurita ma la graduation non avviene entro
+    /// `GRADUATION_GRACE` (es. Raydium ha disattivato la creazione di pool), la vendita torna
+    /// possibile e riapre la curva: i fondi non restano mai bloccati.
     pub fn sell(ctx: Context<Sell>, tokens_in: u64, min_sol_out: u64) -> Result<()> {
-        require!(
-            ctx.accounts.launch.status == STATUS_ACTIVE,
-            LaunchError::NotActive
-        );
+        let now = Clock::get()?.unix_timestamp;
+        require!(ctx.accounts.launch.can_sell(now), LaunchError::NotActive);
         require!(tokens_in > 0, LaunchError::ZeroAmount);
         let before = ctx.accounts.curve_vault.amount;
         token_2022::transfer_checked(
@@ -256,6 +263,13 @@ pub mod jar_launchpad {
             .checked_add(fee_paid)
             .ok_or(LaunchError::Overflow)?;
         l.trades = l.trades.checked_add(1).ok_or(LaunchError::Overflow)?;
+        if l.status == STATUS_COMPLETE {
+            // Valvola di sicurezza: graduation non avvenuta entro il termine; la curva
+            // torna aperta e potrà esaurirsi e graduare di nuovo.
+            l.status = STATUS_ACTIVE;
+            l.completed_at = 0;
+            emit!(LaunchReopened { mint: l.mint });
+        }
         assert_custody(
             &ctx.accounts.launch,
             &ctx.accounts.launch_signer,
@@ -275,6 +289,261 @@ pub mod jar_launchpad {
         });
         Ok(())
     }
+
+    /// Porta la liquidità su Raydium CPMM quando la curva è esaurita. **Chiunque** può
+    /// chiamarla e non decide nulla: importi, pool e destinazioni sono fissati qui.
+    ///
+    /// Nella stessa istruzione: commissione dell'1,5% a `fee_receiver`; SOL in WSOL;
+    /// creazione del pool all'indirizzo PDA `["pool", mint]` (nessuno può crearlo prima,
+    /// T14) con i SOL raccolti e i 206,9 milioni di token riservati; **burn del 100% degli
+    /// LP** (I13); burn dei token rimasti sulla curva; il margine non speso a `fee_receiver`.
+    /// Non legge la pausa: i fondi della curva non restano mai bloccati (I7).
+    pub fn graduate(ctx: Context<Graduate>) -> Result<()> {
+        let a = &ctx.accounts;
+        require!(a.launch.status == STATUS_COMPLETE, LaunchError::NotComplete);
+        let (disabled, raydium_fee) = {
+            let data = a.amm_config.try_borrow_data()?;
+            read_amm_config(&data).ok_or(LaunchError::InvalidPoolAccount)?
+        };
+        require!(!disabled, LaunchError::PoolCreationDisabled);
+
+        let real_sol = a.launch.real_sol;
+        let grad_fee = fee(real_sol, GRADUATION_FEE_BPS);
+        let sol_to_pool = real_sol
+            .checked_sub(grad_fee)
+            .and_then(|x| x.checked_sub(raydium_fee))
+            .and_then(|x| x.checked_sub(RENT_RESERVE))
+            .ok_or(LaunchError::InsufficientForPool)?;
+
+        let mint_key = a.mint.key();
+        let signer_key = a.launch_signer.key();
+        let pool_key = a.pool_state.key();
+        require_keys_eq!(
+            a.wsol_account.key(),
+            get_associated_token_address(&signer_key, &NATIVE_MINT),
+            LaunchError::InvalidPoolAccount
+        );
+        let lp_mint = pda(&[LP_MINT_SEED, pool_key.as_ref()]);
+        require_keys_eq!(a.lp_mint.key(), lp_mint, LaunchError::InvalidPoolAccount);
+        require_keys_eq!(
+            a.creator_lp.key(),
+            get_associated_token_address(&signer_key, &lp_mint),
+            LaunchError::InvalidPoolAccount
+        );
+
+        let sb = [a.launch.signer_bump];
+        let signer_seeds: &[&[u8]] = &[SIGNER_SEED, mint_key.as_ref(), &sb];
+        let pb = [ctx.bumps.pool_state];
+        let pool_seeds: &[&[u8]] = &[POOL_SEED, mint_key.as_ref(), &pb];
+        let signer_info = a.launch_signer.to_account_info();
+
+        // 1. Commissione di graduation.
+        sol_transfer(
+            &a.system_program,
+            &signer_info,
+            &a.fee_receiver,
+            grad_fee,
+            Some(signer_seeds),
+        )?;
+
+        // 2. SOL → WSOL sul conto della PDA del lancio.
+        ata::create_idempotent(CpiContext::new_with_signer(
+            a.associated_token_program.key(),
+            ata::Create {
+                payer: signer_info.clone(),
+                associated_token: a.wsol_account.to_account_info(),
+                authority: signer_info.clone(),
+                mint: a.wsol_mint.to_account_info(),
+                system_program: a.system_program.to_account_info(),
+                token_program: a.token_program.to_account_info(),
+            },
+            &[signer_seeds],
+        ))?;
+        sol_transfer(
+            &a.system_program,
+            &signer_info,
+            &a.wsol_account.to_account_info(),
+            sol_to_pool,
+            Some(signer_seeds),
+        )?;
+        token::sync_native(CpiContext::new(
+            a.token_program.key(),
+            token::SyncNative {
+                account: a.wsol_account.to_account_info(),
+            },
+        ))?;
+
+        // 3. Creazione del pool Raydium: firma la PDA del lancio (creatore) e la PDA del
+        //    pool (indirizzo dello stato del pool).
+        let wsol_first = NATIVE_MINT < mint_key;
+        let (m0, m1, c0, c1, p0, p1, a0, a1) = if wsol_first {
+            (
+                a.wsol_mint.to_account_info(),
+                a.mint.to_account_info(),
+                a.wsol_account.to_account_info(),
+                a.curve_vault.to_account_info(),
+                a.token_program.to_account_info(),
+                a.token_2022_program.to_account_info(),
+                sol_to_pool,
+                LP_TOKENS,
+            )
+        } else {
+            (
+                a.mint.to_account_info(),
+                a.wsol_mint.to_account_info(),
+                a.curve_vault.to_account_info(),
+                a.wsol_account.to_account_info(),
+                a.token_2022_program.to_account_info(),
+                a.token_program.to_account_info(),
+                LP_TOKENS,
+                sol_to_pool,
+            )
+        };
+        let infos = vec![
+            signer_info.clone(),
+            a.amm_config.to_account_info(),
+            a.cpmm_authority.to_account_info(),
+            a.pool_state.to_account_info(),
+            m0,
+            m1,
+            a.lp_mint.to_account_info(),
+            c0,
+            c1,
+            a.creator_lp.to_account_info(),
+            a.token_0_vault.to_account_info(),
+            a.token_1_vault.to_account_info(),
+            a.create_pool_fee.to_account_info(),
+            a.observation.to_account_info(),
+            a.token_program.to_account_info(),
+            p0,
+            p1,
+            a.associated_token_program.to_account_info(),
+            a.system_program.to_account_info(),
+            a.rent.to_account_info(),
+        ];
+        let writable = [
+            true, false, false, true, false, false, true, true, true, true, true, true, true, true,
+            false, false, false, false, false, false,
+        ];
+        let metas = infos
+            .iter()
+            .zip(writable)
+            .enumerate()
+            .map(|(i, (info, w))| {
+                let signer = i == 0 || i == 3;
+                if w {
+                    AccountMeta::new(info.key(), signer)
+                } else {
+                    AccountMeta::new_readonly(info.key(), signer)
+                }
+            })
+            .collect();
+        let mut data = IX_INITIALIZE.to_vec();
+        data.extend_from_slice(&a0.to_le_bytes());
+        data.extend_from_slice(&a1.to_le_bytes());
+        data.extend_from_slice(&0u64.to_le_bytes()); // apertura: subito
+        let ix = Instruction {
+            program_id: CPMM_PROGRAM,
+            accounts: metas,
+            data,
+        };
+        invoke_signed(&ix, &infos, &[signer_seeds, pool_seeds])?;
+
+        // 4. Burn del 100% degli LP e chiusura dei conti temporanei.
+        let lp_amount = token_amount(&a.creator_lp)?;
+        require!(lp_amount > 0, LaunchError::InvalidPoolAccount);
+        token::burn(
+            CpiContext::new_with_signer(
+                a.token_program.key(),
+                token::Burn {
+                    mint: a.lp_mint.to_account_info(),
+                    from: a.creator_lp.to_account_info(),
+                    authority: signer_info.clone(),
+                },
+                &[signer_seeds],
+            ),
+            lp_amount,
+        )?;
+        require!(
+            token_amount(&a.creator_lp)? == 0,
+            LaunchError::InvariantViolated
+        );
+        for acc in [&a.creator_lp, &a.wsol_account] {
+            token::close_account(CpiContext::new_with_signer(
+                a.token_program.key(),
+                token::CloseAccount {
+                    account: acc.to_account_info(),
+                    destination: signer_info.clone(),
+                    authority: signer_info.clone(),
+                },
+                &[signer_seeds],
+            ))?;
+        }
+
+        // 5. Token rimasti sulla curva (donazioni): bruciati, nessuno li trattiene.
+        let mut vault = a.curve_vault.clone();
+        vault.reload()?;
+        let rest = vault.amount;
+        if rest > 0 {
+            token_2022::burn(
+                CpiContext::new_with_signer(
+                    a.token_2022_program.key(),
+                    token_2022::Burn {
+                        mint: a.mint.to_account_info(),
+                        from: a.curve_vault.to_account_info(),
+                        authority: signer_info.clone(),
+                    },
+                    &[signer_seeds],
+                ),
+                rest,
+            )?;
+        }
+
+        // 6. Margine non speso → fee_receiver. La PDA resta a zero.
+        let leftover = signer_info.lamports();
+        sol_transfer(
+            &a.system_program,
+            &signer_info,
+            &a.fee_receiver,
+            leftover,
+            Some(signer_seeds),
+        )?;
+
+        let now = Clock::get()?.unix_timestamp;
+        let l = &mut ctx.accounts.launch;
+        l.status = STATUS_GRADUATED;
+        l.graduated_at = now;
+        l.pool = pool_key;
+        l.total_fees = l
+            .total_fees
+            .checked_add(grad_fee)
+            .ok_or(LaunchError::Overflow)?;
+        emit!(Graduated {
+            mint: mint_key,
+            pool: pool_key,
+            lp_mint,
+            sol_to_pool,
+            tokens_to_pool: LP_TOKENS,
+            fee: grad_fee,
+            raydium_fee,
+            lp_burned: lp_amount,
+            tokens_burned: rest,
+            reserve_leftover: leftover,
+        });
+        Ok(())
+    }
+}
+
+/// Saldo di un conto SPL Token (classico), letto dai dati grezzi.
+fn token_amount(acc: &AccountInfo) -> Result<u64> {
+    require_keys_eq!(*acc.owner, token::ID, LaunchError::InvalidPoolAccount);
+    let data = acc.try_borrow_data()?;
+    let bytes = data.get(64..72).ok_or(LaunchError::InvalidPoolAccount)?;
+    Ok(u64::from_le_bytes(
+        bytes
+            .try_into()
+            .map_err(|_| LaunchError::InvalidPoolAccount)?,
+    ))
 }
 
 fn sol_transfer<'info>(
@@ -432,4 +701,75 @@ pub struct Sell<'info> {
     pub fee_receiver: UncheckedAccount<'info>,
     pub token_program: Program<'info, Token2022>,
     pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct Graduate<'info> {
+    /// Chiunque: paga solo la transazione, non sceglie nulla.
+    pub caller: Signer<'info>,
+    #[account(
+        mut,
+        seeds = [LAUNCH_SEED, mint.key().as_ref()],
+        bump = launch.bump,
+        has_one = mint,
+    )]
+    pub launch: Box<Account<'info, Launch>>,
+    #[account(mut, mint::token_program = token_2022_program)]
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
+    /// CHECK: PDA di sistema del lancio (creatore del pool su Raydium).
+    #[account(mut, seeds = [SIGNER_SEED, mint.key().as_ref()], bump = launch.signer_bump)]
+    pub launch_signer: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        associated_token::mint = mint,
+        associated_token::authority = launch_signer,
+        associated_token::token_program = token_2022_program,
+    )]
+    pub curve_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump, seeds::program = jar_governance::ID)]
+    pub config: Box<Account<'info, Config>>,
+    /// CHECK: vincolato a `config.fee_receiver`; riceve solo lamport.
+    #[account(mut, address = config.fee_receiver)]
+    pub fee_receiver: UncheckedAccount<'info>,
+    /// CHECK: mint WSOL.
+    #[account(address = NATIVE_MINT)]
+    pub wsol_mint: UncheckedAccount<'info>,
+    /// CHECK: ATA WSOL della PDA del lancio, indirizzo verificato nell'istruzione.
+    #[account(mut)]
+    pub wsol_account: UncheckedAccount<'info>,
+    /// CHECK: programma Raydium CPMM.
+    #[account(address = CPMM_PROGRAM, executable)]
+    pub cpmm_program: UncheckedAccount<'info>,
+    /// CHECK: AmmConfig fissato nel codice e posseduto da Raydium.
+    #[account(address = AMM_CONFIG, owner = CPMM_PROGRAM)]
+    pub amm_config: UncheckedAccount<'info>,
+    /// CHECK: autorità di Raydium, verificata da Raydium.
+    pub cpmm_authority: UncheckedAccount<'info>,
+    /// CHECK: indirizzo del pool: PDA di questo programma, creato da Raydium.
+    #[account(mut, seeds = [POOL_SEED, mint.key().as_ref()], bump)]
+    pub pool_state: UncheckedAccount<'info>,
+    /// CHECK: mint LP, indirizzo verificato nell'istruzione e da Raydium.
+    #[account(mut)]
+    pub lp_mint: UncheckedAccount<'info>,
+    /// CHECK: ATA LP della PDA del lancio, verificato nell'istruzione e creato da Raydium.
+    #[account(mut)]
+    pub creator_lp: UncheckedAccount<'info>,
+    /// CHECK: vault del pool, verificati da Raydium (seed sul pool e sul mint).
+    #[account(mut)]
+    pub token_0_vault: UncheckedAccount<'info>,
+    /// CHECK: come sopra.
+    #[account(mut)]
+    pub token_1_vault: UncheckedAccount<'info>,
+    /// CHECK: conto di Raydium per il costo di creazione.
+    #[account(mut, address = CREATE_POOL_FEE)]
+    pub create_pool_fee: UncheckedAccount<'info>,
+    /// CHECK: osservazioni del pool, verificate da Raydium.
+    #[account(mut)]
+    pub observation: UncheckedAccount<'info>,
+    pub token_program: Program<'info, Token>,
+    pub token_2022_program: Program<'info, Token2022>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+    pub system_program: Program<'info, System>,
+    /// Sysvar Rent richiesto da Raydium.
+    pub rent: Sysvar<'info, Rent>,
 }

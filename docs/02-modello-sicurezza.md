@@ -33,7 +33,7 @@
 - **I4 Ricompense solvibili:** per ogni periodo `claimed ≤ total`; `saldo(engine_vault) ≥ Σ quote in attesa + ricompense messe da parte` (ADR 0008).
 - **I5 Tetti delle commissioni:** per ogni azione, `fee ≤ amount × MAX_PROTOCOL_FEE_BPS / 10 000`; per ogni token, `transfer_fee_bps ≤ MAX_TOKEN_TAX_BPS`.
 - **I6 Split completo:** nella distribuzione delle tasse, `jar + burn + rewards + creator + liquidity = prelevato` (resto di arrotondamento verso il burn, mai verso il protocollo). Il Tax Engine resta solvibile: `saldo(engine_vault) ≥ Σ quote in attesa`.
-- **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim`, `refund` e la vendita sulla curva del launchpad restano eseguibili.
+- **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim`, `refund`, la vendita sulla curva del launchpad e la graduation restano eseguibili. Una curva esaurita e non graduata entro 7 giorni riapre le vendite (ADR 0009).
 - **I8 Ordini SELL:** dopo `execute`, `Δescrow ≤ amount` e `Δoutput_utente ≥ min_out`. Altrimenti la transazione è annullata.
 - **I9 Offerta del launchpad:** dopo la graduation `mint_authority == None`; i token creati non superano mai l'offerta dichiarata.
 - **I11 Lock e ricompense:** in ogni snapshot il peso di `lock_vault` è 0 e le `LockPosition` contano per i loro beneficiari; `saldo(lock_vault) == Σ posizioni attive`, altrimenti lo snapshot viene rifiutato.
@@ -58,7 +58,7 @@
 | T11 | Manipolazione del prezzo / sandwich su SELL e graduation | `min_out` firmato dall'utente; graduation con rapporto della curva; niente oracoli spot | Sandwich simulato in LiteSVM o Surfpool |
 | T12 | Abuso dei poteri del guardian | Pausa con scadenza e solo sulle entrate; revocabile solo dalla soglia dei guardian, non dall'admin (audit M1-02); eventi; set di guardian sotto timelock | Un guardian prova a congelare i ritiri |
 | T13 | Takeover dell'admin | Multisig, timelock e veto dei guardian; tetti costanti | Modifica dei parametri fuori tetto o senza attesa |
-| T14 | Front-running della graduation o snipe del pool | Graduation atomica (creazione del pool e della liquidità nella stessa istruzione) | Creazione anticipata del pool da parte di terzi |
+| T14 | Front-running della graduation o snipe del pool | Graduation atomica (creazione del pool e della liquidità nella stessa istruzione); indirizzo del pool = PDA del launchpad, che solo il programma può firmare (ADR 0009) | `t14_indirizzi_prefinanziati_non_bloccano_la_graduation`, `t14_pool_su_indirizzo_diverso_rifiutato` |
 | T15 | DoS su `remaining_accounts` / limiti di CU | Limiti massimi di account per chiamata e harvest a lotti | Harvest con 1 000 account |
 | T16 | Supply chain (crate o npm malevoli) | `Cargo.lock` e lockfile committati, `cargo audit`/`cargo deny`, versioni fissate, skill ToB supply-chain | Revisione in CI |
 | T17 | Fuga di chiavi | Nessuna chiave nel repo; `.gitignore` per `*.json` keypair; keypair usa-e-getta; regole di diniego di Claude per `~/.config/solana` | Scansione dei segreti in CI |

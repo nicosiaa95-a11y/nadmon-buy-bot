@@ -1,4 +1,4 @@
-# ADR 0009 — Launchpad a curva fissa (decisioni e risultati F3-1)
+# ADR 0009 — Launchpad a curva fissa (decisioni e risultati F3-1 e F3-2)
 
 Stato: accettato · Data: 17/12/2026 · Owner: Tokenomics Engineer, Rust Smart Contract Developer, Security Engineer
 
@@ -38,6 +38,34 @@ Prodotto costante `x·y = k` sulle riserve virtuali. Gli arrotondamenti vanno se
 - `fee_receiver` deve essere un conto esistente con saldo (un wallet). Un indirizzo vuoto farebbe fallire i primi trasferimenti di commissione sotto la soglia di rent.
 - Senza anti-sniping dedicato: chi compra per primo paga il prezzo più basso, come in ogni curva. Le commissioni e la tassa rendono costoso lo snipe-and-dump.
 
+## Graduation (F3-2)
+`graduate` è **permissionless**: chiunque può chiamarla quando la curva è esaurita, e non sceglie nulla. Importi, pool e destinazioni sono fissati nel programma. Tutto avviene in un'unica istruzione:
+1. legge dalla configurazione di Raydium (AmmConfig indice 0, indirizzo fissato nel codice e verificato come conto di Raydium) il costo di creazione del pool e il flag di disattivazione;
+2. invia l'1,5% dei SOL raccolti a `fee_receiver`;
+3. converte in WSOL `SOL raccolti − 1,5% − costo Raydium (0,15 SOL) − margine per gli account (0,025 SOL)`;
+4. crea il pool Raydium CPMM con quei SOL e i 206,9 milioni di token riservati. L'indirizzo del pool è la PDA `["pool", mint]` di `jar_launchpad`: **solo questo programma può firmarla**, quindi nessuno può creare quel pool prima (T14). Terzi possono creare altri pool dello stesso token, che però non bloccano la graduation;
+5. **brucia il 100% degli LP ricevuti** (I13) e chiude i conti temporanei;
+6. brucia i token eventualmente rimasti sulla curva (donazioni): nessuno li trattiene;
+7. invia a `fee_receiver` il margine non speso (≈ 0,0105 SOL misurati) e lascia a zero la PDA del lancio.
+
+Verificato nel sorgente di Raydium (`create_or_allocate_account`, `init` di Anchor) e da test: chi manda lamport in anticipo agli indirizzi che Raydium deve creare **non** blocca la graduation.
+
+Prezzo: nel test il prezzo iniziale del pool è l'1,3% sopra l'ultimo prezzo della curva (la tassa del token riduce un po' i token nel pool). Nessun salto sfruttabile.
+
+### Valvola di sicurezza (decisione tecnica, nessuna autorità coinvolta)
+Se Raydium disattiva la creazione di pool, la graduation fallisce (`PoolCreationDisabled`). Per evitare che i fondi restino bloccati, **7 giorni** dopo l'esaurimento della curva senza graduation (`GRADUATION_GRACE`) le vendite sulla curva si riaprono. La prima vendita riporta il lancio in `ACTIVE` (evento `LaunchReopened`); quando la curva si esaurisce di nuovo, si può graduare. Nessun admin o guardian può forzare o impedire questo passaggio.
+
+La pausa dei guardian non blocca la graduation (I7): è l'uscita naturale dei fondi della curva.
+
+### Verifiche
+- 9 test LiteSVM (`tests/integration/tests/graduation.rs`) con il **programma reale Raydium CPMM di devnet** (fixture della Fase 0): pool creato e LP a zero, importi esatti nei vault del pool, PDA del lancio a zero, prezzo; graduation solo a curva esaurita e una volta sola; indirizzi pre-finanziati; pool all'indirizzo canonico di Raydium rifiutato; account sostituiti (commissioni, configurazione, programma, conto LP, conto WSOL); pausa; token donati bruciati; scambi su Raydium dopo la graduation con la tassa del token; valvola di sicurezza.
+- Consumo: ≈ 154 000 unità di calcolo (budget richiesto 1,4 milioni).
+- Mutation testing: 8 mutazioni su 8 rilevate (LP non bruciati, stato non verificato, donazioni non bruciate, margine trattenuto, conto LP e conto WSOL non verificati, termine della valvola ignorato, curva non riaperta). Una mutazione equivalente: senza il trasferimento separato dell'1,5% gli stessi lamport arrivano a `fee_receiver` con il margine finale.
+
+### Limiti noti
+- **Indirizzi mainnet di Raydium non inclusi:** la feature `mainnet` del programma non compila finché non vengono verificati e aggiunti (prima del mainnet serve comunque la tua approvazione).
+- Il margine di 0,025 SOL dipende dalle dimensioni degli account di Raydium: se Raydium le aumentasse oltre il margine, la graduation fallirebbe e scatterebbe la valvola di sicurezza. Da ricontrollare a ogni aggiornamento di Raydium.
+- La graduation va chiamata con una transazione separata dopo l'ultimo acquisto (l'app lo farà in automatico).
+
 ## Prossimi passi
-- **F3-2 graduation:** permissionless a curva esaurita. Creazione del pool Raydium CPMM con indirizzo del pool = PDA `["pool", mint]` di `jar_launchpad` (nessuno può crearlo prima, T14), SOL in WSOL, commissione 1,5%, **100% degli LP bruciati** nella stessa istruzione (I13).
 - **F3-3:** buyback & burn JAR, auto-liquidità, Trident campagna 2, audit interno M3.
