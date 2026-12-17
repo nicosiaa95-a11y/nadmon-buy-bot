@@ -1,6 +1,7 @@
 //! Logica pura condivisa dai programmi JAR. Nessun accesso ad account: solo funzioni
 //! deterministiche, testate in modo esaustivo (unit test + proptest) sull'host.
 
+pub mod lock_bonus;
 pub mod mint_policy;
 pub mod pause;
 pub mod vesting;

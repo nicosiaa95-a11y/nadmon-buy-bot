@@ -1743,6 +1743,7 @@ dependencies = [
  "anchor-spl",
  "jar-common",
  "jar-governance",
+ "jar-vault",
  "litesvm",
  "proptest",
  "solana-account",
@@ -1777,6 +1778,16 @@ dependencies = [
  "solana-transaction",
  "spl-token-2022-interface 3.1.1",
  "spl-token-interface 3.0.0",
+]
+
+[[package]]
+name = "jar-vault"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "jar-common",
+ "jar-governance",
 ]
 
 [[package]]

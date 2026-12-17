@@ -117,3 +117,4 @@ pub fn assert_err(res: Result<Vec<String>, String>, expected: &str) {
 
 pub mod governance;
 pub mod tokens;
+pub mod vault;
