@@ -2,264 +2,311 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JAR Protocol — Il vault programmabile per i token su Solana</title>
-  <meta name="claude:search" content="Landing page for JAR Protocol, a programmable token vault on Solana. A 3D glass jar full of glowing coins reacts as you scroll through lock, reward, burn and liquidity rules, with a live launchpad preview and a simulated token launch. Dark space look with violet, cyan and magenta neon, like a premium crypto product site.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>JAR Protocol: il vault programmabile per i token su Solana</title>
   <meta name="description" content="JAR è il vault on-chain su Solana che blocca, brucia, premia gli holder e alimenta la liquidità. Scrivi le regole una volta: il contratto le esegue per sempre.">
-  <meta property="og:title" content="JAR Protocol — Il vault programmabile">
+  <meta name="claude:search" content="Landing page for JAR Protocol, a programmable token vault on Solana, led by its robot jar mascot, with an interactive launch-token console in simulation mode.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="JAR Protocol: il vault programmabile">
   <meta property="og:description" content="Non bloccare i tuoi token. Programmali.">
   <meta property="og:image" content="assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#05041A">
-  <link rel="icon" href="assets/jar-mascot-sm.webp">
+  <meta name="theme-color" content="#07051a">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@0,50..150,500..900;1,50..150,500..900&family=Familjen+Grotesk:wght@400..700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="assets/jar-mascot.webp" imagesrcset="assets/jar-mascot-sm.webp 565w, assets/jar-mascot.webp 1130w" imagesizes="(max-width: 860px) 70vw, 40vw" fetchpriority="high">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/site.css">
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
   </script>
-  <script>document.documentElement.classList.add("js");</script>
+  <script>
+    document.documentElement.classList.add("js");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("motion", "intro");
+      // safety: never leave the hero hidden if the script does not run
+      setTimeout(function () { document.documentElement.classList.remove("intro"); }, 2500);
+    }
+  </script>
 </head>
 <body>
+  <!-- Icons: Lucide (ISC License, lucide.dev), plus the JAR mark drawn for this site -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-jar" viewBox="0 0 40 48"><rect x="9" y="2" width="22" height="7" rx="2.5"/><rect x="3" y="11" width="34" height="34" rx="9"/><path d="M12 33 28 25M12 27 28 19"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 20"><path d="M5 2h17l-3 4H2zM2 8h17l3 4H5zM5 14h17l-3 4H2z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.910a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"/><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+  </svg>
+
   <a class="skip" href="#main">Vai al contenuto</a>
-
-  <!-- Preloader -->
-  <div class="loader" id="loader" aria-hidden="true">
-    <div class="loader-inner">
-      <svg class="loader-jar" viewBox="0 0 120 150">
-        <defs>
-          <linearGradient id="lg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2EE6E6"/><stop offset=".55" stop-color="#9B5CFF"/><stop offset="1" stop-color="#E040FB"/></linearGradient>
-          <clipPath id="lc"><rect x="12" y="34" width="96" height="108" rx="26"/></clipPath>
-        </defs>
-        <rect x="30" y="6" width="60" height="20" rx="6" fill="none" stroke="url(#lg)" stroke-width="5"/>
-        <rect id="loader-fill" x="12" y="142" width="96" height="108" fill="url(#lg)" clip-path="url(#lc)" opacity=".9"/>
-        <rect x="12" y="34" width="96" height="108" rx="26" fill="none" stroke="url(#lg)" stroke-width="5"/>
-      </svg>
-      <p class="loader-count"><span id="loader-n">0</span>%</p>
-    </div>
-  </div>
-
-  <canvas id="stage" class="stage" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
-  <div class="cursor-glow" aria-hidden="true"></div>
 
   <header class="nav" id="top">
     <a class="brand" href="#top" aria-label="JAR Protocol, torna all'inizio">
-      <svg class="brand-mark" viewBox="0 0 40 48" aria-hidden="true">
-        <defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2EE6E6"/><stop offset="1" stop-color="#C64BFF"/></linearGradient></defs>
-        <rect x="9" y="2" width="22" height="7" rx="2.5" fill="none" stroke="url(#gm)" stroke-width="3"/>
-        <rect x="3" y="11" width="34" height="34" rx="9" fill="none" stroke="url(#gm)" stroke-width="3"/>
-        <path d="M12 33 L28 25 M12 27 L28 19" stroke="url(#gm)" stroke-width="3.2" stroke-linecap="round"/>
-      </svg>
+      <svg class="brand-mark" aria-hidden="true"><use href="#i-jar"/></svg>
       <span class="brand-word">JAR<small>Protocol</small></span>
     </a>
     <nav class="nav-links" aria-label="Sezioni">
-      <a href="#storia">Come funziona</a>
-      <a href="#moduli">Moduli</a>
-      <a href="#lancia">Launchpad</a>
-      <a href="#faq">FAQ</a>
+      <a href="#come-funziona"><svg class="ico" aria-hidden="true"><use href="#i-jar"/></svg>Come funziona</a>
+      <a href="#moduli"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Moduli</a>
+      <a href="#lancia"><svg class="ico" aria-hidden="true"><use href="#i-rocket"/></svg>Launch</a>
+      <a href="#faq"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>FAQ</a>
     </nav>
-    <a class="btn btn-glass nav-cta magnetic" data-app-link href="#lancia"><span>Apri l'app</span></a>
+    <a class="btn btn-outline nav-cta" data-app-link href="#lancia"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg><span>Apri l'app</span></a>
   </header>
 
   <main id="main">
     <!-- HERO -->
-    <section class="hero" data-jar="hero">
-      <div class="hero-copy">
-        <p class="chain-pill reveal-up"><span class="sol-mark" aria-hidden="true"></span>Il vault programmabile su Solana</p>
-        <h1 class="hero-title" aria-label="Non bloccare i tuoi token. Programmali.">
-          <span class="line" aria-hidden="true"><span class="w">Non</span> <span class="w">bloccare</span></span>
-          <span class="line" aria-hidden="true"><span class="w">i tuoi</span> <span class="w">token.</span></span>
-          <span class="line line-grad" aria-hidden="true"><span class="w">Programmali.</span></span>
-        </h1>
-        <p class="lede reveal-up">JAR è il vault on-chain che blocca, brucia, premia gli holder e alimenta la liquidità. Scrivi le regole una volta: il contratto le esegue per sempre.</p>
-        <div class="hero-actions reveal-up">
-          <a class="btn btn-primary magnetic" data-app-link href="#lancia"><span>Lancia un token</span></a>
-          <a class="btn btn-glass magnetic" href="#storia"><span>Guarda come funziona</span></a>
+    <section class="hero" aria-labelledby="hero-title">
+      <canvas class="city" id="city" aria-hidden="true"></canvas>
+      <canvas class="gl gl-back" id="gl-back" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <div class="hero-stage">
+          <div class="pedestal" aria-hidden="true"><span class="beam"></span><span class="disc"></span><span class="ring ring-a"></span><span class="ring ring-b"></span></div>
+          <img class="mascot" id="hero-mascot" src="assets/jar-mascot.webp" srcset="assets/jar-mascot-sm.webp 565w, assets/jar-mascot.webp 1130w" sizes="(max-width: 860px) 70vw, 40vw" width="1130" height="1188" alt="La mascotte di JAR Protocol: un barattolo robot pieno di monete, con i pugni alzati" fetchpriority="high">
+        </div>
+        <div class="hero-copy">
+          <p class="chain-chip"><svg class="sol" aria-hidden="true"><use href="#i-sol"/></svg>Il vault programmabile su Solana</p>
+          <h1 class="hero-title" id="hero-title"><span class="ht-1">Non bloccare i tuoi token.</span> <span class="ht-2">Programmali.</span></h1>
+          <p class="lede">JAR è il vault on-chain che blocca, brucia, premia gli holder e alimenta la liquidità. Scrivi le regole una volta: il contratto le esegue per sempre.</p>
+          <div class="actions">
+            <a class="btn btn-primary btn-lg" href="#lancia"><svg class="ico" aria-hidden="true"><use href="#i-rocket"/></svg><span>Lancia un token</span></a>
+            <a class="btn btn-outline btn-lg" href="#come-funziona"><span>Come funziona</span></a>
+          </div>
+          <ul class="facts">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>Una sola firma per lanciare</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>Regole scritte nel contratto</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Pool in SOL creato al lancio</li>
+          </ul>
         </div>
       </div>
-      <img class="hero-fallback" src="assets/jar-mascot.webp" width="1130" height="1188" alt="">
-      <div class="scroll-cue reveal-up" aria-hidden="true"><span></span>Scorri</div>
+      <canvas class="gl gl-front" id="gl-front" aria-hidden="true"></canvas>
     </section>
 
-    <!-- NASTRO -->
-    <div class="ticker" aria-hidden="true">
-      <div class="ticker-track">
-        <span>Lock</span><i></i><span>Reward</span><i></i><span>Burn</span><i></i><span>Liquidità</span><i></i><span>Beneficiari</span><i></i><span>Guardian</span><i></i>
-        <span>Lock</span><i></i><span>Reward</span><i></i><span>Burn</span><i></i><span>Liquidità</span><i></i><span>Beneficiari</span><i></i><span>Guardian</span><i></i>
-      </div>
-    </div>
-
-    <!-- STORIA: il jar 3D cambia comportamento capitolo per capitolo -->
-    <section class="story" id="storia" aria-labelledby="story-title">
-      <div class="story-intro" data-jar="hero">
-        <h2 id="story-title" class="big-title split-words">Un jar. Quattro regole che lavorano da sole.</h2>
+    <!-- REGOLE -->
+    <section class="rules" id="come-funziona" aria-labelledby="rules-title">
+      <div class="section-head">
+        <h2 class="h2" id="rules-title">Un jar. Quattro regole che lavorano da sole.</h2>
         <p class="section-lede">Il jar riceve i token e le tasse di ogni scambio. Poi fa esattamente quello che hai deciso, senza che tu debba toccare nulla.</p>
       </div>
-
-      <div class="story-progress" aria-hidden="true">
-        <span data-step="lock"></span><span data-step="reward"></span><span data-step="burn"></span><span data-step="liquidity"></span>
+      <div class="rules-body">
+        <div class="rules-visual" aria-hidden="true">
+          <div class="big-coin" id="big-coin" style="--c: var(--m-lock)">
+            <svg class="coin-svg" viewBox="0 0 200 200">
+              <defs>
+                <radialGradient id="coin-face" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#4a2fb0"/><stop offset=".6" stop-color="#20115f"/><stop offset="1" stop-color="#0d0634"/></radialGradient>
+              </defs>
+              <circle cx="100" cy="100" r="96" class="coin-rim"/>
+              <circle cx="100" cy="100" r="80" fill="url(#coin-face)"/>
+              <circle cx="100" cy="100" r="80" class="coin-inner"/>
+              <circle cx="100" cy="100" r="88" class="coin-ticks"/>
+            </svg>
+            <svg class="coin-ico"><use id="coin-use" href="#i-lock"/></svg>
+          </div>
+          <p class="coin-label" id="coin-label">Lock</p>
+        </div>
+        <div class="rules-list">
+          <article class="rule" data-icon="i-lock" data-label="Lock" style="--c: var(--m-lock)">
+            <svg class="rule-ico" aria-hidden="true"><use href="#i-lock"/></svg>
+            <h3>Blocca.</h3>
+            <p>I token del team restano nel jar fino alla data che scegli. Nessuno può ritirarli prima, nemmeno tu.</p>
+            <ul class="tags"><li>Da 30 giorni a 1 anno</li><li>Data di sblocco pubblica</li></ul>
+          </article>
+          <article class="rule" data-icon="i-gift" data-label="Reward" style="--c: var(--m-reward)">
+            <svg class="rule-ico" aria-hidden="true"><use href="#i-gift"/></svg>
+            <h3>Premia.</h3>
+            <p>Ogni scambio paga una tassa e una parte torna agli holder, in proporzione a quanto possiedono.</p>
+            <ul class="tags"><li>Distribuzione automatica</li><li>Niente da richiedere a mano</li></ul>
+          </article>
+          <article class="rule" data-icon="i-flame" data-label="Burn" style="--c: var(--m-burn)">
+            <svg class="rule-ico" aria-hidden="true"><use href="#i-flame"/></svg>
+            <h3>Brucia.</h3>
+            <p>Una quota delle tasse viene distrutta a ogni scambio. La supply scende, transazione dopo transazione.</p>
+            <ul class="tags"><li>Burn verificabile on-chain</li><li>Percentuale decisa da te</li></ul>
+          </article>
+          <article class="rule" data-icon="i-layers" data-label="Liquidità" style="--c: var(--m-liquidity)">
+            <svg class="rule-ico" aria-hidden="true"><use href="#i-layers"/></svg>
+            <h3>Alimenta.</h3>
+            <p>Parte delle tasse rientra nel pool di liquidità, così chi compra e vende trova sempre spazio.</p>
+            <ul class="tags"><li>Pool in SOL</li><li>Liquidità che cresce col volume</li></ul>
+          </article>
+        </div>
       </div>
-
-      <article class="chapter" data-jar="lock" style="--c: var(--c-lock)">
-        <p class="chapter-n">1 di 4</p>
-        <h3>Blocca.</h3>
-        <p>I token del team restano nel jar fino alla data che scegli. Nessuno può ritirarli prima, nemmeno tu.</p>
-        <ul class="chapter-facts"><li>Da 30 giorni a 1 anno</li><li>Data di sblocco pubblica</li></ul>
-      </article>
-      <article class="chapter" data-jar="reward" style="--c: var(--c-reward)">
-        <p class="chapter-n">2 di 4</p>
-        <h3>Premia.</h3>
-        <p>Ogni scambio paga una tassa e una parte torna agli holder, in proporzione a quanto possiedono.</p>
-        <ul class="chapter-facts"><li>Distribuzione automatica</li><li>Niente da richiedere a mano</li></ul>
-      </article>
-      <article class="chapter" data-jar="burn" style="--c: var(--c-burn)">
-        <p class="chapter-n">3 di 4</p>
-        <h3>Brucia.</h3>
-        <p>Una quota delle tasse viene distrutta a ogni scambio. La supply scende, transazione dopo transazione.</p>
-        <ul class="chapter-facts"><li>Burn verificabile on-chain</li><li>Percentuale decisa da te</li></ul>
-      </article>
-      <article class="chapter" data-jar="liquidity" style="--c: var(--c-liquidity)">
-        <p class="chapter-n">4 di 4</p>
-        <h3>Alimenta.</h3>
-        <p>Parte delle tasse rientra nel pool di liquidità, così chi compra e vende trova sempre spazio.</p>
-        <ul class="chapter-facts"><li>Pool in SOL</li><li>Liquidità che cresce col volume</li></ul>
-      </article>
     </section>
 
     <!-- MODULI -->
-    <section class="modules" id="moduli" data-jar="rest" aria-labelledby="mod-title">
+    <section class="modules" id="moduli" aria-labelledby="mod-title">
       <div class="section-head">
-        <h2 id="mod-title" class="big-title split-words">Sei moduli. Li accendi tu.</h2>
-        <p class="section-lede">Usa solo quelli che servono al tuo progetto e combinali come vuoi.</p>
+        <h2 class="h2" id="mod-title">Sei moduli. Li accendi tu.</h2>
+        <p class="section-lede">Usa solo quelli che servono al tuo progetto e combinali come vuoi. Prova gli interruttori.</p>
       </div>
       <div class="mod-grid">
-        <article class="mod-card" style="--c: var(--c-lock)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+        <article class="module" style="--c: var(--m-lock)">
+          <div class="mod-top"><svg class="mod-ico" aria-hidden="true"><use href="#i-lock"/></svg><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Lock"></button></div>
           <h3>Lock</h3><p>Blocca i token del team fino a una data precisa.</p>
         </article>
-        <article class="mod-card" style="--c: var(--c-reward)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="4" rx="1"/><path d="M5 13v7h14v-7M12 9v11M12 9c-1.5-3-5-3.5-5-1.2C7 9 9.5 9 12 9Zm0 0c1.5-3 5-3.5 5-1.2C17 9 14.5 9 12 9Z"/></svg>
+        <article class="module" style="--c: var(--m-reward)">
+          <div class="mod-top"><svg class="mod-ico" aria-hidden="true"><use href="#i-gift"/></svg><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Reward"></button></div>
           <h3>Reward</h3><p>Distribuisce parte delle tasse agli holder.</p>
         </article>
-        <article class="mod-card" style="--c: var(--c-beneficiaries)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M7 19a5 5 0 0 1 10 0M1.5 18a3.6 3.6 0 0 1 5-3.2M22.5 18a3.6 3.6 0 0 0-5-3.2"/></svg>
+        <article class="module" style="--c: var(--m-beneficiaries)">
+          <div class="mod-top"><svg class="mod-ico" aria-hidden="true"><use href="#i-users"/></svg><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Beneficiari"></button></div>
           <h3>Beneficiari</h3><p>Sblocca quote a team e partner secondo un calendario.</p>
         </article>
-        <article class="mod-card" style="--c: var(--c-burn)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.8-7-6.6C5 10 9 8.5 9.5 3c3 2 4 4.5 3.6 7 1-.6 1.8-1.7 2-3 2 2 3.9 4.6 3.9 7.4C19 18.2 16 21 12 21Z"/><path d="M12 21c-1.8 0-3-1.2-3-2.9 0-2 1.7-2.8 2.4-4.6 1.8 1.2 3.6 2.6 3.6 4.6 0 1.7-1.2 2.9-3 2.9Z"/></svg>
+        <article class="module" style="--c: var(--m-burn)">
+          <div class="mod-top"><svg class="mod-ico" aria-hidden="true"><use href="#i-flame"/></svg><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Burn"></button></div>
           <h3>Burn</h3><p>Brucia una quota delle tasse a ogni scambio.</p>
         </article>
-        <article class="mod-card" style="--c: var(--c-liquidity)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>
+        <article class="module" style="--c: var(--m-liquidity)">
+          <div class="mod-top"><svg class="mod-ico" aria-hidden="true"><use href="#i-layers"/></svg><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Liquidità"></button></div>
           <h3>Liquidità</h3><p>Riporta parte delle tasse nel pool.</p>
         </article>
-        <article class="mod-card" style="--c: var(--c-guardian)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.8c0 4.6 3.1 8.3 7.5 9.8 4.4-1.5 7.5-5.2 7.5-9.8V5.6L12 2.8Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>
+        <article class="module" style="--c: var(--m-guardian)">
+          <div class="mod-top"><svg class="mod-ico" aria-hidden="true"><use href="#i-shield"/></svg><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Guardian"></button></div>
           <h3>Guardian</h3><p>Blocca le operazioni che violano le regole del jar.</p>
         </article>
       </div>
-      <div class="mod-progress" aria-hidden="true"><span></span></div>
+      <p class="mod-count" aria-live="polite"><span id="mod-on">4</span> moduli su 6 accesi in questo esempio.</p>
     </section>
 
-    <!-- PASSI -->
-    <section class="steps" id="come-funziona" data-jar="rest" aria-labelledby="steps-title">
-      <div class="section-head">
-        <h2 id="steps-title" class="big-title split-words">Dal nome al lancio in quattro passi.</h2>
-        <p class="section-lede">Niente codice da scrivere. Compili, controlli il riepilogo, firmi una transazione.</p>
-      </div>
-      <ol class="step-track">
-        <li><span class="step-n">1</span><h3>Dai un'identità al token</h3><p>Nome, simbolo e immagine quadrata: quello che vedranno wallet ed explorer.</p></li>
-        <li><span class="step-n">2</span><h3>Scegli la coppia di lancio</h3><p>Parti su Solana in coppia con SOL. Il pool viene creato al lancio.</p></li>
-        <li><span class="step-n">3</span><h3>Imposta tasse e tokenomics</h3><p>Supply, tassa su acquisto e vendita, e come si dividono.</p></li>
-        <li><span class="step-n">4</span><h3>Blocca e lancia</h3><p>Decidi quanto resta nel jar e per quanto tempo, poi firma.</p></li>
-        <li class="step-line" aria-hidden="true"><span></span></li>
-      </ol>
-    </section>
-
-    <!-- LAUNCHPAD -->
-    <section class="launch" id="lancia" data-jar="launch" aria-labelledby="launch-title">
-      <div class="section-head">
-        <h2 id="launch-title" class="big-title split-words">Prova il launchpad.</h2>
-        <p class="section-lede">Imposta il tuo token e guarda il riepilogo aggiornarsi. È un'anteprima: qui non si firma nulla.</p>
+    <!-- LAUNCH -->
+    <section class="launch" id="lancia" aria-labelledby="launch-title">
+      <div class="launch-head">
+        <svg class="launch-rocket" aria-hidden="true"><use href="#i-rocket"/></svg>
+        <div>
+          <h2 class="h2" id="launch-title">Launch Token</h2>
+          <p class="section-lede">Crea, configura e lancia il tuo token in pochi step. Qui puoi provarlo: è una simulazione e non si firma nulla.</p>
+        </div>
       </div>
 
-      <div class="launch-grid">
-        <form class="panel launch-form" id="launch-form" onsubmit="return false">
-          <div class="field-row">
-            <label class="field"><span>Nome token</span><input id="f-name" type="text" placeholder="Es. Jar Protocol" maxlength="32" autocomplete="off"></label>
-            <label class="field"><span>Simbolo</span><input id="f-symbol" type="text" placeholder="Es. JAR" maxlength="10" autocomplete="off"></label>
-          </div>
+      <div class="console">
+        <div class="console-mascot" aria-hidden="true">
+          <div class="pedestal pedestal-sm"><span class="beam"></span><span class="disc"></span><span class="ring ring-a"></span></div>
+          <img src="assets/jar-mascot-sm.webp" width="565" height="594" alt="" loading="lazy">
+        </div>
 
-          <fieldset class="field">
-            <legend>Supply totale</legend>
-            <div class="chips" id="supply-chips">
-              <button type="button" data-supply="1000000" aria-pressed="false">1M</button>
-              <button type="button" data-supply="10000000" aria-pressed="false">10M</button>
-              <button type="button" data-supply="100000000" aria-pressed="false">100M</button>
-              <button type="button" data-supply="1000000000" aria-pressed="true">1B</button>
+        <form class="steps" id="launch-form" onsubmit="return false" aria-describedby="sim-badge">
+          <p class="sim-badge" id="sim-badge"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Simulazione: nessuna transazione, nessun wallet collegato</p>
+
+          <fieldset class="step">
+            <legend><span class="step-n">1</span>Informazioni token</legend>
+            <div class="row row-id">
+              <label class="field"><span class="lbl">Nome token</span><input id="f-name" type="text" placeholder="Es. Jar Protocol" maxlength="32" autocomplete="off"></label>
+              <label class="field"><span class="lbl">Simbolo</span><input id="f-symbol" type="text" placeholder="Es. JAR" maxlength="10" autocomplete="off"></label>
+              <label class="field upload">
+                <span class="lbl">Immagine (1:1)</span>
+                <span class="drop" id="drop"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg><span id="drop-text">Carica immagine</span></span>
+                <input id="f-image" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp">
+              </label>
+            </div>
+            <p class="hint">L'immagine resta nel tuo browser: serve solo per l'anteprima.</p>
+          </fieldset>
+
+          <fieldset class="step">
+            <legend><span class="step-n">2</span>Blockchain e coppia</legend>
+            <div class="row row-chain">
+              <div class="field">
+                <span class="lbl" id="chain-lbl">Blockchain</span>
+                <div class="chips" role="group" aria-labelledby="chain-lbl">
+                  <button type="button" class="chip" aria-pressed="true"><svg class="sol" aria-hidden="true"><use href="#i-sol"/></svg>Solana</button>
+                  <button type="button" class="chip" disabled>Ethereum <small>presto</small></button>
+                  <button type="button" class="chip" disabled>Monad <small>presto</small></button>
+                  <button type="button" class="chip" disabled>Base <small>presto</small></button>
+                </div>
+              </div>
+              <div class="field field-pair">
+                <span class="lbl">Coppia di lancio (LP)</span>
+                <span class="pair"><svg class="sol" aria-hidden="true"><use href="#i-sol"/></svg>SOL</span>
+              </div>
             </div>
           </fieldset>
 
-          <div class="field-row">
-            <label class="field"><span>Tassa su acquisto <output id="o-buy">7%</output></span><input id="f-buy" type="range" min="0" max="15" step="0.5" value="7"></label>
-            <label class="field"><span>Tassa su vendita <output id="o-sell">0%</output></span><input id="f-sell" type="range" min="0" max="15" step="0.5" value="0"></label>
-          </div>
-
-          <div class="field">
-            <span id="split-label">Come si divide la tassa</span>
-            <div class="split" id="split" aria-labelledby="split-label">
-              <div class="seg seg-reward" id="seg-reward"><span></span></div>
-              <div class="seg seg-burn" id="seg-burn"><span></span></div>
-              <div class="seg seg-lp" id="seg-lp"><span></span></div>
-              <button type="button" class="handle" id="h1" role="slider" aria-label="Fine quota reward" aria-valuemin="0" aria-valuemax="100"></button>
-              <button type="button" class="handle" id="h2" role="slider" aria-label="Fine quota burn" aria-valuemin="0" aria-valuemax="100"></button>
+          <fieldset class="step">
+            <legend><span class="step-n">3</span>Tokenomics e tasse</legend>
+            <div class="field">
+              <span class="lbl" id="supply-lbl">Supply totale</span>
+              <div class="chips" id="supply-chips" role="group" aria-labelledby="supply-lbl">
+                <button type="button" class="chip" data-supply="1000000" aria-pressed="false">1M</button>
+                <button type="button" class="chip" data-supply="10000000" aria-pressed="false">10M</button>
+                <button type="button" class="chip" data-supply="100000000" aria-pressed="false">100M</button>
+                <button type="button" class="chip" data-supply="1000000000" aria-pressed="true">1B</button>
+              </div>
             </div>
-            <div class="split-legend"><span class="k-reward">Reward agli holder</span><span class="k-burn">Burn</span><span class="k-lp">Liquidità</span></div>
-          </div>
+            <div class="row row-2">
+              <label class="field"><span class="lbl">Tassa BUY <output id="o-buy">7%</output></span><input id="f-buy" type="range" min="0" max="15" step="0.5" value="7"></label>
+              <label class="field"><span class="lbl">Tassa SELL <output id="o-sell">0%</output></span><input id="f-sell" type="range" min="0" max="15" step="0.5" value="0"></label>
+            </div>
+            <div class="field">
+              <span class="lbl" id="split-label">Distribuzione tasse (su ogni transazione)</span>
+              <div class="split-legend" aria-hidden="true"><span class="k-reward"><svg class="ico"><use href="#i-gift"/></svg>Reward holder</span><span class="k-burn"><svg class="ico"><use href="#i-flame"/></svg>Burn</span><span class="k-lp"><svg class="ico"><use href="#i-layers"/></svg>Liquidità (LP)</span></div>
+              <div class="split" id="split" role="group" aria-labelledby="split-label">
+                <div class="seg seg-reward" id="seg-reward"><span></span></div>
+                <div class="seg seg-burn" id="seg-burn"><span></span></div>
+                <div class="seg seg-lp" id="seg-lp"><span></span></div>
+                <button type="button" class="handle" id="h1" role="slider" aria-label="Fine quota reward" aria-valuemin="0" aria-valuemax="100"></button>
+                <button type="button" class="handle" id="h2" role="slider" aria-label="Fine quota burn" aria-valuemin="0" aria-valuemax="100"></button>
+              </div>
+            </div>
+          </fieldset>
 
-          <div class="field-row">
-            <label class="field"><span>Quota del dev nel jar <output id="o-lock">3%</output></span><input id="f-lock" type="range" min="0" max="20" step="1" value="3"></label>
-            <label class="field"><span>Durata del blocco</span>
-              <select id="f-days">
-                <option value="30" selected>30 giorni</option>
-                <option value="90">90 giorni</option>
-                <option value="180">180 giorni</option>
-                <option value="365">1 anno</option>
-              </select>
-            </label>
-          </div>
+          <fieldset class="step">
+            <legend><span class="step-n">4</span>Opzioni avanzate</legend>
+            <div class="row row-2">
+              <div class="adv-box">
+                <div class="adv-head"><span class="lbl"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Blocca i token del dev</span><button type="button" class="switch" id="t-lock" role="switch" aria-checked="true" aria-label="Blocca i token del dev"></button></div>
+                <div class="row row-2">
+                  <label class="field"><span class="lbl">Percentuale <output id="o-lock">3%</output></span><input id="f-lock" type="range" min="1" max="20" step="1" value="3"></label>
+                  <label class="field"><span class="lbl">Durata del lock</span>
+                    <select id="f-days"><option value="30" selected>30 giorni</option><option value="90">90 giorni</option><option value="180">180 giorni</option><option value="365">1 anno</option></select>
+                  </label>
+                </div>
+              </div>
+              <div class="adv-box">
+                <div class="adv-head"><span class="lbl"><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg>Burn iniziale</span><button type="button" class="switch" id="t-burn" role="switch" aria-checked="false" aria-label="Burn iniziale"></button></div>
+                <label class="field"><span class="lbl">Percentuale da bruciare <output id="o-iburn">1%</output></span><input id="f-iburn" type="range" min="0.5" max="10" step="0.5" value="1" disabled></label>
+              </div>
+            </div>
+          </fieldset>
         </form>
 
         <aside class="summary" aria-labelledby="sum-title">
-          <div class="summary-inner">
-            <h3 id="sum-title">Riepilogo lancio</h3>
-            <p class="sum-token"><span class="sum-avatar" id="s-avatar">J</span><span><strong id="s-name">Il tuo token</strong><small id="s-symbol">$SIMBOLO</small></span></p>
-            <dl>
-              <div><dt>Blockchain</dt><dd>Solana</dd></div>
-              <div><dt>Coppia</dt><dd>SOL</dd></div>
-              <div><dt>Supply</dt><dd id="s-supply">1.000.000.000</dd></div>
-              <div><dt>Tassa acquisto / vendita</dt><dd id="s-tax">7% / 0%</dd></div>
-              <div><dt>Reward agli holder</dt><dd id="s-reward">60%</dd></div>
-              <div><dt>Burn</dt><dd id="s-burn">20%</dd></div>
-              <div><dt>Liquidità</dt><dd id="s-lp">20%</dd></div>
-              <div><dt>Token del dev bloccati</dt><dd id="s-lock">3% per 30 giorni</dd></div>
-              <div><dt>Commissione piattaforma</dt><dd>3%</dd></div>
-            </dl>
-            <p class="sum-note" id="s-note"></p>
-            <button type="button" class="btn btn-primary btn-block magnetic" id="simulate"><span>Simula il lancio</span></button>
-          </div>
+          <h3 id="sum-title"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Riepilogo lancio</h3>
+          <p class="sum-token"><span class="sum-avatar" id="s-avatar">J</span><span><strong id="s-name">Il tuo token</strong><small id="s-symbol">$SIMBOLO</small></span></p>
+          <dl>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-sol"/></svg>Blockchain</dt><dd>Solana</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-sol"/></svg>Coppia LP</dt><dd>SOL</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Supply totale</dt><dd id="s-supply">1.000.000.000</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>Tassa BUY</dt><dd id="s-buy">7%</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>Tassa SELL</dt><dd id="s-sell">0%</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-gift"/></svg>Reward holder</dt><dd id="s-reward">60%</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg>Burn</dt><dd id="s-burn">20%</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>Liquidità</dt><dd id="s-lp">20%</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Lock dev</dt><dd id="s-lock">3% (30 giorni)</dd></div>
+            <div><dt><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg>Burn iniziale</dt><dd id="s-iburn">No</dd></div>
+            <div class="fee"><dt><svg class="ico" aria-hidden="true"><use href="#i-jar"/></svg>Fee piattaforma JAR</dt><dd>3% <small>esempio</small></dd></div>
+          </dl>
+          <p class="sum-note" id="s-note" aria-live="polite"></p>
+          <button type="button" class="btn btn-primary btn-block btn-xl" id="simulate"><svg class="ico" aria-hidden="true"><use href="#i-rocket"/></svg><span>Simula il lancio<small>Nessuna transazione reale</small></span></button>
         </aside>
       </div>
     </section>
 
-    <!-- MASCOTTE + FAQ -->
-    <section class="faq" id="faq" data-jar="rest" aria-labelledby="faq-title">
+    <!-- FAQ -->
+    <section class="faq" id="faq" aria-labelledby="faq-title">
       <div class="faq-side">
-        <h2 id="faq-title" class="big-title split-words">Domande frequenti.</h2>
-        <img class="faq-mascot" src="assets/jar-mascot-sm.webp" width="565" height="594" alt="La mascotte di JAR Protocol, un barattolo robot pieno di monete" loading="lazy">
+        <h2 class="h2" id="faq-title">Domande frequenti.</h2>
+        <p class="section-lede">Le risposte brevi. Per tutto il resto, scrivici sui nostri canali.</p>
       </div>
       <div class="faq-list">
         <details><summary>Cos'è un jar, in pratica?</summary><div class="faq-body"><p>È un vault on-chain legato al tuo token. Riceve i token e le tasse degli scambi e li gestisce secondo le regole che hai impostato: blocco, burn, reward, liquidità.</p></div></details>
@@ -271,31 +318,37 @@
     </section>
 
     <!-- CHIUSURA -->
-    <section class="closing" data-jar="rest" aria-labelledby="close-title">
-      <p class="mega" aria-hidden="true">JAR</p>
-      <h2 id="close-title" class="big-title">Il tuo token merita regole chiare.</h2>
-      <p class="section-lede">Crea il jar, accendi i moduli e lancia in pochi minuti.</p>
-      <a class="btn btn-primary btn-lg magnetic" data-app-link href="#lancia"><span>Lancia un token</span></a>
+    <section class="closing" aria-labelledby="close-title">
+      <div class="closing-stage" aria-hidden="true">
+        <div class="pedestal"><span class="beam"></span><span class="disc"></span><span class="ring ring-a"></span><span class="ring ring-b"></span></div>
+        <img src="assets/jar-mascot.webp" srcset="assets/jar-mascot-sm.webp 565w, assets/jar-mascot.webp 1130w" sizes="(max-width: 860px) 60vw, 30vw" width="1130" height="1188" alt="" loading="lazy">
+      </div>
+      <div class="closing-copy">
+        <h2 class="h2" id="close-title">Il tuo token merita regole chiare.</h2>
+        <p class="section-lede">Crea il jar, accendi i moduli e lancia in pochi minuti.</p>
+        <a class="btn btn-primary btn-lg" data-app-link href="#lancia"><svg class="ico" aria-hidden="true"><use href="#i-rocket"/></svg><span>Lancia un token</span></a>
+      </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="foot-brand">
+    <a class="brand" href="#top" aria-label="JAR Protocol, torna all'inizio">
+      <svg class="brand-mark" aria-hidden="true"><use href="#i-jar"/></svg>
       <span class="brand-word">JAR<small>Protocol</small></span>
-      <p>Il vault programmabile per i token su Solana.</p>
-    </div>
+    </a>
     <nav aria-label="Social">
       <a href="#" data-social="x">X</a>
       <a href="#" data-social="telegram">Telegram</a>
       <a href="#" data-social="discord">Discord</a>
       <a href="#" data-social="github">GitHub</a>
     </nav>
-    <p class="fine">Le criptovalute sono volatili. Niente in questo sito è una consulenza finanziaria. © <span id="year"></span> JAR Protocol</p>
+    <p class="fine">Le criptovalute sono volatili. Niente in questo sito è una consulenza finanziaria. © <span id="year">2026</span> JAR Protocol</p>
   </footer>
 
   <!-- Simulazione di lancio -->
   <div class="sim" id="sim" role="dialog" aria-modal="true" aria-labelledby="sim-title" hidden>
     <div class="sim-card">
+      <p class="sim-badge"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Simulazione</p>
       <h2 id="sim-title">Lancio di <span id="sim-token">$TOKEN</span></h2>
       <ol class="sim-steps" id="sim-steps">
         <li>Creazione del token</li>
@@ -304,26 +357,15 @@
         <li>Creazione del pool di liquidità in SOL</li>
       </ol>
       <div class="sim-done" id="sim-done" hidden>
-        <p><strong>Anteprima completata.</strong> Nell'app firmerai una sola transazione e il token sarà live.</p>
+        <p><strong>Simulazione completata.</strong> Non è stata inviata nessuna transazione. Nell'app firmerai una sola transazione e il token sarà live.</p>
         <div class="sim-actions">
           <a class="btn btn-primary" data-app-link href="#lancia" id="sim-continue"><span>Continua nell'app</span></a>
-          <button type="button" class="btn btn-glass" id="sim-close"><span>Chiudi</span></button>
+          <button type="button" class="btn btn-outline" id="sim-close"><span>Chiudi</span></button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.29/dist/lenis.min.js" defer></script>
   <script type="module" src="js/app.js"></script>
-  <script>
-    // Protezione: se le librerie dal web non arrivano, la pagina si mostra lo stesso
-    setTimeout(function () {
-      if (window.__jarBooted) return;
-      var l = document.getElementById("loader"); if (l) l.remove();
-      var r = document.documentElement; r.classList.add("no-webgl"); r.classList.remove("motion");
-    }, 7000);
-  </script>
 </body>
 </html>

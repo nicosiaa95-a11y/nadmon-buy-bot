@@ -1,0 +1,87 @@
+/* JAR Protocol design tokens. Palette sampled from the approved mascot
+   (brand/characters/jar/CHARACTER.md). Components use only semantic tokens. */
+:root {
+  /* primitives */
+  --ink-950: #07051a;
+  --ink-900: #0c0824;
+  --ink-800: #141033;
+  --ink-700: #1d1746;
+  --cyan-400: #4febfe;
+  --cyan-200: #b4f7ff;
+  --magenta-400: #d462fd;
+  --violet-700: #6a1e9a;
+  --violet-500: #a063c4;
+  --steel-500: #2c5386;
+  --lilac-50: #f6e5fa;
+  --lilac-200: #c9bfe6;
+  --lilac-400: #8f86b8;
+  --green-400: #3ef0a8;
+  --amber-400: #ffc857;
+  --red-400: #ff5d73;
+
+  /* semantic */
+  --bg: var(--ink-950);
+  --surface: rgba(17, 13, 46, 0.86);
+  --surface-2: var(--ink-800);
+  --surface-input: rgba(7, 5, 26, 0.72);
+  --text: var(--lilac-50);
+  --text-2: var(--lilac-200);
+  --text-3: var(--lilac-400);
+  --accent: var(--cyan-400);
+  --accent-2: var(--magenta-400);
+  --line: rgba(120, 150, 255, 0.16);
+  --line-strong: rgba(79, 235, 254, 0.42);
+  --focus: var(--cyan-400);
+  --ok: var(--green-400);
+  --warn: var(--amber-400);
+  --danger: var(--red-400);
+  --neon: linear-gradient(100deg, var(--cyan-400) 0%, #8f7dff 52%, var(--magenta-400) 100%);
+
+  /* module colors */
+  --m-lock: var(--cyan-400);
+  --m-reward: #3ef0c8;
+  --m-beneficiaries: #79a8ff;
+  --m-burn: #ff6fb5;
+  --m-liquidity: #8f7dff;
+  --m-guardian: var(--magenta-400);
+
+  /* type */
+  --font-display: "Anybody", "Arial Black", system-ui, sans-serif;
+  --font-body: "Familjen Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --fs-body: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
+  --fs-small: 0.9375rem;
+  --fs-h3: clamp(1.35rem, 1.1rem + 0.8vw, 1.75rem);
+  --fs-h2: clamp(2.25rem, 1.2rem + 3.6vw, 4.6rem);
+  --fs-h1: clamp(2.6rem, 1rem + 5.4vw, 6.4rem);
+
+  /* space (8 px base) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 144px;
+  --wrap: 1320px;
+  --gutter: clamp(18px, 4vw, 48px);
+  --section: clamp(96px, 12vw, 176px);
+
+  /* radius: control < panel < console */
+  --r-control: 10px;
+  --r-panel: 18px;
+  --r-console: 26px;
+  --r-pill: 999px;
+
+  /* elevation */
+  --e-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+  --e-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 30px 60px -30px rgba(0, 0, 0, 0.95);
+  --glow-cyan: 0 0 0 1px rgba(79, 235, 254, 0.55), 0 0 28px -6px rgba(79, 235, 254, 0.55);
+  --glow-magenta: 0 0 0 1px rgba(212, 98, 253, 0.6), 0 0 32px -6px rgba(212, 98, 253, 0.6);
+
+  /* motion */
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-slow: 900ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
+}

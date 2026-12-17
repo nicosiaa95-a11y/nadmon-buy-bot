@@ -1,7 +1,7 @@
 # JAR Protocol: analisi del sito e piano di miglioramento
 
 Data: 17/12/2026. Versione analizzata: commit `b429a4a` (cartella `site/`).
-Fasi: **RICERCA ✅ · DIREZIONE ARTISTICA ✅ · PROGETTAZIONE ✅** · implementazione ⏳ · screenshot ⏳ · critica ⏳ · correzione ⏳ · verifica finale ⏳
+Fasi: **RICERCA ✅ · DIREZIONE ARTISTICA ✅ · PROGETTAZIONE ✅ · IMPLEMENTAZIONE ✅ · SCREENSHOT ✅ · CRITICA ✅ · CORREZIONE ✅ · VERIFICA FINALE ✅** (vedi sezione 7)
 
 Ogni sezione è firmata dal ruolo (skill) che l'ha prodotta.
 Il codice non è stato modificato.
@@ -76,7 +76,7 @@ Limiti del test:
 9. **Simulatore non dichiarato abbastanza** *(professional-web3-design)*.
    - "È un'anteprima" è scritto solo in un paragrafo.
    - Il pannello sembra un'app vera: manca un badge "Simulazione" fisso sul pannello e uno stile distinto (es. bordo tratteggiato).
-   - Nel mockup il riepilogo contiene **"Fee Piattaforma JAR 3%"**, nel sito no. Va chiesto al cliente se il dato è reale prima di mostrarlo.
+   - Il riepilogo mostra "Commissione piattaforma 3%" come se fosse un dato reale (correzione: nella prima versione dell'analisi avevo scritto che mancava). Va chiesto al cliente se è reale; finché non lo conferma va marcato come esempio.
 
 ### Minori
 10. Favicon WebP (non supportata ovunque); manca favicon SVG/PNG 32 e `apple-touch-icon` *(award-winning-frontend)*.
@@ -246,3 +246,46 @@ Formato: PNG trasparente 2400 px di lato, più WebP 1200 px
 4. Chain: solo Solana al lancio, o anche quelle del mockup?
 5. Hai già link dell'app, social, contratto e audit?
 6. Font: va bene la proposta Anybody + Familjen Grotesk, o il logo usa un font specifico che vuoi mantenere?
+
+---
+
+## 7. Esecuzione (17/12/2026, carta bianca del cliente)
+
+Risposte alle domande, decise in modo prudente in assenza di risposta:
+1. Mascotte protagonista: **sì**, l'originale approvato, mai ricostruito.
+2. Posa che indica: **non prodotta** (manca il file originale; servirà approvazione).
+3. Fee 3%: mostrata **solo come "esempio"** dentro la simulazione.
+4. Chain: Solana attiva, Ethereum/Monad/Base **"presto"** e non selezionabili (coerente con la FAQ).
+5. Link: restano vuoti in `APP_URL` / `SOCIAL`.
+6. Font: Anybody + Familjen Grotesk (licenze OFL verificate sul repo ufficiale Google Fonts).
+
+Cosa è stato fatto:
+- Riscritti `index.html`, `css/tokens.css`, `css/site.css`, `js/app.js`, `js/scene.js`; rimosso `styles.css`.
+- Tolti preloader, GSAP e Lenis: la pagina non dipende più da CDN per apparire. Three.js solo come miglioramento, caricato dopo.
+- Hero: mascotte originale sul piedistallo LED, monete del jar in orbita reale (davanti e dietro, due canvas), pianeta, skyline segnaposto.
+- Sezione "steps" assorbita dalla console Launch Token in stile mockup (4 pannelli numerati, riepilogo con icone, CTA grande), badge "Simulazione" fisso e riepilogo con bordo tratteggiato.
+- Moduli con interruttori, regole con moneta che cambia colore e icona, FAQ, chiusura con mascotte.
+- Favicon SVG/PNG, apple-touch-icon, `ASSETS.md` con le licenze.
+
+Verifica (screenshot in `qa-after/`, stesso metodo e stessi limiti del "prima"):
+| Controllo | Prima | Dopo |
+|---|---|---|
+| Contenuto visibile | 3,8-4,4 s (7 s senza CDN) | ~1 s con intro, 0,3 s con riduci movimento, ~1 s senza CDN |
+| Errori di pagina | 0 | 0 |
+| Overflow orizzontale | 0 | 0 a 1920/1440/768/390/360 |
+| Testo coperto dal 3D su mobile | sì | no |
+| Senza WebGL / senza CDN | loader 7 s | pagina completa, solo senza monete in orbita |
+| Tastiera | ok | focus visibile su tutti i controlli, dialogo con trappola del focus ed Esc |
+
+Difetti trovati e corretti durante il ciclo critica → correzione:
+- "Programmali." usciva dallo schermo → dimensione legata alla colonna (container query).
+- Monete davanti a titolo, pulsante e occhi della mascotte → livelli riordinati e orbite su due anelli (scarpe e sopra il coperchio).
+- Mascotte del launchpad sopra i pannelli → spostata dietro.
+- Bordo netto dello skyline su tablet/mobile → maschera sfumata.
+- Passo "Blocco token del dev" visibile anche a blocco spento → corretto.
+
+Ancora da fare (serve il cliente o un illustratore):
+- Illustrazione `hero-city-01` al posto dello skyline generato in codice.
+- Posa "indica" della mascotte, se approvata.
+- Dati reali: link app/social, fee, contratto, audit; dominio per `og:image` assoluto.
+- Verifica su GPU reale e dispositivi fisici (qui WebGL era software).
