@@ -1,7 +1,7 @@
 # ADR 0003 — Risultati della Fase 0 (toolchain e lock senza tassa)
 
 - Data: 17/12/2026
-- Stato: **accettata** (S0-1, S0-2, S0-4). S0-3 (Raydium) è in corso.
+- Stato: **accettata**: S0-1, S0-2, S0-3 e S0-4 completate.
 - Redazione: Solana Blockchain Engineer, Transfer Fee Engineer, QA Engineer.
 
 ## S0-1 — Matrice delle versioni: decisa
@@ -53,8 +53,27 @@ File: `tests/spikes/tests/s0_4_lock_senza_tassa.rs` (`cargo test -p jar-spikes`)
 - **T23** Rimborso che incassa tasse altrui (senza harvest preventivo). Mitigazione: harvest obbligatorio nella stessa istruzione; test t6b come test di regressione.
 - **T24** Abuso di `refund_lock_fee`. Mitigazione: chiamabile solo con la firma della PDA di `jar_vault` (verifica del signer PDA e del program ID chiamante), `source` e `destination` vincolati al `lock_vault` o all'ATA del beneficiario in uscita.
 
-## S0-3 — Compatibilità Raydium CPMM: in corso
-Piano: caricare in LiteSVM (o Surfpool `--offline`) il **programma reale** Raydium CPMM e i relativi account di configurazione, scaricati da un RPC pubblico. Poi creare un pool con un mint Token-2022 tassato, eseguire swap, add liquidity e burn degli LP. Nessun fondo reale. Serve l'accesso di rete a un RPC Solana (`api.mainnet-beta.solana.com` e/o `api.devnet.solana.com`), al momento non consentito nell'ambiente.
+## S0-3 — Compatibilità con Raydium CPMM: **verificata** (2/2 test sul programma reale)
+
+File: `tests/spikes/tests/s0_3_raydium_cpmm.rs`. Programma reale Raydium CPMM di devnet (`DRaycpLY…`) e account di configurazione scaricati in sola lettura (`tests/spikes/fixtures/raydium-cpmm-devnet/`), eseguiti in LiteSVM.
+
+**Dalla sorgente** (`raydium-cp-swap` @ `3d691227`, `utils/token.rs::is_supported_mint`): CPMM accetta mint Token-2022 solo con `TransferFeeConfig`, `MetadataPointer`, `TokenMetadata`, `InterestBearingConfig` o `ScaledUiAmount`. Qualsiasi altra estensione (compresi **TransferHook** e **PermanentDelegate**) è rifiutata, salvo una whitelist (`SupportMintAssociated`) gestita dall'admin di Raydium. Il mint degli LP è SPL Token classico.
+
+**Verificato con i test:**
+| Verifica | Risultato |
+|---|---|
+| Creazione del pool: token Token-2022 al 6% + token SPL | ✅ accettata; il vault del pool riceve 940 000 + 60 000 trattenuti; CPMM usa l'importo netto |
+| Burn del 100% degli LP del creatore | ✅ supply LP = 0 dopo il burn: Raydium non conia mai le 100 unità "bloccate", quindi nessuno può più ritirare la liquidità |
+| Vendita (token tassato → quote) | ✅ la tassa del 6% è trattenuta sul vault del pool (600 su 10 000) |
+| Acquisto (quote → token tassato) | ✅ la tassa è trattenuta sul conto dell'acquirente |
+| `min_out` irraggiungibile | ✅ lo swap è rifiutato (protezione usata da `jar_sell` e dal buyback) |
+| Mint con TransferHook / PermanentDelegate | ✅ rifiutati con `NotSupportMint` |
+
+**Conseguenze:**
+- La tabella §5.2 dell'architettura è aggiornata: Raydium CPMM + Transfer Fee **verificato**; Transfer Hook **non supportato** (verificato).
+- Il withheld che si accumula sul vault del pool (lato vendita) e sui conti degli acquirenti è recuperabile dal Tax Engine con `harvest` + `withdraw`, come previsto.
+- **Jupiter** resta [DA VERIFICARE]: il routing è un servizio off-chain e non si prova in LiteSVM. Il test su devnet/mainnet è rinviato a dopo l'MVP (fuori perimetro, ADR 0002 §4).
+- Nota: i test girano sul programma devnet di Raydium. Prima di un'eventuale fase mainnet va ripetuto con il binario mainnet (`CPMMoo8L…`), che ha gli stessi sorgenti ma configurazioni diverse.
 
 ## Supply chain — `cargo audit` (17/12/2026)
 - 1 vulnerabilità: **RUSTSEC-2026-0620** (`curve25519-dalek` 4.1.3, bug nel backend AVX-512). Si trova solo nelle dipendenze di test (`litesvm → solana-keypair → ed25519-dalek`) e non entra nei programmi on-chain. Ignorata in modo esplicito in `.cargo/audit.toml`, con l'obbligo di rimuovere l'eccezione appena esiste un aggiornamento a monte.

@@ -1377,7 +1377,10 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "jar-spikes"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "litesvm",
+ "serde_json",
+ "solana-account",
  "solana-address 2.8.0",
  "solana-clock 4.0.0",
  "solana-epoch-schedule",
@@ -1389,6 +1392,7 @@ dependencies = [
  "solana-system-interface",
  "solana-transaction",
  "spl-token-2022-interface",
+ "spl-token-interface",
 ]
 
 [[package]]
@@ -1678,6 +1682,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
+ "proc-macro-crate",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -3839,6 +3844,26 @@ dependencies = [
  "solana-program-error",
  "solana-zero-copy",
  "spl-discriminator",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "spl-token-interface"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7143c4e676984047a400e2fbd7ac29a1659f2b1b52b897cfde19316b562e4589"
+dependencies = [
+ "arrayref",
+ "bytemuck",
+ "num-derive",
+ "num-traits",
+ "num_enum",
+ "solana-instruction 3.5.1",
+ "solana-program-error",
+ "solana-program-option",
+ "solana-program-pack",
+ "solana-pubkey 3.0.0",
+ "solana-sdk-ids",
  "thiserror 2.0.21",
 ]
 

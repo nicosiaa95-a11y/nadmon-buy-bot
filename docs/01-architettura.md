@@ -154,12 +154,12 @@ L'utente autorizza la vendita **depositando** in un escrow PDA e firmando condiz
 ### 5.2 Compatibilità con Jupiter e Raydium
 | Venue | Token-2022 + Transfer Fee | Transfer Hook | Note |
 |---|---|---|---|
-| Raydium CPMM | Supportato [DA VERIFICARE su devnet nella Fase 0] | Non supportato in generale [DA VERIFICARE] | Venue di destinazione per la graduation |
+| Raydium CPMM | ✅ **Verificato** (ADR 0003, test sul programma reale) | ❌ Rifiutato (`NotSupportMint`, verificato) | Venue di destinazione per la graduation; anche PermanentDelegate è rifiutato |
 | Raydium AMM v4 | Non supportato (solo SPL Token) | No | Da non usare |
-| Raydium CLMM | Supporto parziale delle estensioni [DA VERIFICARE] | No | Opzionale |
-| Jupiter (aggregatore) | Instrada token con transfer fee tramite AMM compatibili [DA VERIFICARE] | Solo programmi hook in whitelist [DA VERIFICARE] | La tassa si applica a ogni hop del percorso |
+| Raydium CLMM | Supporto parziale delle estensioni [DA VERIFICARE] | No | Fuori dall'MVP |
+| Jupiter (aggregatore) | Instrada token con transfer fee tramite AMM compatibili [DA VERIFICARE, dopo l'MVP] | Solo programmi hook in whitelist [DA VERIFICARE] | La tassa si applica a ogni hop del percorso |
 
-La tabella sarà sostituita dai risultati dei test di compatibilità su devnet (attività S0-3 del piano).
+Righe di Raydium CPMM verificate nella Fase 0 (ADR 0003, `tests/spikes/tests/s0_3_raydium_cpmm.rs`).
 
 ### 5.3 Transfer Hook — decisione proposta
 **Non usare Transfer Hook di default.** Motivi:
