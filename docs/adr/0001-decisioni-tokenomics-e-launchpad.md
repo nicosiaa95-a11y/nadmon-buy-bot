@@ -11,8 +11,7 @@
 - La tassa totale è personalizzabile dall'**1% al 10%** (100–1 000 bps). Il tetto `MAX_TOKEN_TAX_BPS = 1000` è una costante del programma.
 - Di questa tassa, **1% (100 bps) è fisso e per sempre**: serve a comprare il token JAR sul mercato e a bruciarlo (buyback & burn).
   - Le costanti `JAR_BURN_BPS = 100` e la destinazione "buyback & burn JAR" sono nel codice di `jar_tax_engine`, non in parametri modificabili.
-  - La `transfer_fee_config_authority` è la PDA del Tax Engine, che rifiuta ogni valore sotto 100 bps o sopra 1 000 bps.
-  - Il creatore può cambiare solo la quota sopra l'1%, con timelock. Token-2022 aggiunge un ritardo di 2 epoch prima che la nuova tassa sia attiva.
+  - La tassa viene scelta alla creazione (100–1 000 bps, verificato on-chain) e poi è **immutabile**: `transfer_fee_config_authority = None`. **Modificato da ADR 0005:** il creatore non può più cambiarla.
 - **La tassa si applica su tutti i trasferimenti** (Token-2022 Transfer Fee). Dopo la graduation non c'è distinzione tra buy, sell e trasferimento tra wallet. Il Transfer Hook non si usa, per mantenere la compatibilità con Raydium e Jupiter.
 - **Fino alla graduation** (bonding curve gestita da `jar_launchpad`) il programma distingue buy e sell. Qui le aliquote buy e sell possono essere diverse, ciascuna entro 1–10%, con l'1% JAR incluso in entrambe.
 - **Buyback & burn:** `harvest` e `distribute` sono permissionless. La quota JAR viene scambiata con il token JAR via CPI su Raydium CPMM, con `min_out` calcolato dal pool e lotti di dimensione massima (anti-sandwich). I JAR ottenuti vengono bruciati con `burn` ed emettono l'evento `JarBuybackBurned`.
