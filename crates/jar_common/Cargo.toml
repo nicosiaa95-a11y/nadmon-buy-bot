@@ -3,7 +3,7 @@ name = "jar-common"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Logica pura condivisa dai programmi JAR: costanti, vesting, regole di pausa, controllo estensioni dei mint"
+description = "Logica pura condivisa dai programmi JAR: costanti, vesting, regole di pausa, controllo estensioni dei mint e albero di Merkle delle ricompense"
 
 [lib]
 name = "jar_common"
@@ -11,6 +11,8 @@ name = "jar_common"
 [dependencies]
 # Stessa versione usata da anchor-spl 1.2.2 (feature solana-v3).
 spl-token-2022-interface = "2"
+# SHA-256 (syscall on-chain, sha2 sull'host); già nell'albero di anchor-lang.
+solana-sha256-hasher = { version = "3.1", features = ["sha2"] }
 
 [dev-dependencies]
 proptest = "1"

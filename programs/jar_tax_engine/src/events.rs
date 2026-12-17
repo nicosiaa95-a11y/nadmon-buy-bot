@@ -44,3 +44,43 @@ pub struct JarSweepReceived {
     pub amount: u64,
     pub jar_pending: u64,
 }
+
+#[event]
+pub struct RewardEpochPublished {
+    pub mint: Pubkey,
+    pub epoch: u64,
+    pub root: [u8; 32],
+    pub data_hash: [u8; 32],
+    pub period_start_ts: i64,
+    pub period_end_ts: i64,
+    pub total: u64,
+    pub claim_start_ts: i64,
+    pub claim_end_ts: i64,
+    pub publisher: Pubkey,
+}
+
+#[event]
+pub struct RewardEpochCancelled {
+    pub mint: Pubkey,
+    pub epoch: u64,
+    pub returned: u64,
+    pub guardians: u8,
+}
+
+#[event]
+pub struct RewardClaimed {
+    pub mint: Pubkey,
+    pub epoch: u64,
+    pub index: u64,
+    pub claimant: Pubkey,
+    pub destination: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+pub struct RewardEpochClosed {
+    pub mint: Pubkey,
+    pub epoch: u64,
+    pub claimed: u64,
+    pub returned: u64,
+}

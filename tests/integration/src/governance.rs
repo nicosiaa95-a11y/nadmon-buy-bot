@@ -14,6 +14,7 @@ pub struct Gov {
     pub deployer: Keypair,
     pub admin: Keypair,
     pub guardians: Vec<Keypair>,
+    pub publisher: Keypair,
     pub threshold: u8,
     pub timelock: i64,
 }
@@ -44,6 +45,7 @@ impl Gov {
         let g = Gov {
             admin: funded(svm),
             guardians: (0..3).map(|_| funded(svm)).collect(),
+            publisher: funded(svm),
             threshold: 2,
             timelock: 2 * DAY,
             deployer,
@@ -82,6 +84,7 @@ impl Gov {
                 guardians,
                 threshold,
                 timelock_secs: timelock,
+                reward_publisher: self.publisher.pubkey(),
             },
         )
     }
@@ -168,7 +171,7 @@ impl Gov {
         send(svm, &payer, &[i], &[])
     }
 
-    fn signer_metas(signers: &[&Keypair]) -> Vec<AccountMeta> {
+    pub fn signer_metas(signers: &[&Keypair]) -> Vec<AccountMeta> {
         signers
             .iter()
             .map(|k| AccountMeta::new_readonly(k.pubkey(), true))

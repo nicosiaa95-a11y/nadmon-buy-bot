@@ -33,7 +33,7 @@
 
 ### 5. Ricompense a snapshot per tutti i detentori
 
-> **Aggiornamento 17/12/2026:** design con radice di Merkle pubblicata on-chain e finestra di contestazione **accettato** dal proprietario. Restano da decidere chi pubblica la radice e la difesa dal gioco dello snapshot.
+> **Aggiornamento 17/12/2026:** design con radice di Merkle pubblicata on-chain e finestra di contestazione **accettato** dal proprietario. **Decisioni prese e implementate nell'ADR 0008**: pubblica un indirizzo dedicato del protocollo, annulla la soglia dei guardian, il peso è il saldo medio nel periodo.
 Richiesta: in un dato momento si fa uno snapshot di tutti i detentori e si distribuiscono le ricompense.
 
 Limite tecnico: un programma Solana non può leggere da solo l'elenco dei detentori. Lo snapshot va calcolato off-chain. Design proposto, il più verificabile possibile:

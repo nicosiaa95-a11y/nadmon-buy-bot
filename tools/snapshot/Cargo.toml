@@ -1,0 +1,24 @@
+[package]
+name = "jar-snapshot"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "JAR: calcolo deterministico e pubblico delle ricompense a snapshot (saldo medio nel periodo, lock attribuiti ai beneficiari, radice di Merkle)"
+
+[lib]
+name = "jar_snapshot"
+
+[[bin]]
+name = "jar-snapshot"
+path = "src/bin/jar-snapshot.rs"
+
+[dependencies]
+jar-common = { path = "../../crates/jar_common" }
+# Già nel Cargo.lock del workspace (dipendenze di anchor/solana).
+bs58 = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+solana-sha256-hasher = { version = "3.1", features = ["sha2"] }
+
+[dev-dependencies]
+proptest = "1"

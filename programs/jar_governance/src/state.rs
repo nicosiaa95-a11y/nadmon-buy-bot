@@ -26,6 +26,9 @@ pub struct Config {
     pub guardian_threshold: u8,
     pub next_change_id: u64,
     pub bump: u8,
+    /// Unico indirizzo che può pubblicare le radici delle ricompense a snapshot (ADR 0008).
+    /// Non ha alcun potere sui fondi; si cambia solo con timelock e veto dei guardian.
+    pub reward_publisher: Pubkey,
 }
 
 impl Config {
@@ -106,6 +109,9 @@ pub enum Change {
     RemoveQuoteAsset {
         mint: Pubkey,
     },
+    SetRewardPublisher {
+        publisher: Pubkey,
+    },
 }
 
 impl Change {
@@ -134,6 +140,12 @@ impl Change {
                 GovError::InvalidQuoteKind
             ),
             Change::RemoveQuoteAsset { .. } => {}
+            Change::SetRewardPublisher { publisher } => {
+                require!(
+                    *publisher != Pubkey::default(),
+                    GovError::InvalidRewardPublisher
+                )
+            }
         }
         Ok(())
     }

@@ -18,4 +18,30 @@ pub enum TaxError {
     Overflow,
     #[msg("Invariante violata: saldo del conto del motore inferiore alle quote")]
     InvariantViolated,
+    #[msg("Solo il pubblicatore delle ricompense registrato nella governance")]
+    NotRewardPublisher,
+    #[msg("Numero del periodo diverso dal successivo atteso")]
+    WrongEpoch,
+    #[msg("Periodo non valido: deve finire nel passato e durare almeno un giorno")]
+    InvalidPeriod,
+    #[msg("Il periodo precedente è ancora nella finestra di contestazione")]
+    PreviousEpochInWindow,
+    #[msg("Importo oltre la quota ricompense disponibile")]
+    ExceedsRewards,
+    #[msg("Importo nullo")]
+    ZeroAmount,
+    #[msg("Periodo annullato o chiuso")]
+    EpochNotActive,
+    #[msg("Finestra di contestazione in corso: i claim non sono ancora aperti")]
+    ClaimNotOpen,
+    #[msg("Periodo di claim terminato")]
+    ClaimClosed,
+    #[msg("Prova di Merkle non valida")]
+    InvalidProof,
+    #[msg("Il totale dei claim supererebbe il totale del periodo")]
+    EpochOverClaimed,
+    #[msg("Finestra di contestazione terminata: il periodo non si può più annullare")]
+    ChallengeWindowOver,
+    #[msg("Periodo di claim non ancora terminato")]
+    ClaimPeriodNotOver,
 }

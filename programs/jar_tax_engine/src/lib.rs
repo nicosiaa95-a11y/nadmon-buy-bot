@@ -10,9 +10,13 @@
 //!   `jar_vault` (T24);
 //! - nessun admin.
 //!
-//! Stato delle quote: burn e creatore sono operativi; JAR, ricompense e liquidità sono
+//! - le ricompense ai detentori si pagano per periodi (ADR 0008): la radice di Merkle la
+//!   pubblica solo il pubblicatore registrato nella governance, entro la quota ricompense;
+//!   la soglia dei guardian può annullarla per 24 h; poi ognuno riscuote con la prova.
+//!
+//! Stato delle quote: burn, creatore e ricompense sono operativi; JAR e liquidità sono
 //! accumulate on-chain in contatori verificabili e verranno usate da buyback (pool di
-//! JAR), ricompense a snapshot (F2-3) e auto-liquidità (Fase 3).
+//! JAR) e auto-liquidità (Fase 3).
 
 use anchor_lang::prelude::*;
 use anchor_spl::token_2022::{self, BurnChecked, Token2022, TransferChecked};
@@ -22,8 +26,10 @@ use anchor_spl::token_2022_extensions::{
     WithdrawWithheldTokensFromAccounts, WithdrawWithheldTokensFromMint,
 };
 use anchor_spl::token_interface::{Mint, TokenAccount};
+use jar_common::merkle;
 use jar_common::token_params::{split_tax, Split};
 use jar_factory::state::{TokenRecord, RECORD_SEED};
+use jar_governance::state::{Config, CONFIG_SEED};
 
 pub mod error;
 pub mod events;
@@ -61,6 +67,7 @@ pub mod jar_tax_engine {
         t.creator_bps = r.split.creator_bps;
         t.liquidity_bps = r.split.liquidity_bps;
         t.bump = ctx.bumps.tax_state;
+        t.last_epoch_end_ts = r.created_at;
         emit!(TaxStateCreated {
             mint: t.mint,
             engine_vault: t.engine_vault,
@@ -284,6 +291,244 @@ pub mod jar_tax_engine {
         });
         Ok(())
     }
+
+    /// Il pubblicatore registrato nella governance pubblica la radice di un periodo
+    /// `[fine del precedente, period_end_ts]`. Il totale viene tolto subito dalla quota
+    /// ricompense del token (verificato on-chain). I claim si aprono dopo 24 h.
+    pub fn publish_reward_epoch(
+        ctx: Context<PublishRewardEpoch>,
+        args: PublishEpochArgs,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let t = &mut ctx.accounts.tax_state;
+        require_eq!(args.epoch, t.next_epoch, TaxError::WrongEpoch);
+        require!(
+            now >= t.last_claim_start_ts,
+            TaxError::PreviousEpochInWindow
+        );
+        let start = t.last_epoch_end_ts;
+        require!(
+            args.period_end_ts <= now
+                && args
+                    .period_end_ts
+                    .checked_sub(start)
+                    .ok_or(TaxError::Overflow)?
+                    >= MIN_EPOCH_SECS,
+            TaxError::InvalidPeriod
+        );
+        require!(args.total > 0, TaxError::ZeroAmount);
+        require!(args.total <= t.rewards_pending, TaxError::ExceedsRewards);
+        t.rewards_pending -= args.total;
+        t.rewards_reserved = t
+            .rewards_reserved
+            .checked_add(args.total)
+            .ok_or(TaxError::Overflow)?;
+        t.next_epoch = t.next_epoch.checked_add(1).ok_or(TaxError::Overflow)?;
+        t.last_epoch_end_ts = args.period_end_ts;
+        let claim_start = now
+            .checked_add(CHALLENGE_WINDOW_SECS)
+            .ok_or(TaxError::Overflow)?;
+        let claim_end = claim_start
+            .checked_add(CLAIM_PERIOD_SECS)
+            .ok_or(TaxError::Overflow)?;
+        t.last_claim_start_ts = claim_start;
+
+        let e = &mut ctx.accounts.epoch;
+        e.mint = t.mint;
+        e.epoch = args.epoch;
+        e.root = args.root;
+        e.data_hash = args.data_hash;
+        e.period_start_ts = start;
+        e.period_end_ts = args.period_end_ts;
+        e.total = args.total;
+        e.claimed = 0;
+        e.claims = 0;
+        e.published_at = now;
+        e.claim_start_ts = claim_start;
+        e.claim_end_ts = claim_end;
+        e.status = EPOCH_ACTIVE;
+        e.publisher = ctx.accounts.publisher.key();
+        e.bump = ctx.bumps.epoch;
+        assert_solvent(&ctx.accounts.engine_vault, t)?;
+        emit!(RewardEpochPublished {
+            mint: e.mint,
+            epoch: e.epoch,
+            root: e.root,
+            data_hash: e.data_hash,
+            period_start_ts: start,
+            period_end_ts: e.period_end_ts,
+            total: e.total,
+            claim_start_ts: claim_start,
+            claim_end_ts: claim_end,
+            publisher: e.publisher,
+        });
+        Ok(())
+    }
+
+    /// La soglia dei guardian annulla una radice durante la finestra di contestazione.
+    /// Non sposta token: il totale torna nella quota ricompense e il periodo potrà essere
+    /// ripubblicato. `remaining_accounts`: i guardian firmatari.
+    pub fn cancel_reward_epoch<'info>(ctx: Context<'info, CancelRewardEpoch<'info>>) -> Result<()> {
+        let guardians = ctx
+            .accounts
+            .config
+            .count_guardian_signers(ctx.remaining_accounts)?;
+        let now = Clock::get()?.unix_timestamp;
+        let e = &mut ctx.accounts.epoch;
+        require!(e.status == EPOCH_ACTIVE, TaxError::EpochNotActive);
+        require!(now < e.claim_start_ts, TaxError::ChallengeWindowOver);
+        e.status = EPOCH_CANCELLED;
+        let t = &mut ctx.accounts.tax_state;
+        t.rewards_reserved = t
+            .rewards_reserved
+            .checked_sub(e.total)
+            .ok_or(TaxError::Overflow)?;
+        t.rewards_pending = t
+            .rewards_pending
+            .checked_add(e.total)
+            .ok_or(TaxError::Overflow)?;
+        // È per forza l'ultimo periodo (non se ne pubblica un altro durante la finestra):
+        // il prossimo ricoprirà lo stesso intervallo.
+        t.last_epoch_end_ts = e.period_start_ts;
+        t.last_claim_start_ts = now;
+        emit!(RewardEpochCancelled {
+            mint: e.mint,
+            epoch: e.epoch,
+            returned: e.total,
+            guardians,
+        });
+        Ok(())
+    }
+
+    /// Il wallet della riga `index` riscuote `amount` con la prova di Merkle, verso un
+    /// conto del token a sua scelta, senza pagare la tassa. Una sola volta per riga.
+    pub fn claim_reward(
+        ctx: Context<ClaimReward>,
+        index: u64,
+        amount: u64,
+        proof: Vec<[u8; 32]>,
+    ) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let e = &ctx.accounts.epoch;
+        require!(e.status == EPOCH_ACTIVE, TaxError::EpochNotActive);
+        require!(now >= e.claim_start_ts, TaxError::ClaimNotOpen);
+        require!(now < e.claim_end_ts, TaxError::ClaimClosed);
+        require!(amount > 0, TaxError::ZeroAmount);
+        let leaf = merkle::leaf(
+            &e.mint.to_bytes(),
+            e.epoch,
+            index,
+            &ctx.accounts.claimant.key().to_bytes(),
+            amount,
+        );
+        require!(
+            merkle::verify(&proof, &e.root, &leaf),
+            TaxError::InvalidProof
+        );
+
+        let e = &mut ctx.accounts.epoch;
+        e.claimed = e.claimed.checked_add(amount).ok_or(TaxError::Overflow)?;
+        require!(e.claimed <= e.total, TaxError::EpochOverClaimed);
+        e.claims = e.claims.checked_add(1).ok_or(TaxError::Overflow)?;
+        let t = &mut ctx.accounts.tax_state;
+        t.rewards_reserved = t
+            .rewards_reserved
+            .checked_sub(amount)
+            .ok_or(TaxError::Overflow)?;
+        t.total_rewards_claimed = t
+            .total_rewards_claimed
+            .checked_add(amount)
+            .ok_or(TaxError::Overflow)?;
+        let r = &mut ctx.accounts.receipt;
+        r.epoch = e.key();
+        r.index = index;
+        r.claimant = ctx.accounts.claimant.key();
+        r.amount = amount;
+        r.bump = ctx.bumps.receipt;
+
+        // Senza tassa: harvest preventivo della destinazione (T23), trasferimento e
+        // recupero della tassa appena trattenuta, tutto qui.
+        let token_program = ctx.accounts.token_program.to_account_info();
+        let mint = ctx.accounts.mint.to_account_info();
+        let dest = ctx.accounts.destination.to_account_info();
+        let authority = ctx.accounts.withheld_authority.to_account_info();
+        harvest_withheld_tokens_to_mint(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                HarvestWithheldTokensToMint {
+                    token_program_id: token_program.clone(),
+                    mint: mint.clone(),
+                },
+            ),
+            vec![dest.clone()],
+        )?;
+        let seeds: &[&[u8]] = &[WITHHELD_AUTHORITY_SEED, &[ctx.bumps.withheld_authority]];
+        token_2022::transfer_checked(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.engine_vault.to_account_info(),
+                    mint: mint.clone(),
+                    to: dest.clone(),
+                    authority: authority.clone(),
+                },
+                &[seeds],
+            ),
+            amount,
+            ctx.accounts.mint.decimals,
+        )?;
+        withdraw_withheld_tokens_from_accounts(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.key(),
+                WithdrawWithheldTokensFromAccounts {
+                    token_program_id: token_program,
+                    mint,
+                    destination: dest.clone(),
+                    authority,
+                },
+                &[seeds],
+            ),
+            vec![dest],
+        )?;
+        ctx.accounts.engine_vault.reload()?;
+        assert_solvent(&ctx.accounts.engine_vault, &ctx.accounts.tax_state)?;
+        emit!(RewardClaimed {
+            mint: ctx.accounts.mint.key(),
+            epoch: ctx.accounts.epoch.epoch,
+            index,
+            claimant: ctx.accounts.claimant.key(),
+            destination: ctx.accounts.destination.key(),
+            amount,
+        });
+        Ok(())
+    }
+
+    /// Finito il periodo di claim (permissionless), le quote non riscosse tornano nella
+    /// quota ricompense per i periodi successivi.
+    pub fn close_reward_epoch(ctx: Context<CloseRewardEpoch>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let e = &mut ctx.accounts.epoch;
+        require!(e.status == EPOCH_ACTIVE, TaxError::EpochNotActive);
+        require!(now >= e.claim_end_ts, TaxError::ClaimPeriodNotOver);
+        e.status = EPOCH_CLOSED;
+        let returned = e.total.checked_sub(e.claimed).ok_or(TaxError::Overflow)?;
+        let t = &mut ctx.accounts.tax_state;
+        t.rewards_reserved = t
+            .rewards_reserved
+            .checked_sub(returned)
+            .ok_or(TaxError::Overflow)?;
+        t.rewards_pending = t
+            .rewards_pending
+            .checked_add(returned)
+            .ok_or(TaxError::Overflow)?;
+        emit!(RewardEpochClosed {
+            mint: e.mint,
+            epoch: e.epoch,
+            claimed: e.claimed,
+            returned,
+        });
+        Ok(())
+    }
 }
 
 fn assert_solvent(vault: &TokenAccount, t: &TaxState) -> Result<()> {
@@ -431,4 +676,123 @@ pub struct ReceiveJarSweep<'info> {
     #[account(mut)]
     pub engine_vault: InterfaceAccount<'info, TokenAccount>,
     pub token_program: Program<'info, Token2022>,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone)]
+pub struct PublishEpochArgs {
+    pub epoch: u64,
+    pub root: [u8; 32],
+    pub data_hash: [u8; 32],
+    pub period_end_ts: i64,
+    pub total: u64,
+}
+
+#[derive(Accounts)]
+#[instruction(args: PublishEpochArgs)]
+pub struct PublishRewardEpoch<'info> {
+    #[account(mut)]
+    pub publisher: Signer<'info>,
+    /// Configurazione della governance: fissa chi è il pubblicatore.
+    #[account(
+        seeds = [CONFIG_SEED],
+        bump = config.bump,
+        seeds::program = jar_governance::ID,
+        constraint = config.reward_publisher == publisher.key() @ TaxError::NotRewardPublisher,
+    )]
+    pub config: Box<Account<'info, Config>>,
+    #[account(
+        mut,
+        seeds = [TAX_STATE_SEED, tax_state.mint.as_ref()],
+        bump = tax_state.bump,
+        has_one = engine_vault,
+    )]
+    pub tax_state: Box<Account<'info, TaxState>>,
+    pub engine_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    #[account(
+        init,
+        payer = publisher,
+        space = 8 + RewardEpoch::INIT_SPACE,
+        seeds = [REWARD_EPOCH_SEED, tax_state.mint.as_ref(), &args.epoch.to_le_bytes()],
+        bump,
+    )]
+    pub epoch: Box<Account<'info, RewardEpoch>>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct CancelRewardEpoch<'info> {
+    #[account(seeds = [CONFIG_SEED], bump = config.bump, seeds::program = jar_governance::ID)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(
+        mut,
+        seeds = [TAX_STATE_SEED, tax_state.mint.as_ref()],
+        bump = tax_state.bump,
+    )]
+    pub tax_state: Box<Account<'info, TaxState>>,
+    #[account(
+        mut,
+        seeds = [REWARD_EPOCH_SEED, tax_state.mint.as_ref(), &epoch.epoch.to_le_bytes()],
+        bump = epoch.bump,
+        constraint = epoch.mint == tax_state.mint @ TaxError::NotJarMint,
+    )]
+    pub epoch: Box<Account<'info, RewardEpoch>>,
+}
+
+#[derive(Accounts)]
+#[instruction(index: u64)]
+pub struct ClaimReward<'info> {
+    #[account(mut)]
+    pub claimant: Signer<'info>,
+    #[account(mut, mint::token_program = token_program)]
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
+    #[account(
+        mut,
+        seeds = [TAX_STATE_SEED, mint.key().as_ref()],
+        bump = tax_state.bump,
+        has_one = mint,
+        has_one = engine_vault,
+    )]
+    pub tax_state: Box<Account<'info, TaxState>>,
+    #[account(
+        mut,
+        seeds = [REWARD_EPOCH_SEED, mint.key().as_ref(), &epoch.epoch.to_le_bytes()],
+        bump = epoch.bump,
+        has_one = mint,
+    )]
+    pub epoch: Box<Account<'info, RewardEpoch>>,
+    /// T21: esiste una volta sola per riga; un secondo claim fallisce all'`init`.
+    #[account(
+        init,
+        payer = claimant,
+        space = 8 + ClaimReceipt::INIT_SPACE,
+        seeds = [CLAIM_SEED, epoch.key().as_ref(), &index.to_le_bytes()],
+        bump,
+    )]
+    pub receipt: Box<Account<'info, ClaimReceipt>>,
+    /// CHECK: PDA senza dati.
+    #[account(seeds = [WITHHELD_AUTHORITY_SEED], bump)]
+    pub withheld_authority: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub engine_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    #[account(mut, token::mint = mint, token::token_program = token_program)]
+    pub destination: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token2022>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct CloseRewardEpoch<'info> {
+    #[account(
+        mut,
+        seeds = [TAX_STATE_SEED, tax_state.mint.as_ref()],
+        bump = tax_state.bump,
+    )]
+    pub tax_state: Box<Account<'info, TaxState>>,
+    #[account(
+        mut,
+        seeds = [REWARD_EPOCH_SEED, tax_state.mint.as_ref(), &epoch.epoch.to_le_bytes()],
+        bump = epoch.bump,
+        constraint = epoch.mint == tax_state.mint @ TaxError::NotJarMint,
+    )]
+    pub epoch: Box<Account<'info, RewardEpoch>>,
 }

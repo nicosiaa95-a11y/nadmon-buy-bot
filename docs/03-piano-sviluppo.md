@@ -49,8 +49,8 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 ### Fase 2 — Token, tasse e ricompense (≈3 settimane)
 1. ✅ (ADR 0005) `jar_factory`: mint Token-2022 atomico, tassa 1–10% con l'1% JAR fisso, metadati, autorità alle PDA. Test: T10, I5.
 2. ✅ (ADR 0007: harvest, split, burn, quota del creatore, lock senza tassa; JAR, ricompense e liquidità accumulate ma senza uscita fino a F2-3/Fase 3) `jar_tax_engine`: TaxPolicy e split; harvest; buyback & burn JAR (con `JarBurnReserve` finché JAR non ha un pool); auto-liquidità con LP bruciati; quota del creatore; rimborso della tassa sui lock. Test: I5, I6, I12, ritardo di 2 epoch.
-3. **Ricompense a snapshot**: tool `snapshot/` deterministico (con attribuzione delle `LockPosition` ai proprietari), `RewardEpoch` con radice di Merkle, finestra di contestazione, `claim` con prova. Test: I4, I11, T19–T21.
-4. Audit interno M2.
+3. ✅ (ADR 0008; fetcher RPC in Fase 5) **Ricompense a snapshot**: tool `snapshot/` deterministico (con attribuzione delle `LockPosition` ai proprietari), `RewardEpoch` con radice di Merkle, finestra di contestazione, `claim` con prova. Test: I4, I11, T19–T21.
+4. ✅ Audit interno M2 (`docs/audit/M2-audit-interno.md`).
 
 ### Fase 3 — Launchpad (≈3 settimane)
 1. `jar_launchpad`: curva, buy e sell con aliquote distinte, anti-sniping, deadline, refund, graduation atomica su Raydium CPMM (SOL o asset in whitelist) con **LP bruciati al 100%**. Test: I9, I10, T11, T14 e fork Surfpool.

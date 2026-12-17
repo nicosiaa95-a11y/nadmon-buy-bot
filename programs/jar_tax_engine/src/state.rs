@@ -3,6 +3,19 @@ use anchor_lang::prelude::*;
 pub const WITHHELD_AUTHORITY_SEED: &[u8] = b"withheld_authority";
 pub const TAX_STATE_SEED: &[u8] = b"tax_state";
 pub const ENGINE_VAULT_SEED: &[u8] = b"engine_vault";
+pub const REWARD_EPOCH_SEED: &[u8] = b"reward_epoch";
+pub const CLAIM_SEED: &[u8] = b"claim";
+
+/// Finestra di contestazione: i guardian possono annullare una radice per 24 h.
+pub const CHALLENGE_WINDOW_SECS: i64 = 24 * 3600;
+/// Periodo di claim dopo la finestra; poi le quote non riscosse tornano alle ricompense.
+pub const CLAIM_PERIOD_SECS: i64 = 30 * 24 * 3600;
+/// Durata minima di un periodo di ricompensa.
+pub const MIN_EPOCH_SECS: i64 = 24 * 3600;
+
+pub const EPOCH_ACTIVE: u8 = 0;
+pub const EPOCH_CANCELLED: u8 = 1;
+pub const EPOCH_CLOSED: u8 = 2;
 
 /// `jar_vault`: solo la sua PDA `["vault_authority"]` può chiedere rimborsi (T24).
 pub const JAR_VAULT_ID: Pubkey = pubkey!("6YZHpcFpTn1cwCysxuUfAeD4qZWRnEsJdGUdEiXva9S9");
@@ -44,6 +57,17 @@ pub struct TaxState {
     pub total_refunded: u64,
     pub distributions: u64,
     pub bump: u8,
+
+    /// Ricompense già assegnate a periodi pubblicati e non ancora riscosse né restituite.
+    pub rewards_reserved: u64,
+    /// Numero del prossimo periodo da pubblicare.
+    pub next_epoch: u64,
+    /// Fine dell'ultimo periodo valido: il prossimo inizia da qui (alla creazione: la
+    /// nascita del token).
+    pub last_epoch_end_ts: i64,
+    /// Fine della finestra di contestazione dell'ultimo periodo pubblicato.
+    pub last_claim_start_ts: i64,
+    pub total_rewards_claimed: u64,
 }
 
 impl TaxState {
@@ -51,6 +75,42 @@ impl TaxState {
         self.jar_pending
             .checked_add(self.rewards_pending)?
             .checked_add(self.creator_pending)?
-            .checked_add(self.liquidity_pending)
+            .checked_add(self.liquidity_pending)?
+            .checked_add(self.rewards_reserved)
     }
+}
+
+/// Un periodo di ricompensa: radice di Merkle delle quote `(index, wallet, amount)`
+/// calcolate dal tool pubblico `tools/snapshot` (saldo medio nel periodo, lock attribuiti
+/// ai beneficiari). Invariante I4: `claimed ≤ total`.
+#[account]
+#[derive(InitSpace)]
+pub struct RewardEpoch {
+    pub mint: Pubkey,
+    pub epoch: u64,
+    pub root: [u8; 32],
+    /// SHA-256 del file di dati pubblicato da cui è stata calcolata la radice.
+    pub data_hash: [u8; 32],
+    pub period_start_ts: i64,
+    pub period_end_ts: i64,
+    pub total: u64,
+    pub claimed: u64,
+    pub claims: u64,
+    pub published_at: i64,
+    pub claim_start_ts: i64,
+    pub claim_end_ts: i64,
+    pub status: u8,
+    pub publisher: Pubkey,
+    pub bump: u8,
+}
+
+/// Ricevuta di un claim: esiste una sola volta per riga (T21).
+#[account]
+#[derive(InitSpace)]
+pub struct ClaimReceipt {
+    pub epoch: Pubkey,
+    pub index: u64,
+    pub claimant: Pubkey,
+    pub amount: u64,
+    pub bump: u8,
 }

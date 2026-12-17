@@ -279,3 +279,183 @@ impl Env {
         send(&mut self.svm, &p, &[compute_budget(400_000), i], &[])
     }
 }
+
+// ----- Ricompense a snapshot (ADR 0008) -----
+
+pub fn epoch_pda(mint: &Pubkey, epoch: u64) -> Pubkey {
+    Pubkey::find_program_address(
+        &[REWARD_EPOCH_SEED, mint.as_ref(), &epoch.to_le_bytes()],
+        &TAX,
+    )
+    .0
+}
+pub fn receipt_pda(epoch: &Pubkey, index: u64) -> Pubkey {
+    Pubkey::find_program_address(&[CLAIM_SEED, epoch.as_ref(), &index.to_le_bytes()], &TAX).0
+}
+
+/// Calcola con il tool reale `jar-snapshot` le quote di un periodo in cui i wallet hanno
+/// avuto saldi costanti.
+pub fn snapshot(
+    mint: &Pubkey,
+    epoch: u64,
+    start: i64,
+    end: i64,
+    total: u64,
+    balances: &[(Pubkey, u64)],
+) -> jar_snapshot::Output {
+    let input = jar_snapshot::Input {
+        mint: mint.to_string(),
+        epoch,
+        period_start: start,
+        period_end: end,
+        total,
+        excluded_wallets: vec![],
+        holders: balances
+            .iter()
+            .map(|(w, b)| jar_snapshot::HolderInput {
+                wallet: w.to_string(),
+                balance: jar_snapshot::Timeline {
+                    initial: *b,
+                    changes: vec![],
+                },
+            })
+            .collect(),
+        locks: vec![],
+        lock_check: None,
+    };
+    let raw = serde_json::to_vec(&input).unwrap();
+    jar_snapshot::compute(&input, &raw).unwrap()
+}
+
+pub fn hex32(s: &str) -> [u8; 32] {
+    jar_snapshot::parse_hex32(s).unwrap()
+}
+
+impl Env {
+    pub fn publish(
+        &mut self,
+        publisher: &Keypair,
+        epoch: u64,
+        root: [u8; 32],
+        period_end_ts: i64,
+        total: u64,
+    ) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix(
+            TAX,
+            acc::PublishRewardEpoch {
+                publisher: publisher.pubkey(),
+                config: crate::governance::config_pda(),
+                tax_state: tax_state_pda(&mint),
+                engine_vault: engine_vault_pda(&mint),
+                epoch: epoch_pda(&mint, epoch),
+                system_program: SYSTEM,
+            },
+            ins::PublishRewardEpoch {
+                args: jar_tax_engine::PublishEpochArgs {
+                    epoch,
+                    root,
+                    data_hash: [7; 32],
+                    period_end_ts,
+                    total,
+                },
+            },
+        );
+        send(&mut self.svm, publisher, &[i], &[])
+    }
+
+    pub fn publish_output(&mut self, out: &jar_snapshot::Output) -> Result<Vec<String>, String> {
+        let p = self.gov.publisher.insecure_clone();
+        self.publish(&p, out.epoch, hex32(&out.root), out.period_end, out.total)
+    }
+
+    pub fn cancel_epoch(
+        &mut self,
+        epoch: u64,
+        signers: &[&Keypair],
+    ) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix_with_remaining(
+            TAX,
+            acc::CancelRewardEpoch {
+                config: crate::governance::config_pda(),
+                tax_state: tax_state_pda(&mint),
+                epoch: epoch_pda(&mint, epoch),
+            },
+            ins::CancelRewardEpoch {},
+            Gov::signer_metas(signers),
+        );
+        let payer = funded(&mut self.svm);
+        send(&mut self.svm, &payer, &[i], signers)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn claim(
+        &mut self,
+        claimant: &Keypair,
+        epoch: u64,
+        index: u64,
+        amount: u64,
+        proof: Vec<[u8; 32]>,
+        destination: &Pubkey,
+    ) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let ep = epoch_pda(&mint, epoch);
+        let i = ix(
+            TAX,
+            acc::ClaimReward {
+                claimant: claimant.pubkey(),
+                mint,
+                tax_state: tax_state_pda(&mint),
+                epoch: ep,
+                receipt: receipt_pda(&ep, index),
+                withheld_authority: withheld_authority_pda(),
+                engine_vault: engine_vault_pda(&mint),
+                destination: *destination,
+                token_program: TOKEN_2022,
+                system_program: SYSTEM,
+            },
+            ins::ClaimReward {
+                index,
+                amount,
+                proof,
+            },
+        );
+        send(&mut self.svm, claimant, &[compute_budget(400_000), i], &[])
+    }
+
+    /// Claim della riga di `out` che appartiene a `claimant`.
+    pub fn claim_row(
+        &mut self,
+        out: &jar_snapshot::Output,
+        claimant: &Keypair,
+        destination: &Pubkey,
+    ) -> Result<Vec<String>, String> {
+        let c = out
+            .claims
+            .iter()
+            .find(|c| c.wallet == claimant.pubkey().to_string())
+            .expect("riga del wallet")
+            .clone();
+        let proof = c.proof.iter().map(|p| hex32(p)).collect();
+        self.claim(claimant, out.epoch, c.index, c.amount, proof, destination)
+    }
+
+    pub fn close_epoch(&mut self, epoch: u64) -> Result<Vec<String>, String> {
+        let mint = self.m.mint;
+        let i = ix(
+            TAX,
+            acc::CloseRewardEpoch {
+                tax_state: tax_state_pda(&mint),
+                epoch: epoch_pda(&mint, epoch),
+            },
+            ins::CloseRewardEpoch {},
+        );
+        let p = self.payer.insecure_clone();
+        send(&mut self.svm, &p, &[i], &[])
+    }
+
+    pub fn reward_epoch(&self, epoch: u64) -> RewardEpoch {
+        read(&self.svm, &epoch_pda(&self.m.mint, epoch))
+    }
+}

@@ -5,8 +5,8 @@
 - Decisore: proprietario del progetto.
 
 ## Decisioni
-1. **Guardian invariati** (audit M1-04, opzione c). Il veto dei guardian può bloccare solo le impostazioni del protocollo, mai i fondi né i prelievi.
-2. **L'unica impostazione del protocollo modificabile è la lista degli asset di coppia** (per esempio gli asset tokenizzati come SpaceX), con timelock e veto dei guardian. Restano anche la pausa a tempo delle nuove entrate e il cambio di admin e guardian, che servono a gestire le emergenze e le chiavi.
+1. **Guardian invariati** (audit M1-04, opzione c). Il veto dei guardian può bloccare solo le impostazioni del protocollo, mai i fondi né i prelievi. *Estensione (ADR 0008):* la soglia dei guardian può anche annullare una radice delle ricompense durante le sue 24 h di contestazione. Non sposta token: la quota torna nelle ricompense.
+2. **L'unica impostazione del protocollo modificabile è la lista degli asset di coppia** (più l'indirizzo pubblicatore delle ricompense, una chiave operativa che si gestisce come admin e guardian, ADR 0008) (per esempio gli asset tokenizzati come SpaceX), con timelock e veto dei guardian. Restano anche la pausa a tempo delle nuove entrate e il cambio di admin e guardian, che servono a gestire le emergenze e le chiavi.
 3. **`jar_vault` (e in seguito gli altri programmi che custodiscono fondi) diventerà immutabile:** prima del mainnet l'upgrade authority viene rimossa (`solana program set-upgrade-authority --final`), dopo la revisione finale.
 4. **Niente audit indipendente esterno:** il proprietario ha scelto di affidare la revisione a Claude.
 

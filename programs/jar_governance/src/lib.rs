@@ -32,11 +32,17 @@ pub mod jar_governance {
         guardians: Vec<Pubkey>,
         threshold: u8,
         timelock_secs: i64,
+        reward_publisher: Pubkey,
     ) -> Result<()> {
         validate_guardians(&guardians, threshold)?;
         validate_timelock(timelock_secs)?;
+        require!(
+            reward_publisher != Pubkey::default(),
+            GovError::InvalidRewardPublisher
+        );
         let c = &mut ctx.accounts.config;
         c.admin = admin;
+        c.reward_publisher = reward_publisher;
         c.timelock_secs = timelock_secs;
         c.set_guardians(&guardians, threshold);
         c.next_change_id = 0;
@@ -60,7 +66,8 @@ pub mod jar_governance {
             admin,
             threshold,
             guardians: guardians.len() as u8,
-            timelock_secs
+            timelock_secs,
+            reward_publisher,
         });
         Ok(())
     }
@@ -105,6 +112,7 @@ pub mod jar_governance {
                 c.set_guardians(list, *threshold);
             }
             Change::SetTimelock { secs } => c.timelock_secs = *secs,
+            Change::SetRewardPublisher { publisher } => c.reward_publisher = *publisher,
             Change::ResetPauseCounter { module } => {
                 let pause = ctx
                     .accounts

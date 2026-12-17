@@ -2,6 +2,7 @@
 //! deterministiche, testate in modo esaustivo (unit test + proptest) sull'host.
 
 pub mod lock_bonus;
+pub mod merkle;
 pub mod mint_policy;
 pub mod pause;
 pub mod token_params;

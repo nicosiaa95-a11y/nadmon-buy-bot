@@ -8,6 +8,7 @@ pub struct Initialized {
     pub threshold: u8,
     pub guardians: u8,
     pub timelock_secs: i64,
+    pub reward_publisher: Pubkey,
 }
 
 #[event]

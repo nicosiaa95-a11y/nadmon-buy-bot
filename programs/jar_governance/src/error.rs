@@ -8,6 +8,8 @@ pub enum GovError {
     NotAdmin,
     #[msg("Admin non valido")]
     InvalidAdmin,
+    #[msg("Pubblicatore delle ricompense non valido")]
+    InvalidRewardPublisher,
     #[msg("Elenco dei guardian non valido")]
     InvalidGuardians,
     #[msg("Soglia dei guardian non valida")]

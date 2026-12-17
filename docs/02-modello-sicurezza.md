@@ -30,7 +30,7 @@
 - **I1 Conservazione del vault:** per ogni mint, `saldo(lock_vault) ≥ Σ (amount − withdrawn) + jar_owed` (posizioni più la quota JAR dei `lock_jar` non ancora versata).
 - **I2 Nessuna uscita non autorizzata:** ogni diminuzione di un vault di custodia corrisponde a `withdraw`, `claim`, `cancel`, `execute` (con esiti verificati), `graduate` o `refund`. Nessun'altra istruzione riduce i vault.
 - **I3 Monotonicità del tempo:** `withdraw` prima di `unlock_ts` (o oltre la quota di vesting) fallisce sempre.
-- **I4 Ricompense solvibili:** `Σ pending_rewards ≤ saldo(reward_vault)`; `acc_reward_per_share` non decresce mai.
+- **I4 Ricompense solvibili:** per ogni periodo `claimed ≤ total`; `saldo(engine_vault) ≥ Σ quote in attesa + ricompense messe da parte` (ADR 0008).
 - **I5 Tetti delle commissioni:** per ogni azione, `fee ≤ amount × MAX_PROTOCOL_FEE_BPS / 10 000`; per ogni token, `transfer_fee_bps ≤ MAX_TOKEN_TAX_BPS`.
 - **I6 Split completo:** nella distribuzione delle tasse, `jar + burn + rewards + creator + liquidity = prelevato` (resto di arrotondamento verso il burn, mai verso il protocollo). Il Tax Engine resta solvibile: `saldo(engine_vault) ≥ Σ quote in attesa`.
 - **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim` e `refund` restano eseguibili.
@@ -62,9 +62,9 @@
 | T15 | DoS su `remaining_accounts` / limiti di CU | Limiti massimi di account per chiamata e harvest a lotti | Harvest con 1 000 account |
 | T16 | Supply chain (crate o npm malevoli) | `Cargo.lock` e lockfile committati, `cargo audit`/`cargo deny`, versioni fissate, skill ToB supply-chain | Revisione in CI |
 | T17 | Fuga di chiavi | Nessuna chiave nel repo; `.gitignore` per `*.json` keypair; keypair usa-e-getta; regole di diniego di Claude per `~/.config/solana` | Scansione dei segreti in CI |
-| T19 | Radice di Merkle fraudolenta nello snapshot | Tool deterministico e pubblico, hash del file on-chain, finestra di contestazione, veto dei guardian, totale ≤ saldo del vault verificato on-chain | Radice con importi gonfiati per un wallet |
-| T20 | Gioco dello snapshot (compra prima, vendi dopo) | Slot non annunciato o media di più snapshot; soglia minima | Simulazione di acquisto e vendita attorno allo slot |
-| T21 | Doppio claim o claim con prova altrui | Bitmap dei claim per epoch; foglia legata al wallet firmatario | Claim ripetuto e claim con prova di un altro |
+| T19 | Radice di Merkle fraudolenta nello snapshot | Tool deterministico e pubblico, hash del file on-chain, finestra di contestazione, veto dei guardian, totale ≤ saldo del vault verificato on-chain | Radice con importi gonfiati per un wallet; `t19_*` in `rewards.rs`. Pubblicatore unico registrato in governance; rischio residuo in audit M2-01 |
+| T20 | Gioco dello snapshot (compra prima, vendi dopo) | Slot non annunciato o media di più snapshot; soglia minima | Saldo medio nel periodo (ADR 0008): `t20_comprare_alla_fine_non_conviene` |
+| T21 | Doppio claim o claim con prova altrui | Bitmap dei claim per epoch; foglia legata al wallet firmatario | `t21_claim_unico_e_legato_al_wallet` (ricevuta per riga, foglia legata al firmatario) |
 | T22 | Sandwich su buyback JAR e auto-liquidità | `min_out` dal pool, lotti massimi, intervallo minimo tra esecuzioni | Sandwich simulato con Surfpool |
 | T23 | Rimborso della tassa sui lock che incassa tasse altrui | Harvest obbligatorio dell'account di destinazione nella stessa istruzione (ADR 0003) | `t6b` nello spike; `t23_harvest_preventivo_sul_vault` e `withdraw_jar_importo_pieno` (ADR 0007) |
 | T24 | Abuso dell'istruzione di rimborso del Tax Engine | Chiamabile solo con la firma della PDA di `jar_vault`; sorgente e destinazione vincolate | Chiamata diretta da un wallet: `t24_rimborso_solo_dal_vault` (ADR 0007) |
