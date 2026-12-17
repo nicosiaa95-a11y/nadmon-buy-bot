@@ -91,24 +91,26 @@ mod tests {
         for e in exts {
             match e {
                 ExtensionType::TransferFeeConfig => {
-                    drop(st.init_extension::<TransferFeeConfig>(true).unwrap())
+                    st.init_extension::<TransferFeeConfig>(true).unwrap();
                 }
                 ExtensionType::PermanentDelegate => {
-                    drop(st.init_extension::<PermanentDelegate>(true).unwrap())
+                    st.init_extension::<PermanentDelegate>(true).unwrap();
                 }
                 ExtensionType::TransferHook => {
-                    drop(st.init_extension::<TransferHook>(true).unwrap())
+                    st.init_extension::<TransferHook>(true).unwrap();
                 }
                 ExtensionType::MintCloseAuthority => {
-                    drop(st.init_extension::<MintCloseAuthority>(true).unwrap())
+                    st.init_extension::<MintCloseAuthority>(true).unwrap();
                 }
                 ExtensionType::DefaultAccountState => {
-                    drop(st.init_extension::<DefaultAccountState>(true).unwrap())
+                    st.init_extension::<DefaultAccountState>(true).unwrap();
                 }
                 ExtensionType::NonTransferable => {
-                    drop(st.init_extension::<NonTransferable>(true).unwrap())
+                    st.init_extension::<NonTransferable>(true).unwrap();
                 }
-                ExtensionType::Pausable => drop(st.init_extension::<PausableConfig>(true).unwrap()),
+                ExtensionType::Pausable => {
+                    st.init_extension::<PausableConfig>(true).unwrap();
+                }
                 other => panic!("estensione non gestita dal builder di test: {other:?}"),
             }
         }
