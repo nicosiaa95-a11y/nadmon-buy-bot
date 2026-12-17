@@ -33,38 +33,40 @@ clients/   client TS e Rust generati dall'IDL (Codama)
 docs/      architettura, sicurezza, ADR, report di audit interni
 ```
 
-## Fasi
+## Fasi (MVP, vedi ADR 0002 §4)
 
 ### Fase 0 — Fondazioni e spike (≈1 settimana)
 - S0-1 Matrice di versioni: Anchor 1.2.2 + LiteSVM (opzioni a/b/c in architettura §9), con `cargo tree -d` pulito. **Gate:** build e test di esempio verdi.
 - S0-2 Workspace Anchor, CI (build, clippy, fmt, test, `cargo audit`, scansione dei segreti), `.gitignore` per le keypair.
-- S0-3 **Compatibilità DEX su devnet**: crea un mint Token-2022 con Transfer Fee, un pool Raydium CPMM su devnet, uno swap; prova del routing Jupiter dove possibile. Sostituisce le righe [DA VERIFICARE].
-- S0-4 ADR sulle decisioni aperte (vedi sotto).
+- S0-3 **Compatibilità DEX su devnet**: mint Token-2022 con Transfer Fee, pool Raydium CPMM su devnet (coppia SOL e coppia token-token), swap, add liquidity e burn LP. Sostituisce le righe [DA VERIFICARE].
+- S0-4 **Prova del lock senza tassa**: `withdraw_withheld_tokens_from_accounts` dal `lock_vault` con la PDA del Tax Engine (ADR 0002 §1.1).
 
-### Fase 1 — Nucleo di custodia (≈2–3 settimane)
-1. `jar_governance`: Config, timelock, GuardianSet, PauseState (con scadenza). Test: T12, T13, I7.
-2. `jar_vault` LOCK + BURN: lock, withdraw, vesting lineare, burn con statistiche. Test: I1–I3, T1–T9.
-3. `jar_vault` REWARD: pool con accumulatore, deposit, claim. Test: I4 e fuzzing.
-4. Campagna Trident 1 + audit interno M1.
+### Fase 1 — Custodia e governance (≈2–3 settimane)
+1. `jar_governance`: Config, timelock, GuardianSet, PauseState con scadenza, `QuoteAssetRegistry` (whitelist degli asset). Test: T12, T13, T10, I7.
+2. `jar_vault` LOCK + BURN: lock, withdraw, vesting, burn con statistiche, bonus di durata. Test: I1–I3, T1–T9.
+3. Campagna Trident 1 + audit interno M1.
 
-### Fase 2 — Token e tasse (≈2 settimane)
-1. `jar_factory`: mint Token-2022 atomico con Transfer Fee, metadati e assegnazione delle autorità. Test: T10, I5.
-2. `jar_tax_engine`: TaxPolicy, harvest, distribute (burn, rewards, treasury, protocollo). Test: I5, I6 e ritardo di 2 epoch.
-3. Audit interno M2.
+### Fase 2 — Token, tasse e ricompense (≈3 settimane)
+1. `jar_factory`: mint Token-2022 atomico, tassa 1–10% con l'1% JAR fisso, metadati, autorità alle PDA. Test: T10, I5.
+2. `jar_tax_engine`: TaxPolicy e split; harvest; buyback & burn JAR (con `JarBurnReserve` finché JAR non ha un pool); auto-liquidità con LP bruciati; quota del creatore; rimborso della tassa sui lock. Test: I5, I6, I12, ritardo di 2 epoch.
+3. **Ricompense a snapshot**: tool `snapshot/` deterministico (con attribuzione delle `LockPosition` ai proprietari), `RewardEpoch` con radice di Merkle, finestra di contestazione, `claim` con prova. Test: I4, I11, T19–T21.
+4. Audit interno M2.
 
-### Fase 3 — Mercato (≈3 settimane)
-1. `jar_launchpad`: curva, acquisto e vendita, deadline, refund, graduation atomica su Raydium CPMM con LP bruciati o bloccati. Test: I9, I10, T11, T14 e fork Surfpool.
-2. `jar_sell`: ordini con escrow, cancel, execute permissionless verso Raydium CPMM con esiti verificati. Spike Jupiter via CPI (limiti di account e CU). Test: I8, T5, T11.
-3. Campagna Trident 2 (multi-programma) + audit interno M3.
+### Fase 3 — Launchpad (≈3 settimane)
+1. `jar_launchpad`: curva, buy e sell con aliquote distinte, anti-sniping, deadline, refund, graduation atomica su Raydium CPMM (SOL o asset in whitelist) con **LP bruciati al 100%**. Test: I9, I10, T11, T14 e fork Surfpool.
+2. Campagna Trident 2 (multi-programma) + audit interno M3.
 
-### Fase 4 — Prodotto (≈2–3 settimane, in parallelo dalla Fase 2)
-1. Client Codama, app Next.js: crea token, lancia, lock, burn, claim, ordini SELL.
-2. DASHBOARD: autorità, tasse attuali e programmate, split, TVL per vault, bruciati, ricompense e azioni dei guardian, con link all'account o alla transazione per ogni valore.
+### Fase 4 — Prodotto (≈3 settimane, in parallelo dalla Fase 2)
+1. Client Codama, app Next.js: crea e lancia, compra e vendi sulla curva, lock, burn, claim.
+2. DASHBOARD: autorità, tasse attuali e programmate, split, liquidità aggiunta e LP bruciati, JAR bruciati, lock e ricompense per wallet (comprese le posizioni bloccate), snapshot con radice e file verificabili, azioni dei guardian. Ogni valore ha il link all'account o alla transazione.
 3. E2E (Playwright) contro Surfpool e devnet.
 
 ### Fase 5 — Devnet pubblica e preparazione all'audit
 - Deploy su devnet con keypair di sviluppo, keeper di test e documentazione per gli auditor (skill `tob-audit-prep-assistant`), freeze del codice.
-- **Stop.** Il passo successivo (audit indipendente, bug bounty, eventuale mainnet) richiede la tua approvazione esplicita.
+- **Stop.** Il passo successivo (audit indipendente, bug bounty, parere legale, eventuale mainnet) richiede la tua approvazione esplicita.
+
+### Dopo l'MVP
+`jar_sell` (SELL condizionale), servizi al 3% sui token esterni, adattatori per locker di terze parti, routing Jupiter.
 
 ## Definition of Done (per ogni funzione)
 1. Istruzione on-chain implementata, senza mock.

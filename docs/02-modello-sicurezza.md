@@ -36,6 +36,9 @@
 - **I7 La pausa non intrappola:** con qualsiasi `PauseState`, `withdraw`, `cancel`, `claim` e `refund` restano eseguibili.
 - **I8 Ordini SELL:** dopo `execute`, `Δescrow ≤ amount` e `Δoutput_utente ≥ min_out`. Altrimenti la transazione è annullata.
 - **I9 Offerta del launchpad:** dopo la graduation `mint_authority == None`; i token creati non superano mai l'offerta dichiarata.
+- **I11 Lock e ricompense:** in ogni snapshot il peso di `lock_vault` è 0 e le `LockPosition` contano per i loro beneficiari; `saldo(lock_vault) == Σ posizioni attive`, altrimenti lo snapshot viene rifiutato.
+- **I12 Tassa sui lock:** `saldo(lock_vault) + withheld rimborsabile ≥ Σ posizioni`; il rimborso non tocca mai l'1% JAR.
+- **I13 LP mai detenuti:** dopo la graduation e dopo ogni auto-liquidità, i token LP detenuti da JAR, dal creatore o dal keeper sono 0.
 - **I10 Rimborso completo:** in stato `Failed`, `Σ refund ≤ SOL raccolto` e ogni acquirente può riavere la propria quota.
 
 ## 4. Minacce e mitigazioni (tassonomia Solana)
@@ -59,6 +62,10 @@
 | T15 | DoS su `remaining_accounts` / limiti di CU | Limiti massimi di account per chiamata e harvest a lotti | Harvest con 1 000 account |
 | T16 | Supply chain (crate o npm malevoli) | `Cargo.lock` e lockfile committati, `cargo audit`/`cargo deny`, versioni fissate, skill ToB supply-chain | Revisione in CI |
 | T17 | Fuga di chiavi | Nessuna chiave nel repo; `.gitignore` per `*.json` keypair; keypair usa-e-getta; regole di diniego di Claude per `~/.config/solana` | Scansione dei segreti in CI |
+| T19 | Radice di Merkle fraudolenta nello snapshot | Tool deterministico e pubblico, hash del file on-chain, finestra di contestazione, veto dei guardian, totale ≤ saldo del vault verificato on-chain | Radice con importi gonfiati per un wallet |
+| T20 | Gioco dello snapshot (compra prima, vendi dopo) | Slot non annunciato o media di più snapshot; soglia minima | Simulazione di acquisto e vendita attorno allo slot |
+| T21 | Doppio claim o claim con prova altrui | Bitmap dei claim per epoch; foglia legata al wallet firmatario | Claim ripetuto e claim con prova di un altro |
+| T22 | Sandwich su buyback JAR e auto-liquidità | `min_out` dal pool, lotti massimi, intervallo minimo tra esecuzioni | Sandwich simulato con Surfpool |
 | T18 | Rischi del frontend (phishing, transazione diversa da quella mostrata) | Simulazione prima della firma; visualizzazione di tutti i trasferimenti; CSP | Test E2E di confronto tra transazione e riepilogo |
 
 ## 5. Simulazioni di attacco previste

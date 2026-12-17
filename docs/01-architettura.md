@@ -2,6 +2,8 @@
 
 > Stato: **proposta v0.1 da approvare** (17/12/2026). Nessun codice on-chain è ancora scritto. Le affermazioni marcate **[DA VERIFICARE]** vanno confermate con test su devnet nella Fase 0 prima di diventare requisiti.
 
+> **Decisioni successive che prevalgono su questo documento:** `docs/adr/0001-…` (tassa 1–10% con l'1% JAR fisso, 3% sui token esterni, LP bruciati) e `docs/adr/0002-…` (lock con ricompense mantenute, lock senza tassa, auto-liquidità, coppie con asset tokenizzati, perimetro MVP).
+
 ## 1. Obiettivi e principi non negoziabili
 
 1. **Custodia non sottraibile.** Nessuna autorità (admin, guardian, multisig, upgrade authority in esercizio normale) ha un'istruzione che sposti token depositati dagli utenti verso un indirizzo diverso dal proprietario della posizione.
