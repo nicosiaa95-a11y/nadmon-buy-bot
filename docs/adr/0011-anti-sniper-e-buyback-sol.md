@@ -34,6 +34,7 @@ Stato: accettato · Data: 18/12/2026 · Owner: Tokenomics Engineer, Rust Smart C
 Finché il token JAR non è fissato, i SOL restano nel tesoro e nessuno li può toccare.
 
 ## Sicurezza
+- **I5 modificata:** la commissione d'acquisto della finestra anti-sniper (fino al 50%) supera il tetto del 3% proposto in 01 §6.1. È un valore fisso nel programma, uguale per tutti e visibile prima della firma; la governance non lo può cambiare.
 - **I14 Tesoro del buyback:** il saldo del tesoro diminuisce solo con `buyback_jar_with_sol`, e i SOL usciti diventano JAR bruciati nella stessa istruzione. Nessun admin, guardian o keeper può prelevarlo.
 - **T25 Sniping al lancio:** commissione al 50% e tetto di 1M token per acquisto nei primi 30 minuti. Limite dichiarato: il tetto vale per acquisto, quindi uno sniper può fare più acquisti o usare più wallet. Ogni acquisto però paga la commissione alta e alza il prezzo per il successivo: comprare molto subito costa molto di più che aspettare. Bloccare davvero i wallet multipli richiederebbe un'identità, che il protocollo non ha.
 - **T22 esteso:** il buyback dal tesoro usa lo stesso schema anti-sandwich (lotti ≤ 0,2%, intervallo di 15 minuti, uscita minima on-chain).

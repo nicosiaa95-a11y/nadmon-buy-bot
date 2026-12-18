@@ -3,8 +3,7 @@
 // dell'app (`src/lib/curve.ts`) e deve coincidere al lamport con quanto succede on-chain.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type Address, type TransactionSigner, generateKeyPairSigner, getProgramDerivedAddress, getAddressEncoder, address } from '@solana/kit';
-import { getInitializeInstructionAsync } from '@/clients/jar_governance/index.ts';
+import { type Address, type TransactionSigner, generateKeyPairSigner } from '@solana/kit';
 import { fetchLaunch, getCurveTradeEventDiscriminatorBytes, getCurveTradeEventDecoder } from '@/clients/jar_launchpad/index.ts';
 import { fetchLockPosition } from '@/clients/jar_vault/index.ts';
 import {
@@ -14,17 +13,15 @@ import {
   collectTaxesIxs,
   createLaunchIxs,
   graduateIxs,
-  initSolBuybackIxs,
   lockIxs,
   prepareTokenIxs,
   sellIxs,
+  setLinksIxs,
   withdrawIxs,
 } from '@/lib/actions.ts';
 import {
   type Curve,
   GRADUATION_FEE_BPS,
-  SNIPER_MAX_TOKENS,
-  applyBuy,
   buyFeeBps,
   fee,
   previewBuy,
@@ -32,14 +29,13 @@ import {
   previewSell,
   splitFee,
 } from '@/lib/curve.ts';
-import { GOVERNANCE, MODULE_LAUNCHPAD, MODULE_TAX, MODULE_VAULT, ata, curveVault, launchPda, pausePda, poolAddresses, positionPda } from '@/lib/jar.ts';
-import { SOL, type Localnet, startLocalnet } from './localnet.ts';
+import { ata, curveVault, launchPda, poolAddresses, positionPda } from '@/lib/jar.ts';
+import { SOL, type Localnet, buyUntil, initProtocol, startLocalnet } from './localnet.ts';
 import { fetchLaunches, fetchPositions, fetchToken, fetchTransparency, fetchWithheldAccounts } from '@/lib/data.ts';
 import { explainError } from '@/lib/send.ts';
 
 const TAX_BPS = 300n;
 const UNIT = 1_000_000n;
-const LOADER = address('BPFLoaderUpgradeab1e11111111111111111111111');
 
 let net: Localnet;
 let feeReceiver: TransactionSigner;
@@ -70,35 +66,7 @@ const curveTrades = async (sig: string) => {
 
 before(async () => {
   net = await startLocalnet();
-  const d = net.deployer;
-  await net.rpc.requestAirdrop(d.address, (10n * SOL) as never).send();
-  while ((await net.balance(d.address)) === 0n) await new Promise((r) => setTimeout(r, 300));
-  feeReceiver = await net.fund(1n);
-  const [admin, publisher, g1, g2, g3] = await Promise.all([1, 2, 3, 4, 5].map(() => generateKeyPairSigner()));
-  const [programData] = await getProgramDerivedAddress({
-    programAddress: LOADER,
-    seeds: [getAddressEncoder().encode(GOVERNANCE)],
-  });
-  await net.send(d, [
-    await getInitializeInstructionAsync({
-      authority: d,
-      programData,
-      pauseVault: await pausePda(MODULE_VAULT),
-      pauseLaunchpad: await pausePda(MODULE_LAUNCHPAD),
-      pauseTax: await pausePda(MODULE_TAX),
-      admin: admin.address,
-      guardians: [g1.address, g2.address, g3.address],
-      threshold: 2,
-      timelockSecs: 2n * 86_400n,
-      rewardPublisher: publisher.address,
-      feeReceiver: feeReceiver.address,
-    }),
-  ]);
-  await net.send(d, await initSolBuybackIxs(d));
-  treasury = (await getProgramDerivedAddress({
-    programAddress: address('9w92FXrSk7cE6hTmfJzaZxKLdQRXXgXGyf5SYan4VuPm'),
-    seeds: [new TextEncoder().encode('sol_treasury')],
-  }))[0];
+  ({ feeReceiver, treasury } = await initProtocol(net));
   creator = await net.fund(5n);
   trader = await net.fund(400n);
 });
@@ -108,6 +76,7 @@ after(() => net?.stop());
 test('crea token e lancio in una transazione, poi prepara i conti del token', async () => {
   const m = await generateKeyPairSigner();
   mint = m.address;
+  const before = (await net.rpc.getBalance(creator.address, { commitment: 'confirmed' }).send()).value;
   await net.send(
     creator,
     await createLaunchIxs(creator, m, {
@@ -122,6 +91,9 @@ test('crea token e lancio in una transazione, poi prepara i conti del token', as
     }),
   );
   await net.send(creator, await prepareTokenIxs(creator, mint));
+  const spent = before - (await net.rpc.getBalance(creator.address, { commitment: 'confirmed' }).send()).value;
+  // La pagina "Crea" dichiara "circa 0,025 SOL": misurato 24.681.240 lamport.
+  assert.ok(spent > 20_000_000n && spent < 30_000_000n, `costo reale ${spent} lamport`);
   const l = await launch();
   assert.equal(l.status, 0);
   assert.equal(l.creator, creator.address);
@@ -218,37 +190,7 @@ test('raccolta delle tasse e riscossione della quota del creatore', async () => 
 test('uno sniper riempie la curva nella finestra (max 1M token a volta), poi graduation su Raydium', async () => {
   const tr0 = await net.balance(treasury);
   const dest = await ata(trader.address, mint);
-  let rounds = 0;
-  for (;;) {
-    const l = await launch();
-    if (l.status !== 0) break;
-    assert.ok(rounds++ < 400, 'troppe transazioni');
-    // Preventivi con la commissione più bassa possibile tra poco: più token per SOL, quindi
-    // sicuri sotto il tetto anche se la commissione reale scende durante l'invio.
-    // Stima prudente in due sensi: la dimensione si calcola con la commissione più bassa
-    // possibile (più token per SOL), l'avanzamento simulato con la più alta (curva meno
-    // avanzata, prezzo più basso). Così ogni acquisto reale resta sotto il tetto.
-    const elapsed = (await clusterTime()) - l.createdAt;
-    const low = elapsed + 120n;
-    const high = elapsed > 60n ? elapsed - 60n : 0n;
-    let c = curveOf(l);
-    const ixs = [];
-    const perTx = c.realToken < 30_000_000n * UNIT ? 1 : 10;
-    for (let i = 0; i < perTx && c.realToken > 0n; i++) {
-      let lo = 1n;
-      let hi = 50n * SOL;
-      while (lo < hi) {
-        const mid = (lo + hi + 1n) / 2n;
-        if (previewBuy(c, mid, TAX_BPS, low).tokens <= (SNIPER_MAX_TOKENS * 9n) / 10n) lo = mid;
-        else hi = mid - 1n;
-      }
-      const [, buy] = await buyIxs(trader, mint, feeReceiver.address, lo, 0n);
-      ixs.push(buy);
-      const p = previewBuy(c, lo, TAX_BPS, high);
-      c = applyBuy(c, p.tokens, p.used);
-    }
-    await net.send(trader, ixs);
-  }
+  await buyUntil(net, trader, mint, feeReceiver.address, 0n);
   const done = await launch();
   assert.equal(done.status, 1);
   assert.ok(done.realToken === 0n);
@@ -290,6 +232,15 @@ test('dati dell\'app: elenco dei lanci, scheda del token, trasparenza', async ()
   assert.equal(tr.config.guardianThreshold, 2);
   assert.equal(tr.pauses.length, 3);
   assert.ok(tr.buyback && tr.buyback.buybacks === 0n);
+});
+
+test('solo il creatore cambia i link, e solo i link', async () => {
+  const links = { website: 'https://jar.example', telegram: 'https://t.me/jar_prova', x: 'https://x.com/jar_prova' };
+  await assert.rejects(net.send(trader, await setLinksIxs(trader, mint, links)));
+  await net.send(creator, await setLinksIxs(creator, mint, links));
+  const t = await fetchToken(net.rpc, mint);
+  assert.equal(t.links?.telegram, links.telegram);
+  assert.equal(t.record?.taxBps, Number(TAX_BPS));
 });
 
 test('gli errori dei programmi arrivano all\'utente con il messaggio del programma', async () => {

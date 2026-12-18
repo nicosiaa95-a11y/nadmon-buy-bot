@@ -9,13 +9,21 @@ import {
   type Address,
   type Instruction,
   type TransactionSigner,
+  address,
   airdropFactory,
+  getAddressEncoder,
+  getProgramDerivedAddress,
   createSolanaRpc,
   createSolanaRpcSubscriptions,
   generateKeyPairSigner,
   lamports,
 } from '@solana/kit';
 import { sendIxs } from '@/lib/send.ts';
+import { getInitializeInstructionAsync } from '@/clients/jar_governance/index.ts';
+import { buyIxs, initSolBuybackIxs } from '@/lib/actions.ts';
+import { SNIPER_MAX_TOKENS, applyBuy, previewBuy } from '@/lib/curve.ts';
+import { curveOf, fetchToken, solTreasuryPda } from '@/lib/data.ts';
+import { MODULE_LAUNCHPAD, MODULE_TAX, MODULE_VAULT, pausePda } from '@/lib/jar.ts';
 import { AMM_CONFIG, CPMM_PROGRAM, CREATE_POOL_FEE, FACTORY, GOVERNANCE, LAUNCHPAD, TAX, VAULT } from '@/lib/jar.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -27,9 +35,8 @@ export const SOL = 1_000_000_000n;
 
 export type Localnet = Awaited<ReturnType<typeof startLocalnet>>;
 
-export async function startLocalnet() {
+export async function startLocalnet(port = 20_000 + Math.floor(Math.random() * 20_000)) {
   const deployer = await generateKeyPairSigner();
-  const port = 20_000 + Math.floor(Math.random() * 20_000);
   const ledger = mkdtempSync(path.join(tmpdir(), 'jar-ledger-'));
   const programs: [Address, string][] = [
     [GOVERNANCE, 'jar_governance.so'],
@@ -106,4 +113,74 @@ export async function startLocalnet() {
   }
 
   return { rpc, rpcSubscriptions, deployer, fund, send, balance, tokenBalance, txEvents, stop };
+}
+
+/**
+ * Inizializza il protocollo come al primo deploy: governance (admin, 3 guardian con soglia 2,
+ * attesa di 48 ore, chi pubblica le ricompense, chi riceve le commissioni) e tesoro del buyback.
+ * Tutte chiavi usa-e-getta in memoria.
+ */
+export async function initProtocol(net: Localnet) {
+  const d = net.deployer;
+  await net.rpc.requestAirdrop(d.address, (10n * SOL) as never).send();
+  while ((await net.balance(d.address)) === 0n) await new Promise((r) => setTimeout(r, 300));
+  const feeReceiver = await net.fund(1n);
+  const [admin, publisher, g1, g2, g3] = await Promise.all([1, 2, 3, 4, 5].map(() => generateKeyPairSigner()));
+  const [programData] = await getProgramDerivedAddress({
+    programAddress: address('BPFLoaderUpgradeab1e11111111111111111111111'),
+    seeds: [getAddressEncoder().encode(GOVERNANCE)],
+  });
+  await net.send(d, [
+    await getInitializeInstructionAsync({
+      authority: d,
+      programData,
+      pauseVault: await pausePda(MODULE_VAULT),
+      pauseLaunchpad: await pausePda(MODULE_LAUNCHPAD),
+      pauseTax: await pausePda(MODULE_TAX),
+      admin: admin.address,
+      guardians: [g1.address, g2.address, g3.address],
+      threshold: 2,
+      timelockSecs: 2n * 86_400n,
+      rewardPublisher: publisher.address,
+      feeReceiver: feeReceiver.address,
+    }),
+  ]);
+  await net.send(d, await initSolBuybackIxs(d));
+  return { feeReceiver, admin, guardians: [g1, g2, g3], publisher, treasury: await solTreasuryPda() };
+}
+
+/**
+ * Compra sulla curva finché i token rimasti scendono a `targetRealToken` (0 = curva piena),
+ * rispettando il tetto anti-sniper. Stima prudente in due sensi: la dimensione si calcola con
+ * la commissione più bassa possibile (più token per SOL), l'avanzamento simulato con la più
+ * alta (curva meno avanzata). Così ogni acquisto reale resta sotto il tetto.
+ */
+export async function buyUntil(net: Localnet, buyer: TransactionSigner, mint: Address, feeReceiver: Address, targetRealToken: bigint) {
+  const taxBps = BigInt((await fetchToken(net.rpc, mint)).record?.taxBps ?? 0);
+  for (let rounds = 0; ; rounds++) {
+    const t = await fetchToken(net.rpc, mint);
+    const l = t.launch!;
+    if (l.status !== 0 || l.realToken <= targetRealToken) return;
+    if (rounds > 400) throw new Error('troppe transazioni');
+    const low = t.elapsed + 120n;
+    const high = t.elapsed > 60n ? t.elapsed - 60n : 0n;
+    let c = curveOf(l);
+    const ixs: Instruction[] = [];
+    const perTx = c.realToken - targetRealToken < 30_000_000n * 1_000_000n ? 1 : 10;
+    for (let i = 0; i < perTx && c.realToken > targetRealToken; i++) {
+      let lo = 1n;
+      let hi = 50n * SOL;
+      while (lo < hi) {
+        const mid = (lo + hi + 1n) / 2n;
+        if (previewBuy(c, mid, taxBps, low).tokens <= (SNIPER_MAX_TOKENS * 9n) / 10n) lo = mid;
+        else hi = mid - 1n;
+      }
+      const [ataIx, buy] = await buyIxs(buyer, mint, feeReceiver, lo, 0n);
+      if (i === 0) ixs.push(ataIx);
+      ixs.push(buy);
+      const p = previewBuy(c, lo, taxBps, high);
+      c = applyBuy(c, p.tokens, p.used);
+    }
+    await net.send(buyer, ixs);
+  }
 }

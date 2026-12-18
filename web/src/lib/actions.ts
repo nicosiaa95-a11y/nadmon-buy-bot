@@ -9,7 +9,7 @@ import {
 } from '@solana/kit';
 import { getSetComputeUnitLimitInstruction } from '@solana-program/compute-budget';
 import { getCreateAssociatedTokenIdempotentInstruction } from '@solana-program/token-2022';
-import { getCreateTokenInstructionAsync } from '@/clients/jar_factory/index.ts';
+import { getCreateTokenInstructionAsync, getSetLinksInstruction } from '@/clients/jar_factory/index.ts';
 import {
   getBuyInstructionAsync,
   getCreateLaunchInstructionAsync,
@@ -44,6 +44,7 @@ import {
   curveVault,
   engineVaultPda,
   launchSignerPda,
+  linksPda,
   lockVaultPda,
   pausePda,
   poolAddresses,
@@ -292,4 +293,13 @@ export async function buybackJarWithSolIxs(caller: TransactionSigner, jarMint: A
     pause: await pausePda(MODULE_TAX),
   });
   return [cu(400_000), ix];
+}
+
+/** Unica modifica possibile dopo la creazione: i link (ADR 0005). Solo il creatore. */
+export async function setLinksIxs(
+  creator: TransactionSigner,
+  mint: Address,
+  l: { website: string; telegram: string; x: string },
+): Promise<Instruction[]> {
+  return [getSetLinksInstruction({ creator, links: await linksPda(mint), ...l })];
 }
