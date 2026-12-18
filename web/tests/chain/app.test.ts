@@ -34,6 +34,8 @@ import {
 } from '@/lib/curve.ts';
 import { GOVERNANCE, MODULE_LAUNCHPAD, MODULE_TAX, MODULE_VAULT, ata, curveVault, launchPda, pausePda, poolAddresses, positionPda } from '@/lib/jar.ts';
 import { SOL, type Localnet, startLocalnet } from './localnet.ts';
+import { fetchLaunches, fetchPositions, fetchToken, fetchTransparency, fetchWithheldAccounts } from '@/lib/data.ts';
+import { explainError } from '@/lib/send.ts';
 
 const TAX_BPS = 300n;
 const UNIT = 1_000_000n;
@@ -184,9 +186,16 @@ test('lock senza tassa con beneficiario, poi prelievo del beneficiario allo sblo
   const p = (await fetchLockPosition(net.rpc, pos, { commitment: 'confirmed' })).data;
   assert.equal(p.beneficiary, beneficiary.address);
   assert.equal(p.amount, amount - fee(amount, 100n)); // solo l'1% JAR, nessuna tassa del token
+  const listed = await fetchPositions(net.rpc, mint, beneficiary.address, await clusterTime());
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].address, pos);
+  assert.equal(listed[0].withdrawable, 0n);
   await assert.rejects(net.send(beneficiary, await withdrawIxs(beneficiary, mint, pos, p.amount)));
   while ((await clusterTime()) < unlockTs + 2n) await new Promise((r) => setTimeout(r, 1_000));
-  await net.send(beneficiary, await withdrawIxs(beneficiary, mint, pos, p.amount));
+  const ready = await fetchPositions(net.rpc, mint, beneficiary.address, await clusterTime());
+  assert.equal(ready[0].withdrawable, p.amount);
+  await net.send(beneficiary, await withdrawIxs(beneficiary, mint, pos, ready[0].withdrawable));
+  assert.equal((await fetchPositions(net.rpc, mint, beneficiary.address, await clusterTime())).length, 0);
   assert.equal(await net.tokenBalance(await ata(beneficiary.address, mint)), p.amount);
 });
 
@@ -198,7 +207,10 @@ test('burn: l\'offerta del token scende esattamente', async () => {
 });
 
 test('raccolta delle tasse e riscossione della quota del creatore', async () => {
-  await net.send(creator, await collectTaxesIxs(mint, [await ata(trader.address, mint)]));
+  const withheld = await fetchWithheldAccounts(net.rpc, mint);
+  assert.ok(withheld.includes(await ata(trader.address, mint)));
+  await net.send(creator, await collectTaxesIxs(mint, withheld));
+  assert.deepEqual(await fetchWithheldAccounts(net.rpc, mint), []);
   await net.send(creator, await claimCreatorIxs(creator, mint));
   assert.ok((await net.tokenBalance(await ata(creator.address, mint))) > 0n);
 });
@@ -213,20 +225,26 @@ test('uno sniper riempie la curva nella finestra (max 1M token a volta), poi gra
     assert.ok(rounds++ < 400, 'troppe transazioni');
     // Preventivi con la commissione più bassa possibile tra poco: più token per SOL, quindi
     // sicuri sotto il tetto anche se la commissione reale scende durante l'invio.
-    const elapsed = (await clusterTime()) - l.createdAt + 120n;
+    // Stima prudente in due sensi: la dimensione si calcola con la commissione più bassa
+    // possibile (più token per SOL), l'avanzamento simulato con la più alta (curva meno
+    // avanzata, prezzo più basso). Così ogni acquisto reale resta sotto il tetto.
+    const elapsed = (await clusterTime()) - l.createdAt;
+    const low = elapsed + 120n;
+    const high = elapsed > 60n ? elapsed - 60n : 0n;
     let c = curveOf(l);
     const ixs = [];
-    for (let i = 0; i < 10 && c.realToken > 0n; i++) {
+    const perTx = c.realToken < 30_000_000n * UNIT ? 1 : 10;
+    for (let i = 0; i < perTx && c.realToken > 0n; i++) {
       let lo = 1n;
       let hi = 50n * SOL;
       while (lo < hi) {
         const mid = (lo + hi + 1n) / 2n;
-        if (previewBuy(c, mid, TAX_BPS, elapsed).tokens <= (SNIPER_MAX_TOKENS * 9n) / 10n) lo = mid;
+        if (previewBuy(c, mid, TAX_BPS, low).tokens <= (SNIPER_MAX_TOKENS * 9n) / 10n) lo = mid;
         else hi = mid - 1n;
       }
-      const p = previewBuy(c, lo, TAX_BPS, elapsed);
       const [, buy] = await buyIxs(trader, mint, feeReceiver.address, lo, 0n);
       ixs.push(buy);
+      const p = previewBuy(c, lo, TAX_BPS, high);
       c = applyBuy(c, p.tokens, p.used);
     }
     await net.send(trader, ixs);
@@ -250,4 +268,33 @@ test('uno sniper riempie la curva nella finestra (max 1M token a volta), poi gra
   const gradFee = fee(realSol, GRADUATION_FEE_BPS);
   assert.equal((await net.balance(treasury)) - tr1, splitFee(gradFee, gradFee).toBuyback);
   assert.ok((await net.tokenBalance(pool.tokenVault)) > 0n);
+});
+
+test('dati dell\'app: elenco dei lanci, scheda del token, trasparenza', async () => {
+  const rows = await fetchLaunches(net.rpc);
+  const row = rows.find((r) => r.launch.mint === mint);
+  assert.ok(row);
+  assert.equal(row.meta.name, 'Prova App');
+  assert.equal(row.meta.symbol, 'PAPP');
+  assert.equal(row.progressBps, 10_000n);
+  const t = await fetchToken(net.rpc, mint);
+  assert.equal(t.launch?.status, 2);
+  assert.equal(t.record?.taxBps, Number(TAX_BPS));
+  assert.equal(t.record?.split.creatorBps, 2_000);
+  assert.equal(t.links?.website, 'https://example.com');
+  assert.equal(t.feeReceiver, feeReceiver.address);
+  assert.ok(t.tax && t.tax.totalCollected > 0n);
+  const tr = await fetchTransparency(net.rpc);
+  assert.equal(tr.treasuryAddress, treasury);
+  assert.equal(tr.treasury, await net.balance(treasury));
+  assert.equal(tr.config.guardianThreshold, 2);
+  assert.equal(tr.pauses.length, 3);
+  assert.ok(tr.buyback && tr.buyback.buybacks === 0n);
+});
+
+test('gli errori dei programmi arrivano all\'utente con il messaggio del programma', async () => {
+  const err = await net.send(trader, await sellIxs(trader, mint, feeReceiver.address, 1n, 0n)).catch((e) => e);
+  assert.ok(err instanceof Error);
+  assert.ok(explainError(err).length > 0);
+  assert.ok(!/^Transaction simulation failed$/.test(explainError(err)), explainError(err));
 });

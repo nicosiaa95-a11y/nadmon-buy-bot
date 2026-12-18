@@ -10,19 +10,12 @@ import {
   type Instruction,
   type TransactionSigner,
   airdropFactory,
-  appendTransactionMessageInstructions,
   createSolanaRpc,
   createSolanaRpcSubscriptions,
-  createTransactionMessage,
   generateKeyPairSigner,
-  getSignatureFromTransaction,
   lamports,
-  pipe,
-  sendAndConfirmTransactionFactory,
-  setTransactionMessageFeePayerSigner,
-  setTransactionMessageLifetimeUsingBlockhash,
-  signTransactionMessageWithSigners,
 } from '@solana/kit';
+import { sendIxs } from '@/lib/send.ts';
 import { AMM_CONFIG, CPMM_PROGRAM, CREATE_POOL_FEE, FACTORY, GOVERNANCE, LAUNCHPAD, TAX, VAULT } from '@/lib/jar.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -82,7 +75,6 @@ export async function startLocalnet() {
   }
 
   const airdrop = airdropFactory({ rpc, rpcSubscriptions });
-  const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions });
 
   async function fund(sol: bigint) {
     const s = await generateKeyPairSigner();
@@ -90,25 +82,8 @@ export async function startLocalnet() {
     return s;
   }
 
-  /** Invia le istruzioni in una transazione firmata da `payer` (e dai firmatari dentro le istruzioni). */
-  async function send(payer: TransactionSigner, ixs: Instruction[]) {
-    const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
-    const msg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner(payer, m),
-      (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
-      (m) => appendTransactionMessageInstructions(ixs, m),
-    );
-    const tx = await signTransactionMessageWithSigners(msg);
-    try {
-      await sendAndConfirm(tx as Parameters<typeof sendAndConfirm>[0], { commitment: 'confirmed' });
-    } catch (e) {
-      const err = e as { message: string; context?: { logs?: string[] }; cause?: { context?: { logs?: string[] } } };
-      const logs = err.context?.logs ?? err.cause?.context?.logs ?? [];
-      throw new Error(`${err.message}\n${logs.slice(-12).join('\n')}`);
-    }
-    return getSignatureFromTransaction(tx);
-  }
+  /** Invia le istruzioni con la stessa funzione dell'app (`src/lib/send.ts`). */
+  const send = (payer: TransactionSigner, ixs: Instruction[]) => sendIxs(rpc, payer, ixs);
 
   const balance = async (a: Address) => (await rpc.getBalance(a, { commitment: 'confirmed' }).send()).value;
   const tokenBalance = async (a: Address) =>
