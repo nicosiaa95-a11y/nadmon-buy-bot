@@ -8,4 +8,5 @@
 
 export * from './claimReceipt';
 export * from './rewardEpoch';
+export * from './solBuyback';
 export * from './taxState';

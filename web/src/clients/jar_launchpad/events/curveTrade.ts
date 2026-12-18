@@ -6,7 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
-import { combineCodec, containsBytes, fixEncoderSize, getAddressDecoder, getAddressEncoder, getBooleanDecoder, getBooleanEncoder, getBytesEncoder, getConstantDecoder, getConstantEncoder, getHiddenPrefixDecoder, getHiddenPrefixEncoder, getStructDecoder, getStructEncoder, getU64Decoder, getU64Encoder, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type HasAddress, type ReadonlyUint8Array } from '@solana/kit';
+import { combineCodec, containsBytes, fixEncoderSize, getAddressDecoder, getAddressEncoder, getBooleanDecoder, getBooleanEncoder, getBytesEncoder, getConstantDecoder, getConstantEncoder, getHiddenPrefixDecoder, getHiddenPrefixEncoder, getStructDecoder, getStructEncoder, getU16Decoder, getU16Encoder, getU64Decoder, getU64Encoder, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type HasAddress, type ReadonlyUint8Array } from '@solana/kit';
 
 export const CURVE_TRADE_EVENT_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([84, 229, 77, 39, 245, 87, 49, 105]);
 
@@ -19,7 +19,11 @@ export type CurveTradeEvent = { mint: Address; trader: Address; isBuy: boolean;
  */
 tokens: bigint; 
 /** Lamport entrati (acquisto) o usciti lordi (vendita) dalla curva. */
-sol: bigint; fee: bigint; virtualSol: bigint; virtualToken: bigint; realSol: bigint; realToken: bigint;  };
+sol: bigint; 
+/** Commissione totale pagata; `buyback_fee` è la parte andata al buyback JAR. */
+fee: bigint; buybackFee: bigint; 
+/** Commissione applicata in bps (anti-sniper nei primi 30 minuti, poi 100). */
+feeBps: number; virtualSol: bigint; virtualToken: bigint; realSol: bigint; realToken: bigint;  };
 
 export type CurveTradeEventArgs = { mint: Address | HasAddress; trader: Address | HasAddress; isBuy: boolean; 
 /**
@@ -28,16 +32,20 @@ export type CurveTradeEventArgs = { mint: Address | HasAddress; trader: Address 
  */
 tokens: number | bigint; 
 /** Lamport entrati (acquisto) o usciti lordi (vendita) dalla curva. */
-sol: number | bigint; fee: number | bigint; virtualSol: number | bigint; virtualToken: number | bigint; realSol: number | bigint; realToken: number | bigint;  };
+sol: number | bigint; 
+/** Commissione totale pagata; `buyback_fee` è la parte andata al buyback JAR. */
+fee: number | bigint; buybackFee: number | bigint; 
+/** Commissione applicata in bps (anti-sniper nei primi 30 minuti, poi 100). */
+feeBps: number; virtualSol: number | bigint; virtualToken: number | bigint; realSol: number | bigint; realToken: number | bigint;  };
 
 /** Gets the encoder for {@link CurveTradeEventArgs} event data. */
 export function getCurveTradeEventEncoder(): FixedSizeEncoder<CurveTradeEventArgs> {
-    return getHiddenPrefixEncoder(getStructEncoder([['mint', getAddressEncoder()], ['trader', getAddressEncoder()], ['isBuy', getBooleanEncoder()], ['tokens', getU64Encoder()], ['sol', getU64Encoder()], ['fee', getU64Encoder()], ['virtualSol', getU64Encoder()], ['virtualToken', getU64Encoder()], ['realSol', getU64Encoder()], ['realToken', getU64Encoder()]]), [getConstantEncoder(CURVE_TRADE_EVENT_DISCRIMINATOR)]);
+    return getHiddenPrefixEncoder(getStructEncoder([['mint', getAddressEncoder()], ['trader', getAddressEncoder()], ['isBuy', getBooleanEncoder()], ['tokens', getU64Encoder()], ['sol', getU64Encoder()], ['fee', getU64Encoder()], ['buybackFee', getU64Encoder()], ['feeBps', getU16Encoder()], ['virtualSol', getU64Encoder()], ['virtualToken', getU64Encoder()], ['realSol', getU64Encoder()], ['realToken', getU64Encoder()]]), [getConstantEncoder(CURVE_TRADE_EVENT_DISCRIMINATOR)]);
 }
 
 /** Gets the decoder for {@link CurveTradeEvent} event data. */
 export function getCurveTradeEventDecoder(): FixedSizeDecoder<CurveTradeEvent> {
-    return getHiddenPrefixDecoder(getStructDecoder([['mint', getAddressDecoder()], ['trader', getAddressDecoder()], ['isBuy', getBooleanDecoder()], ['tokens', getU64Decoder()], ['sol', getU64Decoder()], ['fee', getU64Decoder()], ['virtualSol', getU64Decoder()], ['virtualToken', getU64Decoder()], ['realSol', getU64Decoder()], ['realToken', getU64Decoder()]]), [getConstantDecoder(CURVE_TRADE_EVENT_DISCRIMINATOR)]);
+    return getHiddenPrefixDecoder(getStructDecoder([['mint', getAddressDecoder()], ['trader', getAddressDecoder()], ['isBuy', getBooleanDecoder()], ['tokens', getU64Decoder()], ['sol', getU64Decoder()], ['fee', getU64Decoder()], ['buybackFee', getU64Decoder()], ['feeBps', getU16Decoder()], ['virtualSol', getU64Decoder()], ['virtualToken', getU64Decoder()], ['realSol', getU64Decoder()], ['realToken', getU64Decoder()]]), [getConstantDecoder(CURVE_TRADE_EVENT_DISCRIMINATOR)]);
 }
 
 /** Gets the codec for {@link CurveTradeEvent} event data. */

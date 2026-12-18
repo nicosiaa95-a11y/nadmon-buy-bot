@@ -17,5 +17,6 @@ export * from './rewardClaimed';
 export * from './rewardEpochCancelled';
 export * from './rewardEpochClosed';
 export * from './rewardEpochPublished';
+export * from './solBuybackBurned';
 export * from './taxDistributed';
 export * from './taxStateCreated';

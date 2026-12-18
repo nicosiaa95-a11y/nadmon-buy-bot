@@ -17,10 +17,12 @@ import {
   getSellInstructionAsync,
 } from '@/clients/jar_launchpad/index.ts';
 import {
+  getBuybackJarWithSolInstructionAsync,
   getClaimCreatorInstructionAsync,
   getClaimRewardInstructionAsync,
   getDistributeInstructionAsync,
   getHarvestInstruction,
+  getInitSolBuybackInstructionAsync,
   getInitTaxStateInstructionAsync,
 } from '@/clients/jar_tax_engine/index.ts';
 import {
@@ -33,6 +35,9 @@ import {
 import { LAUNCH_DECIMALS, LAUNCH_SUPPLY } from './curve.ts';
 import {
   MODULE_LAUNCHPAD,
+  MODULE_TAX,
+  NATIVE_MINT,
+  TOKEN_CLASSIC,
   MODULE_VAULT,
   TOKEN_2022,
   ata,
@@ -43,6 +48,7 @@ import {
   pausePda,
   poolAddresses,
   rewardEpochPda,
+  withheldAuthorityPda,
 } from './jar.ts';
 
 export type Split = { burnBps: number; rewardsBps: number; creatorBps: number; liquidityBps: number };
@@ -113,7 +119,7 @@ export async function createLaunchIxs(
 export async function prepareTokenIxs(payer: TransactionSigner, mint: Address): Promise<Instruction[]> {
   return [
     await getInitTaxStateInstructionAsync({ payer, mint }),
-    await getInitMintVaultInstructionAsync({ payer, mint, lockVault: await lockVaultPda(mint) }),
+    await getInitMintVaultInstructionAsync({ payer, mint, lockVault: await lockVaultPda(mint), tokenProgram: TOKEN_2022 }),
     await getInitBurnStatsInstructionAsync({ payer, mint }),
   ];
 }
@@ -215,7 +221,7 @@ export async function withdrawIxs(
 }
 
 export async function burnIxs(owner: TransactionSigner, mint: Address, amount: bigint) {
-  return [await getBurnInstructionAsync({ owner, mint, source: await ata(owner.address, mint), amount })];
+  return [await getBurnInstructionAsync({ owner, mint, source: await ata(owner.address, mint), amount, tokenProgram: TOKEN_2022 })];
 }
 
 /** Raccolta delle tasse trattenute sui conti indicati e ripartizione nei secchi (permissionless). */
@@ -261,4 +267,29 @@ export async function claimRewardIxs(
     proof: r.proof,
   });
   return [cu(400_000), dest.ix, ix];
+}
+
+/** Crea una volta sola il tesoro SOL del buyback JAR (permissionless, ADR 0011). */
+export async function initSolBuybackIxs(payer: TransactionSigner): Promise<Instruction[]> {
+  return [await getInitSolBuybackInstructionAsync({ payer })];
+}
+
+/**
+ * Buyback & burn di JAR con i SOL del tesoro (permissionless, ADR 0011): compra JAR sul suo
+ * pool Raydium con al massimo lo 0,2% della riserva SOL e brucia tutto quello che compra.
+ */
+export async function buybackJarWithSolIxs(caller: TransactionSigner, jarMint: Address): Promise<Instruction[]> {
+  const p = await poolAddresses(jarMint);
+  const ix = await getBuybackJarWithSolInstructionAsync({
+    caller,
+    jarMint,
+    jarPoolState: p.state,
+    jarVault0: p.vault0,
+    jarVault1: p.vault1,
+    jarObservation: p.observation,
+    wsolAccount: await ata(await withheldAuthorityPda(), NATIVE_MINT, TOKEN_CLASSIC),
+    cpmmAuthority: p.authority,
+    pause: await pausePda(MODULE_TAX),
+  });
+  return [cu(400_000), ix];
 }

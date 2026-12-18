@@ -21,7 +21,7 @@ export const LAUNCHPAD = JAR_LAUNCHPAD_PROGRAM_ADDRESS;
 
 export const TOKEN_2022 = address('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
 export const TOKEN_CLASSIC = address('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
-export const ATA_PROGRAM = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWNkkJmP9xRhhH4c9i');
+export const ATA_PROGRAM = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 export const NATIVE_MINT = address('So11111111111111111111111111111111111111112');
 
 // Raydium CPMM (devnet). Gli indirizzi mainnet vanno verificati prima del mainnet (M3-01).

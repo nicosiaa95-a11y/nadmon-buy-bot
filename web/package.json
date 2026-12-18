@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:chain": "node --test --experimental-strip-types tests/chain/*.test.ts"
+    "test:chain": "node --import ./tests/chain/register.mjs --experimental-transform-types --test --test-concurrency=1 tests/chain/*.test.ts",
+    "test:unit": "node --test --experimental-strip-types tests/unit/*.test.ts"
   },
   "dependencies": {
     "@solana-program/compute-budget": "0.20.0",

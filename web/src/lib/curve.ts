@@ -11,6 +11,12 @@ export const VIRTUAL_TOKEN_INIT = 1_073_000_000n * UNIT;
 export const VIRTUAL_SOL_INIT = 30n * 1_000_000_000n;
 export const CURVE_FEE_BPS = 100n;
 export const GRADUATION_FEE_BPS = 150n;
+/** Anti-sniper (ADR 0011): finestra di 30 minuti, commissione dal 50% all'1%, max 1M token per acquisto. */
+export const SNIPER_WINDOW_SECS = 1_800n;
+export const SNIPER_START_FEE_BPS = 5_000n;
+export const SNIPER_MAX_TOKENS = 1_000_000n * 1_000_000n;
+/** Quota delle commissioni della piattaforma che va al buyback & burn di JAR. */
+export const BUYBACK_SHARE_BPS = 5_000n;
 const BPS = 10_000n;
 
 export type Curve = {
@@ -63,12 +69,39 @@ export const tokenTax = (amount: bigint, taxBps: bigint, maxFee: bigint = 2n ** 
 };
 
 /** Preventivo completo di un acquisto: commissione 1%, curva, tassa del token. */
-export function previewBuy(c: Curve, solIn: bigint, taxBps: bigint) {
-  const net = solIn - fee(solIn, CURVE_FEE_BPS);
+/** Commissione d'acquisto in bps dopo `elapsed` secondi dal lancio (come `jar_common::curve::buy_fee_bps`). */
+export function buyFeeBps(elapsed: bigint): bigint {
+  if (elapsed >= SNIPER_WINDOW_SECS) return CURVE_FEE_BPS;
+  const left = SNIPER_WINDOW_SECS - (elapsed < 0n ? 0n : elapsed);
+  return CURVE_FEE_BPS + ((SNIPER_START_FEE_BPS - CURVE_FEE_BPS) * left) / SNIPER_WINDOW_SECS;
+}
+
+export const inSniperWindow = (elapsed: bigint) => elapsed < SNIPER_WINDOW_SECS;
+
+/** Ripartizione di una commissione: metà della base a `fee_receiver`, il resto al buyback JAR. */
+export function splitFee(total: bigint, base: bigint): { toReceiver: bigint; toBuyback: bigint } {
+  const b = base < total ? base : total;
+  const toReceiver = b - (b * BUYBACK_SHARE_BPS + BPS - 1n) / BPS;
+  return { toReceiver, toBuyback: total - toReceiver };
+}
+
+/**
+ * Preventivo di un acquisto. `elapsed` = secondi dalla creazione del lancio (default: fuori
+ * dalla finestra anti-sniper). `overCap` = l'acquisto verrebbe rifiutato on-chain (`SniperCap`).
+ */
+export function previewBuy(c: Curve, solIn: bigint, taxBps: bigint, elapsed: bigint = SNIPER_WINDOW_SECS) {
+  const p = previewBuyAtFee(c, solIn, taxBps, buyFeeBps(elapsed));
+  return { ...p, overCap: inSniperWindow(elapsed) && p.tokens > SNIPER_MAX_TOKENS };
+}
+
+/** Come `previewBuy`, con la commissione in bps già nota (es. letta dall'evento `CurveTrade`). */
+export function previewBuyAtFee(c: Curve, solIn: bigint, taxBps: bigint, feeBps: bigint) {
+  const net = solIn - fee(solIn, feeBps);
   const { tokens, used } = quoteBuy(c, net);
-  const protocolFee = fee(used, CURVE_FEE_BPS);
+  const protocolFee = fee(used, feeBps);
+  const { toBuyback } = splitFee(protocolFee, fee(used, CURVE_FEE_BPS));
   const tax = tokenTax(tokens, taxBps);
-  return { tokens, received: tokens - tax, tax, solSpent: used + protocolFee, protocolFee };
+  return { tokens, used, received: tokens - tax, tax, solSpent: used + protocolFee, protocolFee, buybackFee: toBuyback, feeBps };
 }
 
 /** Preventivo di una vendita: tassa del token, curva, commissione 1%. */
@@ -76,8 +109,17 @@ export function previewSell(c: Curve, tokensIn: bigint, taxBps: bigint) {
   const tax = tokenTax(tokensIn, taxBps);
   const gross = quoteSell(c, tokensIn - tax);
   const protocolFee = fee(gross, CURVE_FEE_BPS);
-  return { solOut: gross - protocolFee, protocolFee, tax };
+  const { toBuyback } = splitFee(protocolFee, protocolFee);
+  return { solOut: gross - protocolFee, gross, protocolFee, buybackFee: toBuyback, tax };
 }
+
+/** Stato della curva dopo un acquisto (come `Curve::apply_buy`). */
+export const applyBuy = (c: Curve, tokens: bigint, used: bigint): Curve => ({
+  virtualSol: c.virtualSol + used,
+  virtualToken: c.virtualToken - tokens,
+  realSol: c.realSol + used,
+  realToken: c.realToken - tokens,
+});
 
 /** Prezzo marginale in lamport per token intero (10^6 unità). */
 export const spotPrice = (c: Curve) => (c.virtualSol * UNIT) / c.virtualToken;

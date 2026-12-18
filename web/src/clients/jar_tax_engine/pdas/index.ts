@@ -9,5 +9,7 @@
 export * from './engineVault';
 export * from './jarEngineVault';
 export * from './receipt';
+export * from './solBuyback';
+export * from './solTreasury';
 export * from './taxState';
 export * from './withheldAuthority';
