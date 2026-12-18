@@ -39,6 +39,7 @@
 - **I11 Lock e ricompense:** in ogni snapshot il peso di `lock_vault` è 0 e le `LockPosition` contano per i loro beneficiari; `saldo(lock_vault) == Σ posizioni attive`, altrimenti lo snapshot viene rifiutato.
 - **I12 Tassa sui lock:** `saldo(lock_vault) + withheld rimborsabile ≥ Σ posizioni`; il rimborso non tocca mai l'1% JAR.
 - **I13 LP mai detenuti:** dopo la graduation e dopo ogni auto-liquidità, i token LP detenuti da JAR, dal creatore o dal keeper sono 0 (verificato da test: offerta del mint LP = 0 dopo ogni esecuzione, ADR 0009 e 0010).
+- **I14 Tesoro del buyback:** il saldo del tesoro SOL di `jar_tax_engine` diminuisce solo con `buyback_jar_with_sol`, e i SOL usciti diventano JAR bruciati nella stessa istruzione (ADR 0011).
 - **I10 Custodia della curva:** dopo ogni `buy` e `sell`, `lamport(PDA del lancio) ≥ rent + SOL raccolti` e `token(curva) ≥ token in vendita + token del pool`. **Modificata da ADR 0009:** niente scadenza né rimborsi; chi vuole uscire vende sulla curva.
 
 ## 4. Minacce e mitigazioni (tassonomia Solana)
@@ -68,6 +69,7 @@
 | T22 | Sandwich su buyback JAR e auto-liquidità | Lotti ≤ 0,2% della riserva del pool, intervallo minimo di 15 minuti, uscita minima calcolata on-chain; con commissione 0,25% e tassa ≥ 1% su entrambe le gambe il sandwich non rende (ADR 0010) | `intervallo_minimo_tra_esecuzioni`, `intervallo_e_lotti_limitati`; sandwich simulato con Surfpool (Fase 5) |
 | T23 | Rimborso della tassa sui lock che incassa tasse altrui | Harvest obbligatorio dell'account di destinazione nella stessa istruzione (ADR 0003) | `t6b` nello spike; `t23_harvest_preventivo_sul_vault` e `withdraw_jar_importo_pieno` (ADR 0007) |
 | T24 | Abuso dell'istruzione di rimborso del Tax Engine | Chiamabile solo con la firma della PDA di `jar_vault`; sorgente e destinazione vincolate | Chiamata diretta da un wallet: `t24_rimborso_solo_dal_vault` (ADR 0007) |
+| T25 | Sniping al lancio | Nei primi 30 minuti commissione d'acquisto dal 50% all'1% in modo lineare e massimo 1M token per acquisto; l'extra va al buyback JAR. Limite: più acquisti o più wallet restano possibili, ma ognuno paga la commissione alta (ADR 0011) | `anti_sniper.rs`; campagna 2 con finestra attiva |
 | T18 | Rischi del frontend (phishing, transazione diversa da quella mostrata) | Simulazione prima della firma; visualizzazione di tutti i trasferimenti; CSP | Test E2E di confronto tra transazione e riepilogo |
 
 ## 5. Simulazioni di attacco previste

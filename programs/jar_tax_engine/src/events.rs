@@ -117,3 +117,11 @@ pub struct JarShareBurned {
     pub jar_mint: Pubkey,
     pub amount: u64,
 }
+
+/// Buyback & burn JAR con i SOL delle commissioni del launchpad (ADR 0011).
+#[event]
+pub struct SolBuybackBurned {
+    pub jar_mint: Pubkey,
+    pub sol: u64,
+    pub jar_burned: u64,
+}

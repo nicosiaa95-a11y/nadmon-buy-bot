@@ -6,7 +6,7 @@ Stato: accettato · Data: 17/12/2026 · Owner: Tokenomics Engineer, Rust Smart C
 1. **Tipo di lancio come pump.fun:** nessuna scadenza e nessun rimborso. Finché la curva è aperta chiunque compra e rivende. Quando i token della curva sono esauriti, il lancio passa alla graduation. **Sostituisce** `deadline`, `refund` e lo stato `Failed` previsti in ADR 0001 e nel documento 01.
 2. **Curva e obiettivo fissi per tutti, nel codice** (`jar_common::curve`). Nessun parametro del lancio è scelto dal creatore o dall'admin.
 3. **Sulla curva vale la tassa del token** (Token-2022 Transfer Fee, la stessa di ogni trasferimento). **Sostituisce** le aliquote buy/sell distinte del §1 di ADR 0001.
-4. **Commissioni del protocollo in SOL:** 1% su ogni acquisto e vendita sulla curva, 1,5% alla graduation. Vanno a `Config.fee_receiver` di `jar_governance`, che si cambia solo con il timelock dell'admin (veto dei guardian possibile, `Change::SetFeeReceiver`). Restano sotto il tetto `MAX_PROTOCOL_FEE_BPS = 300`.
+4. **Commissioni del protocollo in SOL:** 1% su ogni acquisto e vendita sulla curva, 1,5% alla graduation. Vanno a `Config.fee_receiver` di `jar_governance`, che si cambia solo con il timelock dell'admin (veto dei guardian possibile, `Change::SetFeeReceiver`). Restano sotto il tetto `MAX_PROTOCOL_FEE_BPS = 300`. **Modificato da ADR 0011:** metà di queste commissioni va al tesoro del buyback JAR; nei primi 30 minuti la commissione d'acquisto parte dal 50% e c'è un tetto di 1M token per acquisto.
 
 ## La curva (costanti in `jar_common::curve`)
 | Costante | Valore |

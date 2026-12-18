@@ -5,7 +5,7 @@
 
 use anchor_lang::prelude::Pubkey;
 use jar_common::constants::MODULE_LAUNCHPAD;
-use jar_common::curve::{fee, GRADUATION_FEE_BPS, LP_TOKENS};
+use jar_common::curve::{fee, split_fee, GRADUATION_FEE_BPS, LP_TOKENS};
 use jar_integration_tests::factory::*;
 use jar_integration_tests::launchpad::*;
 use jar_integration_tests::tokens::*;
@@ -31,6 +31,7 @@ fn graduation_crea_il_pool_e_brucia_gli_lp() {
     let _whale = e.fill_curve();
     let real_sol = e.launch().real_sol;
     let fr0 = e.lamports(&e.fee_receiver());
+    let tr0 = e.lamports(&sol_treasury_pda());
     let supply0 = supply(&e.svm, &e.mint);
     let tax = fee_for(&e.svm, &e.test_mint(), LP_TOKENS);
 
@@ -60,9 +61,11 @@ fn graduation_crea_il_pool_e_brucia_gli_lp() {
     assert_eq!(balance(&e.svm, &curve_vault(&e.mint)), 0);
     assert_eq!(e.lamports(&launch_signer_pda(&e.mint)), 0);
     assert_eq!(supply(&e.svm, &e.mint), supply0);
-    // fee_receiver: 1,5% + margine non speso (piccolo).
+    // 1,5%: metà al tesoro del buyback JAR, metà (+ margine non speso) a fee_receiver.
+    let (to_receiver, to_buyback) = split_fee(grad_fee, grad_fee);
+    assert_eq!(e.lamports(&sol_treasury_pda()) - tr0, to_buyback);
     let got = e.lamports(&e.fee_receiver()) - fr0;
-    let leftover = got - grad_fee;
+    let leftover = got - to_receiver;
     println!("margine non speso: {leftover} lamport");
     assert!(leftover < jar_launchpad::raydium::RENT_RESERVE);
     assert!(leftover < 12_000_000, "margine troppo alto: {leftover}");

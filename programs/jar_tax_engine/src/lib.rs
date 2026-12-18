@@ -27,6 +27,7 @@
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
 use anchor_lang::solana_program::program::invoke_signed;
+use anchor_lang::system_program;
 use anchor_spl::associated_token::{self as ata, get_associated_token_address, AssociatedToken};
 use anchor_spl::token::{self, Token};
 use anchor_spl::token_2022::{self, BurnChecked, Token2022, TransferChecked};
@@ -1070,6 +1071,228 @@ pub mod jar_tax_engine {
         });
         Ok(())
     }
+
+    /// Crea il tesoro SOL del buyback JAR e i suoi contatori (permissionless, una volta
+    /// sola, ADR 0011). Chi chiama versa l'affitto minimo del tesoro, così da subito può
+    /// ricevere anche commissioni piccole.
+    pub fn init_sol_buyback(ctx: Context<InitSolBuyback>) -> Result<()> {
+        let min = Rent::get()?.minimum_balance(0);
+        let have = ctx.accounts.sol_treasury.lamports();
+        if have < min {
+            system_program::transfer(
+                CpiContext::new(
+                    ctx.accounts.system_program.key(),
+                    system_program::Transfer {
+                        from: ctx.accounts.payer.to_account_info(),
+                        to: ctx.accounts.sol_treasury.to_account_info(),
+                    },
+                ),
+                min - have,
+            )?;
+        }
+        let b = &mut ctx.accounts.sol_buyback;
+        b.last_buyback_ts = 0;
+        b.total_sol_spent = 0;
+        b.total_jar_burned = 0;
+        b.buybacks = 0;
+        b.bump = ctx.bumps.sol_buyback;
+        b.treasury_bump = ctx.bumps.sol_treasury;
+        Ok(())
+    }
+
+    /// Buyback & burn JAR con i SOL del tesoro (permissionless, ADR 0011): compra JAR sul
+    /// pool di JAR con al massimo lo 0,2% della sua riserva SOL e **brucia tutti i JAR
+    /// comprati**. Al massimo una volta ogni 15 minuti; si ferma con la pausa del modulo
+    /// Tax Engine.
+    pub fn buyback_jar_with_sol(ctx: Context<BuybackJarWithSol>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let a = &ctx.accounts;
+        require!(!a.pause.is_paused(now), TaxError::Paused);
+        let b = &a.sol_buyback;
+        require!(
+            b.last_buyback_ts == 0
+                || now
+                    >= b.last_buyback_ts
+                        .saturating_add(MIN_LIQUIDITY_INTERVAL_SECS),
+            TaxError::TooSoon
+        );
+        let jar_key = a.jar_mint.key();
+        let j = pool_side(
+            &a.jar_pool_state,
+            &a.jar_vault_0,
+            &a.jar_vault_1,
+            &a.jar_observation,
+            &jar_key,
+        )
+        .ok_or(TaxError::InvalidPoolAccount)?;
+        require!(j.view.swap_enabled(), TaxError::PoolDisabled);
+        let auth_key = a.withheld_authority.key();
+        require_keys_eq!(
+            a.wsol_account.key(),
+            get_associated_token_address(&auth_key, &NATIVE_MINT),
+            TaxError::InvalidPoolAccount
+        );
+
+        // Lotto: SOL sopra l'affitto (del tesoro e del conto WSOL temporaneo), al massimo lo
+        // 0,2% della riserva SOL del pool di JAR.
+        let treasury = a.sol_treasury.to_account_info();
+        let rent = Rent::get()?;
+        let rent_min = rent.minimum_balance(0);
+        let wsol_rent = rent.minimum_balance(165);
+        let available = treasury
+            .lamports()
+            .saturating_sub(rent_min)
+            .saturating_sub(wsol_rent);
+        let cap = (j.r_wsol as u128 * MAX_LOT_BPS as u128 / 10_000) as u64;
+        let lot = available.min(cap);
+        require!(lot > 0, TaxError::NothingInTreasury);
+
+        let bump = [ctx.bumps.withheld_authority];
+        let seeds: &[&[u8]] = &[WITHHELD_AUTHORITY_SEED, &bump];
+        let jar_before = a.jar_engine_vault.amount;
+        // SOL dal tesoro all'indirizzo del conto WSOL (firma la PDA del tesoro); l'affitto
+        // del conto viene dal tesoro e ci torna alla chiusura.
+        let moved = lot.checked_add(wsol_rent).ok_or(TaxError::Overflow)?;
+        let tb = [a.sol_buyback.treasury_bump];
+        let treasury_seeds: &[&[u8]] = &[SOL_TREASURY_SEED, &tb];
+        system_program::transfer(
+            CpiContext::new_with_signer(
+                a.system_program.key(),
+                system_program::Transfer {
+                    from: treasury.clone(),
+                    to: a.wsol_account.to_account_info(),
+                },
+                &[treasury_seeds],
+            ),
+            moved,
+        )?;
+        ata::create_idempotent(CpiContext::new(
+            a.associated_token_program.key(),
+            ata::Create {
+                payer: a.caller.to_account_info(),
+                associated_token: a.wsol_account.to_account_info(),
+                authority: a.withheld_authority.to_account_info(),
+                mint: a.wsol_mint.to_account_info(),
+                system_program: a.system_program.to_account_info(),
+                token_program: a.token_program.to_account_info(),
+            },
+        ))?;
+        token::sync_native(CpiContext::new(
+            a.token_program.key(),
+            token::SyncNative {
+                account: a.wsol_account.to_account_info(),
+            },
+        ))?;
+        let sol = token_amount(&a.wsol_account).ok_or(TaxError::InvalidPoolAccount)?;
+
+        let fee_rate = {
+            let d = a.amm_config.try_borrow_data()?;
+            trade_fee_rate(&d).ok_or(TaxError::InvalidPoolAccount)?
+        };
+        let keep = 10_000 - SWAP_TOLERANCE_BPS as u128;
+        let j_out = quote_out(sol, 0, fee_rate, j.r_wsol, j.r_token);
+        let j_tax = mint_transfer_fee(&a.jar_mint.to_account_info(), j_out)
+            .ok_or(TaxError::InvalidPoolAccount)?;
+        let min_jar = (j_out.saturating_sub(j_tax) as u128 * keep / 10_000) as u64;
+        require!(min_jar > 0, TaxError::NothingInTreasury);
+        let (jv_in, jv_out) = if j.token_is_0 {
+            (a.jar_vault_1.key(), a.jar_vault_0.key())
+        } else {
+            (a.jar_vault_0.key(), a.jar_vault_1.key())
+        };
+        let (t2022, tspl) = (a.token_2022_program.key(), a.token_program.key());
+        let swap = swap_ix(
+            auth_key,
+            a.cpmm_authority.key(),
+            a.jar_pool_state.key(),
+            a.wsol_account.key(),
+            a.jar_engine_vault.key(),
+            jv_in,
+            jv_out,
+            tspl,
+            t2022,
+            NATIVE_MINT,
+            jar_key,
+            a.jar_observation.key(),
+            sol,
+            min_jar,
+        );
+        let infos = [
+            a.withheld_authority.to_account_info(),
+            a.cpmm_authority.to_account_info(),
+            a.amm_config.to_account_info(),
+            a.jar_pool_state.to_account_info(),
+            a.jar_vault_0.to_account_info(),
+            a.jar_vault_1.to_account_info(),
+            a.jar_observation.to_account_info(),
+            a.jar_engine_vault.to_account_info(),
+            a.wsol_account.to_account_info(),
+            a.jar_mint.to_account_info(),
+            a.wsol_mint.to_account_info(),
+            a.token_program.to_account_info(),
+            a.token_2022_program.to_account_info(),
+            a.cpmm_program.to_account_info(),
+        ];
+        invoke_signed(&swap, &infos, &[seeds])?;
+
+        let mut jar_vault = a.jar_engine_vault.clone();
+        jar_vault.reload()?;
+        let bought = jar_vault
+            .amount
+            .checked_sub(jar_before)
+            .ok_or(TaxError::Overflow)?;
+        require!(bought > 0, TaxError::AmountMismatch);
+        token_2022::burn_checked(
+            CpiContext::new_with_signer(
+                t2022,
+                BurnChecked {
+                    mint: a.jar_mint.to_account_info(),
+                    from: a.jar_engine_vault.to_account_info(),
+                    authority: a.withheld_authority.to_account_info(),
+                },
+                &[seeds],
+            ),
+            bought,
+            a.jar_mint.decimals,
+        )?;
+        token::close_account(CpiContext::new_with_signer(
+            tspl,
+            token::CloseAccount {
+                account: a.wsol_account.to_account_info(),
+                destination: a.sol_treasury.to_account_info(),
+                authority: a.withheld_authority.to_account_info(),
+            },
+            &[seeds],
+        ))?;
+
+        // Il tesoro resta esente da affitto; il conto JAR del motore torna com'era.
+        require!(
+            ctx.accounts.sol_treasury.lamports() >= rent_min,
+            TaxError::InvariantViolated
+        );
+        ctx.accounts.jar_engine_vault.reload()?;
+        require!(
+            ctx.accounts.jar_engine_vault.amount == jar_before,
+            TaxError::InvariantViolated
+        );
+        let b = &mut ctx.accounts.sol_buyback;
+        b.last_buyback_ts = now;
+        b.total_sol_spent = b
+            .total_sol_spent
+            .checked_add(lot)
+            .ok_or(TaxError::Overflow)?;
+        b.total_jar_burned = b
+            .total_jar_burned
+            .checked_add(bought)
+            .ok_or(TaxError::Overflow)?;
+        b.buybacks = b.buybacks.checked_add(1).ok_or(TaxError::Overflow)?;
+        emit!(SolBuybackBurned {
+            jar_mint: jar_key,
+            sol: lot,
+            jar_burned: bought,
+        });
+        Ok(())
+    }
 }
 
 fn assert_solvent(vault: &TokenAccount, t: &TaxState) -> Result<()> {
@@ -1548,4 +1771,97 @@ pub struct BurnJarShare<'info> {
     #[account(mut)]
     pub engine_vault: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Program<'info, Token2022>,
+}
+
+#[derive(Accounts)]
+pub struct InitSolBuyback<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + SolBuyback::INIT_SPACE,
+        seeds = [SOL_BUYBACK_SEED],
+        bump,
+    )]
+    pub sol_buyback: Account<'info, SolBuyback>,
+    /// CHECK: tesoro SOL, PDA di sistema senza dati.
+    #[account(mut, seeds = [SOL_TREASURY_SEED], bump)]
+    pub sol_treasury: SystemAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct BuybackJarWithSol<'info> {
+    /// Chiunque: paga solo la transazione (l'affitto del conto WSOL temporaneo viene dal tesoro e ci torna).
+    #[account(mut)]
+    pub caller: Signer<'info>,
+    #[account(mut, seeds = [SOL_BUYBACK_SEED], bump = sol_buyback.bump)]
+    pub sol_buyback: Box<Account<'info, SolBuyback>>,
+    #[account(mut, seeds = [SOL_TREASURY_SEED], bump = sol_buyback.treasury_bump)]
+    pub sol_treasury: SystemAccount<'info>,
+    #[account(
+        seeds = [CONFIG_SEED],
+        bump = config.bump,
+        seeds::program = jar_governance::ID,
+        constraint = config.jar_mint != Pubkey::default() @ TaxError::JarNotSet,
+    )]
+    pub config: Box<Account<'info, Config>>,
+    #[account(mut, address = config.jar_mint, mint::token_program = token_2022_program)]
+    pub jar_mint: Box<InterfaceAccount<'info, Mint>>,
+    #[account(
+        seeds = [jar_launchpad::state::LAUNCH_SEED, jar_mint.key().as_ref()],
+        bump = jar_launch.bump,
+        seeds::program = jar_launchpad::ID,
+        constraint = jar_launch.status == jar_launchpad::state::STATUS_GRADUATED @ TaxError::NotGraduated,
+    )]
+    pub jar_launch: Box<Account<'info, jar_launchpad::state::Launch>>,
+    /// CHECK: pool di JAR registrato alla graduation, posseduto da Raydium.
+    #[account(mut, address = jar_launch.pool, owner = CPMM_PROGRAM)]
+    pub jar_pool_state: UncheckedAccount<'info>,
+    /// CHECK: vault del pool, confrontati con lo stato del pool nell'istruzione.
+    #[account(mut)]
+    pub jar_vault_0: UncheckedAccount<'info>,
+    /// CHECK: come sopra.
+    #[account(mut)]
+    pub jar_vault_1: UncheckedAccount<'info>,
+    /// CHECK: observation del pool, confrontata con lo stato del pool.
+    #[account(mut)]
+    pub jar_observation: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        seeds = [ENGINE_VAULT_SEED, jar_mint.key().as_ref()],
+        bump,
+        token::mint = jar_mint,
+        token::authority = withheld_authority,
+        token::token_program = token_2022_program,
+    )]
+    pub jar_engine_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// CHECK: PDA firmataria del motore.
+    #[account(seeds = [WITHHELD_AUTHORITY_SEED], bump)]
+    pub withheld_authority: UncheckedAccount<'info>,
+    /// CHECK: mint WSOL.
+    #[account(address = NATIVE_MINT)]
+    pub wsol_mint: UncheckedAccount<'info>,
+    /// CHECK: ATA WSOL della PDA del motore, verificato nell'istruzione.
+    #[account(mut)]
+    pub wsol_account: UncheckedAccount<'info>,
+    /// CHECK: programma Raydium CPMM.
+    #[account(address = CPMM_PROGRAM, executable)]
+    pub cpmm_program: UncheckedAccount<'info>,
+    /// CHECK: AmmConfig fissato nel codice e posseduto da Raydium.
+    #[account(address = AMM_CONFIG, owner = CPMM_PROGRAM)]
+    pub amm_config: UncheckedAccount<'info>,
+    /// CHECK: autorità di Raydium, verificata da Raydium.
+    pub cpmm_authority: UncheckedAccount<'info>,
+    #[account(
+        seeds = [PAUSE_SEED, &[MODULE_TAX]],
+        bump = pause.bump,
+        seeds::program = jar_governance::ID,
+    )]
+    pub pause: Box<Account<'info, PauseState>>,
+    pub token_program: Program<'info, Token>,
+    pub token_2022_program: Program<'info, Token2022>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+    pub system_program: Program<'info, System>,
 }

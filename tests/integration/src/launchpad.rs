@@ -70,7 +70,33 @@ pub fn create_launch_ix(creator: &Pubkey, mint: &Pubkey) -> Instruction {
     )
 }
 
-/// Ambiente base: governance, factory e launchpad reali; `fee_receiver` già esistente.
+/// Tesoro SOL del buyback JAR (PDA di sistema di jar_tax_engine, ADR 0011).
+pub fn sol_treasury_pda() -> Pubkey {
+    Pubkey::find_program_address(&[SOL_TREASURY_SEED], &crate::tax::TAX).0
+}
+
+/// Contatori del buyback con i SOL.
+pub fn sol_buyback_pda() -> Pubkey {
+    Pubkey::find_program_address(&[jar_tax_engine::state::SOL_BUYBACK_SEED], &crate::tax::TAX).0
+}
+
+/// Crea il tesoro del buyback (permissionless, una volta).
+pub fn init_sol_buyback(svm: &mut LiteSVM, payer: &Keypair) {
+    let i = ix(
+        crate::tax::TAX,
+        jar_tax_engine::accounts::InitSolBuyback {
+            payer: payer.pubkey(),
+            sol_buyback: sol_buyback_pda(),
+            sol_treasury: sol_treasury_pda(),
+            system_program: SYSTEM,
+        },
+        jar_tax_engine::instruction::InitSolBuyback {},
+    );
+    send(svm, payer, &[i], &[]).unwrap();
+}
+
+/// Ambiente base: governance, factory, launchpad e tax engine reali (con il tesoro del
+/// buyback); `fee_receiver` già esistente.
 pub fn base() -> (LiteSVM, Gov, Keypair) {
     let mut svm = LiteSVM::new();
     let gov = Gov::setup(&mut svm);
@@ -78,7 +104,19 @@ pub fn base() -> (LiteSVM, Gov, Keypair) {
     let creator = funded(&mut svm);
     load_factory(&mut svm, &creator.pubkey());
     load_program(&mut svm, LAUNCHPAD, "jar_launchpad.so", &creator.pubkey());
+    load_program(
+        &mut svm,
+        crate::tax::TAX,
+        "jar_tax_engine.so",
+        &creator.pubkey(),
+    );
+    init_sol_buyback(&mut svm, &creator);
     (svm, gov, creator)
+}
+
+/// Salta oltre la finestra anti-sniper (30 minuti dall'apertura).
+pub fn after_sniper_window(svm: &mut LiteSVM) {
+    warp(svm, jar_common::curve::SNIPER_WINDOW_SECS);
 }
 
 /// Crea token + lancio in una sola transazione.
@@ -101,6 +139,7 @@ pub fn create_with_launch(
 pub fn lp(tax_bps: u16) -> Lp {
     let (mut svm, gov, creator) = base();
     let mint = create_with_launch(&mut svm, &creator, launch_args(tax_bps)).unwrap();
+    after_sniper_window(&mut svm);
     Lp {
         svm,
         gov,
@@ -158,6 +197,7 @@ impl Lp {
                 destination: *dest,
                 config: config_pda(),
                 fee_receiver: *fee_receiver,
+                buyback_treasury: sol_treasury_pda(),
                 pause: pause_pda(MODULE_LAUNCHPAD),
                 token_program: TOKEN_2022,
                 system_program: SYSTEM,
@@ -188,6 +228,7 @@ impl Lp {
                 source: *source,
                 config: config_pda(),
                 fee_receiver: *fee_receiver,
+                buyback_treasury: sol_treasury_pda(),
                 token_program: TOKEN_2022,
                 system_program: SYSTEM,
             },
@@ -380,6 +421,7 @@ impl Lp {
             curve_vault: curve_vault(&self.mint),
             config: config_pda(),
             fee_receiver: self.fee_receiver(),
+            buyback_treasury: sol_treasury_pda(),
             wsol_mint: NATIVE_MINT,
             wsol_account: p.wsol_account,
             cpmm_program: CPMM_PROGRAM,

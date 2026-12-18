@@ -43,7 +43,6 @@ pub fn init_tax(svm: &mut LiteSVM, payer: &Keypair, mint: Pubkey) {
 pub fn graduated(tax_bps: u16) -> Grad {
     let mut e = lp_ray(tax_bps);
     let c = e.creator.insecure_clone();
-    load_program(&mut e.svm, TAX, "jar_tax_engine.so", &c.pubkey());
     init_tax(&mut e.svm, &c, e.mint);
     let whale = e.fill_curve();
     let anyone = funded(&mut e.svm);
@@ -186,6 +185,7 @@ impl Grad {
     pub fn graduate_another(&mut self, tax_bps: u16) -> (Pubkey, Trader) {
         let c = self.e.creator.insecure_clone();
         let m = create_with_launch(&mut self.e.svm, &c, launch_args(tax_bps)).unwrap();
+        after_sniper_window(&mut self.e.svm);
         init_tax(&mut self.e.svm, &c, m);
         let original = self.e.mint;
         self.e.mint = m;
@@ -311,5 +311,64 @@ impl Grad {
         self.e.mint = mint;
         self.collect(accounts);
         self.e.mint = original;
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Buyback JAR con i SOL delle commissioni (ADR 0011).
+
+impl Grad {
+    pub fn sol_buyback_accounts(&self, caller: &Pubkey, jar: &Pubkey) -> acc::BuybackJarWithSol {
+        use crate::governance::config_pda;
+        let pj = pool_addrs(jar);
+        let auth = withheld_authority_pda();
+        acc::BuybackJarWithSol {
+            caller: *caller,
+            sol_buyback: sol_buyback_pda(),
+            sol_treasury: sol_treasury_pda(),
+            config: config_pda(),
+            jar_mint: *jar,
+            jar_launch: launch_pda(jar),
+            jar_pool_state: pj.state,
+            jar_vault_0: pj.vault0,
+            jar_vault_1: pj.vault1,
+            jar_observation: pj.observation,
+            jar_engine_vault: engine_vault_pda(jar),
+            withheld_authority: auth,
+            wsol_mint: NATIVE_MINT,
+            wsol_account: ata_of(&auth, &NATIVE_MINT, &TOKEN_CLASSIC),
+            cpmm_program: CPMM_PROGRAM,
+            amm_config: AMM_CONFIG,
+            cpmm_authority: pj.authority,
+            pause: crate::governance::pause_pda(jar_common::constants::MODULE_TAX),
+            token_program: TOKEN_CLASSIC,
+            token_2022_program: TOKEN_2022,
+            associated_token_program: ATA_PROGRAM,
+            system_program: SYSTEM,
+        }
+    }
+
+    pub fn sol_buyback_with(
+        &mut self,
+        caller: &Keypair,
+        a: acc::BuybackJarWithSol,
+    ) -> Result<Vec<String>, String> {
+        let i = ix(TAX, a, ins::BuybackJarWithSol {});
+        send(&mut self.e.svm, caller, &[compute_budget(600_000), i], &[])
+    }
+
+    pub fn sol_buyback(&mut self, caller: &Keypair, jar: &Pubkey) -> Result<Vec<String>, String> {
+        let a = self.sol_buyback_accounts(&caller.pubkey(), jar);
+        self.sol_buyback_with(caller, a)
+    }
+
+    pub fn sol_buyback_state(&self) -> SolBuyback {
+        read(&self.e.svm, &sol_buyback_pda())
+    }
+
+    /// SOL del tesoro sopra l'affitto.
+    pub fn treasury_available(&self) -> u64 {
+        let a = self.e.svm.get_account(&sol_treasury_pda()).unwrap();
+        a.lamports - self.e.svm.minimum_balance_for_rent_exemption(0)
     }
 }

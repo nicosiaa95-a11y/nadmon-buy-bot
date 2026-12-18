@@ -128,8 +128,8 @@ Decisioni e dettagli in ADR 0009 (curva fissa come pump.fun, niente scadenza né
 - `Launch` PDA `["launch", mint]`: riserve virtuali e reali della curva (uguale per tutti, costanti in `jar_common::curve`), stato `ACTIVE → COMPLETE → GRADUATED`, commissioni pagate, numero di operazioni.
 - PDA di sistema `["launch_signer", mint]`: custodisce i SOL raccolti e possiede il conto dei token della curva (ATA). Firma solo dentro `buy`, `sell` e `graduate`.
 - `create_launch`: solo il creatore del token, nella stessa transazione di `jar_factory::create_token`, con offerta (1 miliardo) e decimali (6) fissi e l'intera offerta sulla curva. Nessuna allocazione al creatore.
-- `buy` / `sell`: prodotto costante sulle riserve virtuali, `min_out` scelto dall'utente, commissione dell'1% in SOL a `Config.fee_receiver`, tassa del token applicata dal Token-2022 (la vendita è pagata sui token ricevuti). La pausa blocca lanci e acquisti, mai le vendite.
-- **Graduation** (F3-2, permissionless a curva esaurita): commissione 1,5%, CPI a Raydium CPMM con pool all'indirizzo PDA `["pool", mint]`, SOL in WSOL, 100% degli LP bruciati nella stessa istruzione.
+- `buy` / `sell`: prodotto costante sulle riserve virtuali, `min_out` scelto dall'utente, commissione dell'1% in SOL, metà a `Config.fee_receiver` e metà al tesoro del buyback JAR (ADR 0011); nei primi 30 minuti commissione d'acquisto dal 50% all'1% e massimo 1M token per acquisto (anti-sniper), tassa del token applicata dal Token-2022 (la vendita è pagata sui token ricevuti). La pausa blocca lanci e acquisti, mai le vendite.
+- **Graduation** (F3-2, permissionless a curva esaurita): commissione 1,5% (metà al buyback JAR), CPI a Raydium CPMM con pool all'indirizzo PDA `["pool", mint]`, SOL in WSOL, 100% degli LP bruciati nella stessa istruzione.
 - **Valvola di sicurezza:** se la graduation non avviene entro 7 giorni dall'esaurimento della curva (es. Raydium ha disattivato la creazione di pool), le vendite sulla curva si riaprono da sole.
 
 ### 3.7 DASHBOARD

@@ -17,7 +17,11 @@ pub struct CurveTrade {
     pub tokens: u64,
     /// Lamport entrati (acquisto) o usciti lordi (vendita) dalla curva.
     pub sol: u64,
+    /// Commissione totale pagata; `buyback_fee` è la parte andata al buyback JAR.
     pub fee: u64,
+    pub buyback_fee: u64,
+    /// Commissione applicata in bps (anti-sniper nei primi 30 minuti, poi 100).
+    pub fee_bps: u16,
     pub virtual_sol: u64,
     pub virtual_token: u64,
     pub real_sol: u64,

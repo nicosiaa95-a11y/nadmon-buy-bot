@@ -36,6 +36,8 @@ pub enum LaunchError {
     InsufficientForPool,
     #[msg("Account Raydium non valido")]
     InvalidPoolAccount,
+    #[msg("Anti-sniper: nei primi 30 minuti un acquisto non può superare 1 milione di token")]
+    SniperCap,
 }
 
 impl From<jar_common::curve::CurveError> for LaunchError {

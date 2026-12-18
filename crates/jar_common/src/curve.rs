@@ -155,7 +155,46 @@ impl Curve {
 
 // Verificate in compilazione: la curva non può vendere più dell'offerta né esaurire le
 // sue riserve virtuali.
+// ---------------------------------------------------------------------------------------
+// Anti-sniper e ripartizione delle commissioni (ADR 0011).
+
+/// Durata della protezione anti-sniper dall'apertura del lancio.
+pub const SNIPER_WINDOW_SECS: i64 = 30 * 60;
+/// Commissione d'acquisto al primo secondo: scende in linea retta fino a `CURVE_FEE_BPS`.
+pub const SNIPER_START_FEE_BPS: u64 = 5_000;
+/// Massimo di token per singolo acquisto durante la finestra (0,1% dell'offerta).
+pub const SNIPER_MAX_TOKENS: u64 = 1_000_000 * UNIT;
+/// Parte delle commissioni normali che va al buyback & burn di JAR (il resto a
+/// `fee_receiver`). La commissione extra anti-sniper va tutta al buyback.
+pub const BUYBACK_SHARE_BPS: u64 = 5_000;
+
+/// Commissione d'acquisto in bps dopo `elapsed` secondi dall'apertura del lancio.
+pub fn buy_fee_bps(elapsed: i64) -> u64 {
+    if elapsed >= SNIPER_WINDOW_SECS {
+        return CURVE_FEE_BPS;
+    }
+    let left = (SNIPER_WINDOW_SECS - elapsed.max(0)) as u64;
+    CURVE_FEE_BPS + (SNIPER_START_FEE_BPS - CURVE_FEE_BPS) * left / SNIPER_WINDOW_SECS as u64
+}
+
+/// `true` se l'acquisto rientra nella finestra anti-sniper.
+pub fn in_sniper_window(elapsed: i64) -> bool {
+    elapsed < SNIPER_WINDOW_SECS
+}
+
+/// Divide una commissione `total` di cui `base` è la parte normale: (a `fee_receiver`,
+/// al buyback JAR). Al buyback vanno `BUYBACK_SHARE_BPS` della parte normale (per eccesso)
+/// e tutto l'extra. La somma è sempre esattamente `total`.
+pub fn split_fee(total: u64, base: u64) -> (u64, u64) {
+    let base = base.min(total);
+    let to_receiver =
+        base - (base as u128 * BUYBACK_SHARE_BPS as u128).div_ceil(BPS as u128) as u64;
+    (to_receiver, total - to_receiver)
+}
+
 const _: () = assert!(CURVE_TOKENS + LP_TOKENS == LAUNCH_SUPPLY);
+const _: () = assert!(SNIPER_START_FEE_BPS > CURVE_FEE_BPS && SNIPER_START_FEE_BPS < BPS);
+const _: () = assert!(BUYBACK_SHARE_BPS <= BPS);
 const _: () = assert!(VIRTUAL_TOKEN_INIT > CURVE_TOKENS);
 
 #[cfg(test)]
@@ -253,6 +292,41 @@ mod tests {
                     prop_assert!(all <= c.real_sol, "insolvente: {all} > {}", c.real_sol);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn commissione_anti_sniper_scende_fino_all_1_percento() {
+        assert_eq!(buy_fee_bps(0), SNIPER_START_FEE_BPS);
+        assert_eq!(buy_fee_bps(-5), SNIPER_START_FEE_BPS);
+        assert_eq!(buy_fee_bps(SNIPER_WINDOW_SECS / 2), 100 + 4_900 / 2);
+        assert_eq!(buy_fee_bps(SNIPER_WINDOW_SECS - 1), 100 + 4_900 / 1_800);
+        assert_eq!(buy_fee_bps(SNIPER_WINDOW_SECS), CURVE_FEE_BPS);
+        assert_eq!(buy_fee_bps(i64::MAX), CURVE_FEE_BPS);
+        let mut prev = u64::MAX;
+        for t in 0..=SNIPER_WINDOW_SECS {
+            let f = buy_fee_bps(t);
+            assert!(f <= prev);
+            prev = f;
+        }
+    }
+
+    #[test]
+    fn ripartizione_commissioni() {
+        assert_eq!(split_fee(100, 100), (50, 50));
+        assert_eq!(split_fee(101, 101), (50, 51));
+        assert_eq!(split_fee(5_000, 100), (50, 4_950));
+        assert_eq!(split_fee(0, 0), (0, 0));
+        assert_eq!(split_fee(1, 1), (0, 1));
+        assert_eq!(split_fee(10, 20), (5, 5));
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn ripartizione_esatta(total in 0u64..u64::MAX / 2, base in 0u64..u64::MAX / 2) {
+            let (r, b) = split_fee(total, base);
+            proptest::prop_assert_eq!(r + b, total);
+            proptest::prop_assert!(r <= base.min(total) / 2);
         }
     }
 }

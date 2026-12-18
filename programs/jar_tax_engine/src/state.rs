@@ -5,6 +5,12 @@ pub const TAX_STATE_SEED: &[u8] = b"tax_state";
 pub const ENGINE_VAULT_SEED: &[u8] = b"engine_vault";
 pub const REWARD_EPOCH_SEED: &[u8] = b"reward_epoch";
 pub const CLAIM_SEED: &[u8] = b"claim";
+/// Tesoro SOL del buyback JAR (ADR 0011): PDA **di sistema** (senza dati) di questo
+/// programma; riceve dal launchpad metà delle commissioni e l'extra anti-sniper. I SOL
+/// escono solo con `buyback_jar_with_sol`, firmato dalla PDA, per comprare JAR e bruciarlo.
+pub const SOL_TREASURY_SEED: &[u8] = b"sol_treasury";
+/// Contatori del buyback con i SOL (`SolBuyback`).
+pub const SOL_BUYBACK_SEED: &[u8] = b"sol_buyback";
 
 /// Finestra di contestazione: i guardian possono annullare una radice per 24 h.
 pub const CHALLENGE_WINDOW_SECS: i64 = 24 * 3600;
@@ -134,4 +140,19 @@ pub struct ClaimReceipt {
     pub claimant: Pubkey,
     pub amount: u64,
     pub bump: u8,
+}
+
+/// Stato del buyback JAR con i SOL del tesoro (`SOL_TREASURY_SEED`). Nessuna autorità
+/// può prelevare quei SOL: escono solo con `buyback_jar_with_sol`.
+#[account]
+#[derive(InitSpace)]
+pub struct SolBuyback {
+    pub last_buyback_ts: i64,
+    /// Lamport spesi per comprare JAR.
+    pub total_sol_spent: u64,
+    /// JAR comprati e bruciati.
+    pub total_jar_burned: u64,
+    pub buybacks: u64,
+    pub bump: u8,
+    pub treasury_bump: u8,
 }

@@ -21,6 +21,8 @@
 //! - **nessuno sposta i fondi degli utenti**: un'operazione non firmata da un utente non
 //!   cambia i suoi saldi in token;
 //! - il token JAR si fissa una sola volta e solo se graduato;
+//! - il tesoro del buyback JAR cala solo con `buyback_jar_with_sol`, che brucia i JAR
+//!   comprati; anti-sniper: nella finestra un acquisto oltre 1 milione di token fallisce;
 //! - liveness (I7): una vendita valida sulla curva riesce sempre, anche in pausa; un
 //!   acquisto valido riesce sempre se la curva è attiva e non in pausa;
 //! - gli attacchi con account sostituiti falliscono sempre e non cambiano nulla.
@@ -81,6 +83,7 @@ enum Op {
         j: bool,
     },
     Buyback,
+    SolBuyback,
     BurnJarShare,
     SetJar,
     Pause {
@@ -109,12 +112,13 @@ fn op() -> impl Strategy<Value = Op> {
         3 => any::<bool>().prop_map(|j| Op::Collect { j }),
         3 => any::<bool>().prop_map(|j| Op::AddLiquidity { j }),
         3 => Just(Op::Buyback),
+        3 => Just(Op::SolBuyback),
         1 => Just(Op::BurnJarShare),
         2 => Just(Op::SetJar),
         1 => any::<bool>().prop_map(|tax| Op::Pause { tax }),
         3 => prop_oneof![Just(5i64), Just(60), Just(16 * 60), Just(3600), Just(8 * DAY)]
             .prop_map(|secs| Op::Warp { secs }),
-        4 => (0u8..5, u, any::<bool>()).prop_map(|(kind, u, j)| Op::Attack { kind, u, j }),
+        4 => (0u8..7, u, any::<bool>()).prop_map(|(kind, u, j)| Op::Attack { kind, u, j }),
     ]
 }
 
@@ -132,6 +136,7 @@ struct World {
     // Stato osservato in precedenza.
     supply: [u64; 2],
     fees: u64,
+    treasury: u64,
     pools: [Option<Pubkey>; 2],
     stats: Stats,
 }
@@ -142,15 +147,17 @@ struct Stats {
 }
 
 impl World {
-    fn new(tax_x: u16, tax_j: u16) -> World {
+    fn new(tax_x: u16, tax_j: u16, sniper: bool) -> World {
         let mut e = lp_ray(tax_x);
         let c = e.creator.insecure_clone();
-        load_program(&mut e.svm, TAX, "jar_tax_engine.so", &c.pubkey());
         let x = e.mint;
         init_tax(&mut e.svm, &c, x);
         let jar = create_with_launch(&mut e.svm, &c, launch_args(tax_j)).unwrap();
         init_tax(&mut e.svm, &c, jar);
-        warp(&mut e.svm, 10);
+        // Con `sniper` la sequenza parte dentro la finestra anti-sniper (ADR 0011).
+        if !sniper {
+            after_sniper_window(&mut e.svm);
+        }
         let mints = [x, jar];
         let mut users = Vec::new();
         for _ in 0..USERS {
@@ -182,6 +189,7 @@ impl World {
             jar_set: false,
             supply,
             fees,
+            treasury: 0,
             pools: [None, None],
             stats: Stats::default(),
         }
@@ -240,7 +248,16 @@ impl World {
             Op::Buy { u, j, sol } => {
                 signer = Some(u);
                 let l = self.launch(j);
-                let expect = l.status == STATUS_ACTIVE && !self.paused();
+                // Anti-sniper: nella finestra un acquisto oltre 1 milione di token è rifiutato.
+                let elapsed = self.now() - l.created_at;
+                let bps = jar_common::curve::buy_fee_bps(elapsed);
+                let over_cap = jar_common::curve::in_sniper_window(elapsed)
+                    && l.status == STATUS_ACTIVE
+                    && l.curve()
+                        .quote_buy(sol - jar_common::curve::fee(sol, bps))
+                        .map(|(t, _)| t > jar_common::curve::SNIPER_MAX_TOKENS)
+                        .unwrap_or(false);
+                let expect = l.status == STATUS_ACTIVE && !self.paused() && !over_cap;
                 let t = self.user(u, j);
                 let r = self.on(j, |g| g.e.buy(&t, sol, 0));
                 if expect {
@@ -289,7 +306,9 @@ impl World {
                 }
             }
             Op::Fill { j } => {
-                if self.launch(j).status == STATUS_ACTIVE && !self.paused() {
+                let l = self.launch(j);
+                let window = jar_common::curve::in_sniper_window(self.now() - l.created_at);
+                if l.status == STATUS_ACTIVE && !self.paused() && !window {
                     let w = Keypair::new();
                     self.g.e.svm.airdrop(&w.pubkey(), 200 * SOL).unwrap();
                     let c = self.g.e.creator.insecure_clone();
@@ -358,6 +377,29 @@ impl World {
                     assert_eq!(t1.creator_pending, t0.creator_pending);
                     assert_eq!(t1.rewards_pending, t0.rewards_pending);
                     self.ok("add_liquidity");
+                }
+            }
+            Op::SolBuyback => {
+                let jar = self.mints[1];
+                let s0 = supply(&self.g.e.svm, &jar);
+                let st0 = self.g.sol_buyback_state();
+                let t0 = self.g.e.lamports(&sol_treasury_pda());
+                let caller = funded(&mut self.g.e.svm);
+                let r = self.g.sol_buyback(&caller, &jar);
+                if !self.jar_set || self.paused_module(MODULE_TAX) {
+                    assert!(r.is_err(), "buyback SOL senza JAR o in pausa");
+                }
+                if r.is_ok() {
+                    let st1 = self.g.sol_buyback_state();
+                    let burned = st1.total_jar_burned - st0.total_jar_burned;
+                    let spent = st1.total_sol_spent - st0.total_sol_spent;
+                    assert!(burned > 0);
+                    assert_eq!(supply(&self.g.e.svm, &jar), s0 - burned);
+                    // Il tesoro perde esattamente il lotto (affitto e polvere WSOL tornano).
+                    assert!(t0 - self.g.e.lamports(&sol_treasury_pda()) <= spent);
+                    // Autorizzato: il controllo in `check` non deve segnalare il calo.
+                    self.treasury = self.g.e.lamports(&sol_treasury_pda());
+                    self.ok("sol_buyback");
                 }
             }
             Op::Buyback => {
@@ -481,6 +523,25 @@ impl World {
                 a.engine_vault = victim.acc;
                 self.on(j, |g| g.add_liquidity_with(&atk, a))
             }
+            // Commissione destinata al buyback dirottata verso l'attaccante.
+            5 => {
+                let mut i = self.on(j, |g| {
+                    g.e.buy_ix(&atk.pubkey(), &victim.acc, &g.e.fee_receiver(), SOL, 0)
+                });
+                for a in i.accounts.iter_mut() {
+                    if a.pubkey == sol_treasury_pda() {
+                        a.pubkey = atk.pubkey();
+                    }
+                }
+                send(&mut self.g.e.svm, &atk, &[i], &[])
+            }
+            // Buyback con i SOL del tesoro che consegna i JAR all'attaccante.
+            6 => {
+                let jar = self.mints[1];
+                let mut a = self.g.sol_buyback_accounts(&atk.pubkey(), &jar);
+                a.jar_engine_vault = self.users[u].acc[1];
+                self.g.sol_buyback_with(&atk, a)
+            }
             // Buyback che consegna i JAR all'attaccante invece di bruciarli.
             _ => {
                 let jar = self.mints[1];
@@ -535,6 +596,10 @@ impl World {
         let f = self.g.e.lamports(&self.g.e.fee_receiver());
         assert!(f >= self.fees, "commissioni del protocollo diminuite");
         self.fees = f;
+        // Il tesoro del buyback cala solo con `buyback_jar_with_sol` (aggiornato lì).
+        let t = self.g.e.lamports(&sol_treasury_pda());
+        assert!(t >= self.treasury, "tesoro del buyback diminuito");
+        self.treasury = t;
     }
 }
 
@@ -638,9 +703,10 @@ proptest! {
     fn campagna_multi_programma(
         tax_x in 100u16..=1000,
         tax_j in 100u16..=1000,
+        sniper in any::<bool>(),
         ops in proptest::collection::vec(op(), 40..120),
     ) {
-        let mut w = World::new(tax_x, tax_j);
+        let mut w = World::new(tax_x, tax_j, sniper);
         w.check();
         for o in &ops {
             w.run(o);
@@ -655,7 +721,7 @@ proptest! {
 /// copra graduation, auto-liquidità e buyback anche con pochi casi casuali.
 #[test]
 fn campagna_ciclo_completo() {
-    let mut w = World::new(300, 200);
+    let mut w = World::new(300, 200, false);
     let mut seq = vec![
         Op::Buy {
             u: 0,
@@ -714,7 +780,7 @@ fn campagna_ciclo_completo() {
         Op::Collect { j: false },
         Op::Collect { j: true },
     ];
-    for k in 0..5u8 {
+    for k in 0..7u8 {
         seq.push(Op::Attack {
             kind: k,
             u: 2,
@@ -732,6 +798,7 @@ fn campagna_ciclo_completo() {
             Op::AddLiquidity { j: false },
             Op::AddLiquidity { j: true },
             Op::Buyback,
+            Op::SolBuyback,
             Op::BurnJarShare,
             Op::Warp { secs: 16 * 60 },
         ]);
@@ -751,6 +818,7 @@ fn campagna_ciclo_completo() {
         "collect",
         "add_liquidity",
         "buyback",
+        "sol_buyback",
         "burn_jar_share",
         "attack_blocked",
     ] {

@@ -44,7 +44,8 @@ fn acquisto_paga_commissione_e_tassa() {
         .unwrap();
     e.buy(&t, sol_in, tokens).unwrap();
     let f = fee(used, CURVE_FEE_BPS);
-    assert_eq!(e.lamports(&e.fee_receiver()) - fr0, f);
+    // Metà a fee_receiver, metà (con l'eventuale lamport dispari) al buyback JAR.
+    assert_eq!(e.lamports(&e.fee_receiver()) - fr0, f / 2);
     // Il compratore paga SOL usati + commissione (+ costo della transazione).
     let spent = b0 - e.lamports(&t.kp.pubkey());
     assert!(spent >= used + f && spent <= used + f + 10_000);
@@ -82,7 +83,10 @@ fn vendita_restituisce_sol_meno_commissione() {
     e.sell(&t, held, out).unwrap();
     assert_eq!(balance(&e.svm, &t.acc), 0);
     assert!(e.lamports(&t.kp.pubkey()) + 10_000 >= b0 + out);
-    assert_eq!(e.lamports(&e.fee_receiver()) - fr0, fee(sol, CURVE_FEE_BPS));
+    assert_eq!(
+        e.lamports(&e.fee_receiver()) - fr0,
+        fee(sol, CURVE_FEE_BPS) / 2
+    );
     let l = e.launch();
     assert_eq!(l.real_token, curve.real_token);
     // Comprare e rivendere subito non è mai in guadagno: resta qualche lamport in curva.

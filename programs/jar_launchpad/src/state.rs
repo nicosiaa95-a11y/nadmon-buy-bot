@@ -9,6 +9,13 @@ pub const SIGNER_SEED: &[u8] = b"launch_signer";
 /// può creare quel pool prima della graduation (T14).
 pub const POOL_SEED: &[u8] = b"pool";
 
+/// Tesoro SOL del buyback JAR (ADR 0011): PDA di sistema `["sol_treasury"]` di
+/// `jar_tax_engine`. Riceve la parte delle commissioni destinata al buyback.
+pub const SOL_TREASURY_SEED: &[u8] = b"sol_treasury";
+/// Indirizzo di `jar_tax_engine` (scritto qui per evitare una dipendenza circolare;
+/// un test di integrazione verifica che coincida).
+pub const TAX_ENGINE_ID: Pubkey = pubkey!("9w92FXrSk7cE6hTmfJzaZxKLdQRXXgXGyf5SYan4VuPm");
+
 pub const STATUS_ACTIVE: u8 = 0;
 /// Token della curva esauriti: compravendita ferma, in attesa della graduation.
 pub const STATUS_COMPLETE: u8 = 1;

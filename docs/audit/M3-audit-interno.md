@@ -47,6 +47,8 @@
 
   Operazioni riuscite nella campagna completa (7 min 51 s): 1024 acquisti, 273 vendite, 363 trasferimenti, 487 curve esaurite, 471 graduation, 195 scambi sul pool, 909 raccolte di tasse, 338 auto-liquidità, 107 buyback, 84 burn della quota JAR, 188 token JAR fissati, 541 pause, 2192 attacchi respinti.
 
+  **Estensione F3-4 (ADR 0011).** La campagna aggiunge il buyback dal tesoro SOL (`SolBuyback`), due attacchi (tesoro sostituito nell'acquisto, buyback verso il conto dell'utente), l'invariante I14 (il tesoro scende solo con il buyback) e una modalità in cui la finestra anti-sniper è attiva (commissione alta e tetto di 1M token verificati a ogni acquisto). Nuova campagna completa (300 sequenze, 7 min 31 s), **nessuna violazione**: 917 acquisti, 252 vendite, 296 trasferimenti, 472 curve esaurite, 423 graduation, 135 scambi sul pool, 737 raccolte di tasse, 251 auto-liquidità, 95 buyback, 179 buyback dal tesoro SOL, 61 burn della quota JAR, 155 token JAR fissati, 529 pause, 2002 attacchi respinti.
+
 ## Risultati
 
 | ID | Gravità | Stato | Titolo |
@@ -123,7 +125,9 @@ I conti temporanei WSOL e LP si chiudono a favore di chi chiama. Chi dona WSOL a
   - commissione dell'acquisto dirottata;
   - commissione della graduation dirottata;
   - auto-liquidità verso un conto utente;
-  - buyback verso un conto dell'attaccante.
+  - buyback verso un conto dell'attaccante;
+  - tesoro del buyback sostituito in un acquisto (F3-4);
+  - buyback dal tesoro SOL verso un conto dell'utente (F3-4).
 - **Pool:** l'indirizzo del pool viene dal `Launch` graduato. Vault, mint LP e observation si confrontano con lo stato del pool. Programma e configurazione Raydium hanno indirizzo e owner fissi.
-- **Commissioni:** vanno solo a `Config.fee_receiver`, che cambia solo con il timelock.
+- **Commissioni:** metà va a `Config.fee_receiver`, che cambia solo con il timelock, e metà al tesoro del buyback JAR, che spende solo `buyback_jar_with_sol` (ADR 0011).
 - **Token JAR:** fissabile una sola volta e solo se graduato. La governance verifica l'indirizzo PDA e l'owner del `Launch`, oltre allo stato.

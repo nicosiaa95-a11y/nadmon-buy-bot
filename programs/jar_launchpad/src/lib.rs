@@ -11,8 +11,12 @@
 //!   firma solo dentro le istruzioni di questo programma; nessun admin può prelevarli;
 //! - dopo ogni operazione: `lamport(signer) ≥ rent + real_sol` e
 //!   `token(curve_vault) ≥ real_token + LP_TOKENS` (I10);
-//! - commissioni del protocollo in SOL, costanti e dichiarate: 1% su acquisti e vendite
-//!   (`CURVE_FEE_BPS`), 1,5% alla graduation, verso `Config.fee_receiver`;
+//! - commissioni del protocollo in SOL, dichiarate e fissate nel codice: 1% su acquisti e
+//!   vendite (`CURVE_FEE_BPS`), 1,5% alla graduation; metà a `Config.fee_receiver` e metà
+//!   al tesoro del buyback JAR (ADR 0011);
+//! - anti-sniper (ADR 0011): nei primi 30 minuti la commissione d'acquisto parte dal 50% e
+//!   scende in linea retta fino all'1%, e un acquisto non supera 1 milione di token;
+//!   l'extra va tutto al buyback JAR;
 //! - la tassa del token (Token-2022) si applica anche sulla curva: chi compra riceve i
 //!   token al netto della tassa; chi vende viene pagato su quanto la curva riceve (T9);
 //! - la pausa dei guardian blocca nuovi lanci e acquisti, mai le vendite (I7).
@@ -27,7 +31,8 @@ use anchor_spl::token_2022::{self, Token2022, TransferChecked};
 use anchor_spl::token_interface::{Mint, TokenAccount};
 use jar_common::constants::MODULE_LAUNCHPAD;
 use jar_common::curve::{
-    fee, Curve, CURVE_FEE_BPS, GRADUATION_FEE_BPS, LAUNCH_DECIMALS, LAUNCH_SUPPLY, LP_TOKENS,
+    buy_fee_bps, fee, in_sniper_window, split_fee, Curve, CURVE_FEE_BPS, GRADUATION_FEE_BPS,
+    LAUNCH_DECIMALS, LAUNCH_SUPPLY, LP_TOKENS, SNIPER_MAX_TOKENS,
 };
 use jar_common::mint_policy::{check_mint, MintUse};
 use jar_factory::state::{TokenRecord, RECORD_SEED};
@@ -116,12 +121,18 @@ pub mod jar_launchpad {
             ctx.accounts.launch.status == STATUS_ACTIVE,
             LaunchError::NotActive
         );
-        let gross_fee = fee(sol_in, CURVE_FEE_BPS);
+        let elapsed = now.saturating_sub(ctx.accounts.launch.created_at);
+        let fee_bps = buy_fee_bps(elapsed);
+        let gross_fee = fee(sol_in, fee_bps);
         let net = sol_in.checked_sub(gross_fee).ok_or(LaunchError::Overflow)?;
         let mut c = ctx.accounts.launch.curve();
         let (tokens, used) = c.quote_buy(net).map_err(LaunchError::from)?;
         require!(tokens >= min_tokens_out, LaunchError::Slippage);
-        let fee_paid = fee(used, CURVE_FEE_BPS);
+        if in_sniper_window(elapsed) {
+            require!(tokens <= SNIPER_MAX_TOKENS, LaunchError::SniperCap);
+        }
+        let fee_paid = fee(used, fee_bps);
+        let (to_receiver, to_buyback) = split_fee(fee_paid, fee(used, CURVE_FEE_BPS));
         c.apply_buy(tokens, used).map_err(LaunchError::from)?;
 
         let buyer = ctx.accounts.buyer.to_account_info();
@@ -132,14 +143,13 @@ pub mod jar_launchpad {
             used,
             None,
         )?;
-        if fee_paid > 0 {
-            sol_transfer(
-                &ctx.accounts.system_program,
-                &buyer,
-                &ctx.accounts.fee_receiver,
-                fee_paid,
-                None,
-            )?;
+        for (to, amount) in [
+            (ctx.accounts.fee_receiver.to_account_info(), to_receiver),
+            (ctx.accounts.buyback_treasury.to_account_info(), to_buyback),
+        ] {
+            if amount > 0 {
+                sol_transfer(&ctx.accounts.system_program, &buyer, &to, amount, None)?;
+            }
         }
         let mint_key = ctx.accounts.mint.key();
         let seeds: &[&[u8]] = &[
@@ -190,6 +200,8 @@ pub mod jar_launchpad {
             tokens,
             sol: used,
             fee: fee_paid,
+            buyback_fee: to_buyback,
+            fee_bps: fee_bps as u16,
             virtual_sol: c.virtual_sol,
             virtual_token: c.virtual_token,
             real_sol: c.real_sol,
@@ -231,6 +243,7 @@ pub mod jar_launchpad {
         let mut c = ctx.accounts.launch.curve();
         let sol = c.quote_sell(received).map_err(LaunchError::from)?;
         let fee_paid = fee(sol, CURVE_FEE_BPS);
+        let (to_receiver, to_buyback) = split_fee(fee_paid, fee_paid);
         let out = sol.checked_sub(fee_paid).ok_or(LaunchError::Overflow)?;
         require!(out >= min_sol_out, LaunchError::Slippage);
         c.apply_sell(received, sol).map_err(LaunchError::from)?;
@@ -246,14 +259,19 @@ pub mod jar_launchpad {
             out,
             Some(seeds),
         )?;
-        if fee_paid > 0 {
-            sol_transfer(
-                &ctx.accounts.system_program,
-                &from,
-                &ctx.accounts.fee_receiver,
-                fee_paid,
-                Some(seeds),
-            )?;
+        for (to, amount) in [
+            (ctx.accounts.fee_receiver.to_account_info(), to_receiver),
+            (ctx.accounts.buyback_treasury.to_account_info(), to_buyback),
+        ] {
+            if amount > 0 {
+                sol_transfer(
+                    &ctx.accounts.system_program,
+                    &from,
+                    &to,
+                    amount,
+                    Some(seeds),
+                )?;
+            }
         }
 
         let l = &mut ctx.accounts.launch;
@@ -282,6 +300,8 @@ pub mod jar_launchpad {
             tokens: received,
             sol,
             fee: fee_paid,
+            buyback_fee: to_buyback,
+            fee_bps: CURVE_FEE_BPS as u16,
             virtual_sol: c.virtual_sol,
             virtual_token: c.virtual_token,
             real_sol: c.real_sol,
@@ -337,14 +357,22 @@ pub mod jar_launchpad {
         let pool_seeds: &[&[u8]] = &[POOL_SEED, mint_key.as_ref(), &pb];
         let signer_info = a.launch_signer.to_account_info();
 
-        // 1. Commissione di graduation.
-        sol_transfer(
-            &a.system_program,
-            &signer_info,
-            &a.fee_receiver,
-            grad_fee,
-            Some(signer_seeds),
-        )?;
+        // 1. Commissione di graduation: metà a fee_receiver, metà al buyback JAR.
+        let (to_receiver, to_buyback) = split_fee(grad_fee, grad_fee);
+        for (to, amount) in [
+            (a.fee_receiver.to_account_info(), to_receiver),
+            (a.buyback_treasury.to_account_info(), to_buyback),
+        ] {
+            if amount > 0 {
+                sol_transfer(
+                    &a.system_program,
+                    &signer_info,
+                    &to,
+                    amount,
+                    Some(signer_seeds),
+                )?;
+            }
+        }
 
         // 2. SOL → WSOL sul conto della PDA del lancio.
         ata::create_idempotent(CpiContext::new_with_signer(
@@ -654,6 +682,9 @@ pub struct Buy<'info> {
     /// CHECK: vincolato a `config.fee_receiver`; riceve solo lamport.
     #[account(mut, address = config.fee_receiver)]
     pub fee_receiver: UncheckedAccount<'info>,
+    /// Tesoro del buyback JAR: PDA di sistema di `jar_tax_engine`; riceve solo lamport.
+    #[account(mut, seeds = [SOL_TREASURY_SEED], bump, seeds::program = TAX_ENGINE_ID)]
+    pub buyback_treasury: SystemAccount<'info>,
     #[account(
         seeds = [PAUSE_SEED, &[MODULE_LAUNCHPAD]],
         bump = pause.bump,
@@ -699,6 +730,9 @@ pub struct Sell<'info> {
     /// CHECK: vincolato a `config.fee_receiver`; riceve solo lamport.
     #[account(mut, address = config.fee_receiver)]
     pub fee_receiver: UncheckedAccount<'info>,
+    /// Tesoro del buyback JAR: PDA di sistema di `jar_tax_engine`; riceve solo lamport.
+    #[account(mut, seeds = [SOL_TREASURY_SEED], bump, seeds::program = TAX_ENGINE_ID)]
+    pub buyback_treasury: SystemAccount<'info>,
     pub token_program: Program<'info, Token2022>,
     pub system_program: Program<'info, System>,
 }
@@ -731,6 +765,9 @@ pub struct Graduate<'info> {
     /// CHECK: vincolato a `config.fee_receiver`; riceve solo lamport.
     #[account(mut, address = config.fee_receiver)]
     pub fee_receiver: UncheckedAccount<'info>,
+    /// Tesoro del buyback JAR: PDA di sistema di `jar_tax_engine`; riceve solo lamport.
+    #[account(mut, seeds = [SOL_TREASURY_SEED], bump, seeds::program = TAX_ENGINE_ID)]
+    pub buyback_treasury: SystemAccount<'info>,
     /// CHECK: mint WSOL.
     #[account(address = NATIVE_MINT)]
     pub wsol_mint: UncheckedAccount<'info>,

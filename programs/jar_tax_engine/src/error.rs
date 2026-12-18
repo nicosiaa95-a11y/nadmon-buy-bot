@@ -64,4 +64,6 @@ pub enum TaxError {
     NothingToBuyBack,
     #[msg("Auto-liquidità e buyback in pausa dai guardian")]
     Paused,
+    #[msg("Nessun SOL da usare nel tesoro del buyback")]
+    NothingInTreasury,
 }
