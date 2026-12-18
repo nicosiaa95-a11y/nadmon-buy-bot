@@ -27,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <nav aria-label="Principale">
               <Link href="/">Lanci</Link>
               <Link href="/crea">Crea un token</Link>
+              <Link href="/portafoglio">Il mio wallet</Link>
               <Link href="/trasparenza">Trasparenza</Link>
             </nav>
             <span className={`cluster cluster-${CLUSTER}`} title="Rete a cui è collegata l'app">

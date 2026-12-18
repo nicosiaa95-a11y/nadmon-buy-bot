@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { TxStatus, useTx } from '@/components/tx.tsx';
 import { buybackJarWithSolIxs } from '@/lib/actions.ts';
 import { explorerAddress } from '@/lib/config.ts';
+import { executeChangeIxs, fetchPendingChanges } from '@/lib/dashboard.ts';
 import { fetchTransparency } from '@/lib/data.ts';
 import { date, duration, short, sol, tokens } from '@/lib/format.ts';
 import { FACTORY, GOVERNANCE, LAUNCHPAD, TAX, VAULT } from '@/lib/jar.ts';
@@ -28,6 +29,8 @@ export default function Trasparenza() {
   const { rpc } = useApp();
   const tx = useTx();
   const { data, error } = useSWR('transparency', () => fetchTransparency(rpc), { refreshInterval: 10_000 });
+  const pending = useSWR('pending-changes', () => fetchPendingChanges(rpc), { refreshInterval: 10_000 });
+  const exec = useTx();
   const jarSet = data && data.config.jarMint !== DEFAULT;
   const nextBuyback = data?.buyback && data.buyback.lastBuybackTs > 0n ? data.buyback.lastBuybackTs + 900n - data.now : 0n;
 
@@ -83,6 +86,38 @@ export default function Trasparenza() {
               {data.config.guardianThreshold} guardian su {data.config.guardianCount} possono annullarle. I guardian possono
               anche mettere in pausa per al massimo 72 ore.
             </p>
+          </section>
+
+          <section className="panel quiet" aria-labelledby="pending-title">
+            <h2 id="pending-title">Modifiche in attesa</h2>
+            {pending.data?.length === 0 && <p>Nessuna modifica in attesa.</p>}
+            {pending.data && pending.data.length > 0 && (
+              <ul className="pending">
+                {pending.data.map((r) => (
+                  <li key={r.address}>
+                    <strong>{r.text}</strong>
+                    <br />
+                    {r.executable ? (
+                      <>
+                        Attesa finita: chiunque può applicarla.{' '}
+                        {r.pending.change.__kind !== 'AddQuoteAsset' && (
+                          <button disabled={!exec.signer || exec.busy} onClick={() => exec.run([{ label: 'Applica la modifica', build: () => executeChangeIxs(r) }])}>
+                            Applica
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="muted">
+                        Proposta il {date(r.pending.createdAt)}, applicabile dal {date(r.pending.eta)}. Fino ad allora{' '}
+                        {data.config.guardianThreshold} guardian possono annullarla.
+                      </span>
+                    )}{' '}
+                    <Addr a={r.address} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <TxStatus state={exec.state} />
           </section>
 
           <section className="panel quiet">

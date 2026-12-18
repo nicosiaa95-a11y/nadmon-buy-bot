@@ -64,7 +64,8 @@ export async function startLocalnet(port = 20_000 + Math.floor(Math.random() * 2
     '--account', CREATE_POOL_FEE, path.join(RAY, `${CREATE_POOL_FEE}.json`),
   ];
   const proc: ChildProcess = spawn(path.join(BIN, 'solana-test-validator'), args, { stdio: 'ignore' });
-  const rpc = createSolanaRpc(`http://127.0.0.1:${port}`);
+  const url = `http://127.0.0.1:${port}`;
+  const rpc = createSolanaRpc(url);
   const rpcSubscriptions = createSolanaRpcSubscriptions(`ws://127.0.0.1:${port + 1}`);
   const stop = () => {
     proc.kill('SIGTERM');
@@ -86,12 +87,13 @@ export async function startLocalnet(port = 20_000 + Math.floor(Math.random() * 2
     throw e;
   }
 
-  return makeNet(rpc, rpcSubscriptions, deployer, stop);
+  return makeNet(url, rpc, rpcSubscriptions, deployer, stop);
 }
 
 type Cheat = (method: string, params: unknown[]) => Promise<unknown>;
 
 function makeNet(
+  url: string,
   rpc: Rpc<SolanaRpcApi & RequestAirdropApi>,
   rpcSubscriptions: RpcSubscriptions<SolanaRpcSubscriptionsApi>,
   deployer: TransactionSigner,
@@ -145,7 +147,7 @@ function makeNet(
     }
   }
 
-  return { rpc, rpcSubscriptions, deployer, fund, send, balance, tokenBalance, txEvents, timeTravel, stop };
+  return { url, rpc, rpcSubscriptions, deployer, fund, send, balance, tokenBalance, txEvents, timeTravel, stop };
 }
 
 /**
@@ -215,7 +217,7 @@ export async function startSurfnet(port = 20_000 + Math.floor(Math.random() * 20
     stop();
     throw e;
   }
-  return makeNet(rpc, rpcSubscriptions, deployer, stop, cheat);
+  return makeNet(url, rpc, rpcSubscriptions, deployer, stop, cheat);
 }
 
 /**

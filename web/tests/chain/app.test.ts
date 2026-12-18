@@ -33,6 +33,7 @@ import { ata, curveVault, launchPda, poolAddresses, positionPda } from '@/lib/ja
 import { SOL, type Localnet, buyUntil, initProtocol, startLocalnet } from './localnet.ts';
 import { fetchLaunches, fetchPositions, fetchToken, fetchTransparency, fetchWithheldAccounts } from '@/lib/data.ts';
 import { explainError } from '@/lib/send.ts';
+import { fetchWallet } from '@/lib/dashboard.ts';
 
 const TAX_BPS = 300n;
 const UNIT = 1_000_000n;
@@ -241,6 +242,27 @@ test('solo il creatore cambia i link, e solo i link', async () => {
   const t = await fetchToken(net.rpc, mint);
   assert.equal(t.links?.telegram, links.telegram);
   assert.equal(t.record?.taxBps, Number(TAX_BPS));
+});
+
+test('dashboard del wallet: token, lock come proprietario e come beneficiario, quota del creatore', async () => {
+  const friend = await net.fund(1n);
+  const unlockTs = (await clusterTime()) + 90n * 86_400n;
+  await net.send(trader, await lockIxs(trader, mint, { nonce: 7n, amount: 2_000n * UNIT, cliffTs: unlockTs, unlockTs, beneficiary: friend.address }));
+  const mine = await fetchWallet(net.rpc, trader.address);
+  const held = mine.holdings.find((h) => h.mint === mint);
+  assert.equal(held?.amount, await net.tokenBalance(await ata(trader.address, mint)));
+  assert.equal(held?.launch.meta.symbol, 'PAPP');
+  const pos = await positionPda(trader.address, mint, 7n);
+  const own = mine.locks.find((l) => l.address === pos);
+  assert.equal(own?.role, 'proprietario');
+  const theirs = await fetchWallet(net.rpc, friend.address);
+  assert.equal(theirs.locks.length, 1);
+  assert.equal(theirs.locks[0].role, 'beneficiario');
+  assert.equal(theirs.locks[0].withdrawable, 0n);
+  assert.equal(theirs.holdings.length, 0);
+  const c = await fetchWallet(net.rpc, creator.address);
+  assert.deepEqual(c.creator.map((x) => x.mint), [mint]);
+  assert.ok(c.creator[0].claimed > 0n);
 });
 
 test('gli errori dei programmi arrivano all\'utente con il messaggio del programma', async () => {

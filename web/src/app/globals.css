@@ -191,3 +191,6 @@ legend { font-family: var(--font-display); font-weight: 700; padding: 0 0.4rem; 
 }
 button.link { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--honey); font-weight: 500; }
 button.link:hover:not(:disabled) { background: none; color: var(--honey-deep); }
+
+ul.pending { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; }
+ul.pending button { margin-top: 0.4rem; }

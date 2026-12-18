@@ -94,7 +94,8 @@ proprietario di un conto del token senza trasferire token, il calcolo non lo ved
 | Lanci (`/`) | tutti i token, con il barattolo che si riempie man mano che la curva avanza |
 | Crea un token (`/crea`) | il modulo di creazione e il riepilogo di cosa si firma |
 | Token (`/token/<indirizzo>`) | curva, anti-sniper, compra e vendi, passaggio su Raydium, tasse, ricompense, blocca, brucia, link |
-| Trasparenza (`/trasparenza`) | governance, pause, tesoro del buyback, indirizzi dei programmi |
+| Il mio wallet (`/portafoglio`) | i tuoi token, i lock (anche quelli a tuo favore, con il prelievo), le quote da creatore e le ricompense aperte |
+| Trasparenza (`/trasparenza`) | governance, modifiche in attesa con la data in cui diventano effettive, pause, tesoro del buyback, indirizzi dei programmi |
 
 La parte grafica (le pagine in `web/src/app` e `web/src/components`) si può sostituire con un'altra.
 La parte che parla con la blockchain va tenuta:
@@ -113,6 +114,7 @@ La parte che parla con la blockchain va tenuta:
 | Test di attacco e invarianti | `tests/integration`, `trident-tests` | migliaia di sequenze casuali: nessun fondo esce senza permesso |
 | Test del sito su blockchain locale | `web/tests/chain` | ogni pulsante funziona davvero su un validatore Solana e su Surfpool, con Raydium reale |
 | Test unitari del sito | `web/tests/unit` | preventivi della curva e prove di Merkle identiche al calcolo in Rust |
+| Test nel browser | `web/tests/e2e` | il sito usato come una persona, con un wallet di prova: crea, compra, blocca, brucia |
 | Audit interni | `docs/audit` | tre revisioni (M1, M2, M3) con i problemi trovati e corretti |
 
 ## Cosa si può cambiare e quanto costa

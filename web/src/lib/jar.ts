@@ -45,6 +45,7 @@ export async function pda(program: Address, seeds: (string | Uint8Array)[]): Pro
 const a = (x: Address) => enc.encode(x) as Uint8Array;
 
 export const configPda = () => pda(GOVERNANCE, ['config']);
+export const changePda = (id: bigint) => pda(GOVERNANCE, ['change', getU64Encoder().encode(id) as Uint8Array]);
 export const pausePda = (module: number) => pda(GOVERNANCE, ['pause', new Uint8Array([module])]);
 export const recordPda = (mint: Address) => pda(FACTORY, ['token', a(mint)]);
 export const linksPda = (mint: Address) => pda(FACTORY, ['links', a(mint)]);

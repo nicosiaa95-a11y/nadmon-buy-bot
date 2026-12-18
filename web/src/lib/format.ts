@@ -12,6 +12,8 @@ const fmt = (v: bigint, decimals: number, maxFrac: number) => {
 
 export const sol = (lamports: bigint, maxFrac = 4) => `${fmt(lamports, 9, maxFrac)} SOL`;
 export const tokens = (units: bigint, maxFrac = 2) => fmt(units, 6, maxFrac);
+/** Token LP di Raydium CPMM (9 decimali). */
+export const lp = (units: bigint) => fmt(units, 9, 4);
 export const pct = (bps: number | bigint, maxFrac = 2) => `${fmt(BigInt(bps), 2, maxFrac)}%`;
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 

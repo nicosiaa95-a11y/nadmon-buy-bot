@@ -18,6 +18,8 @@ trident-tests/.fuzz-artifacts/
 
 # App web
 web/.next/
+web/.next-e2e/
+web/tests/e2e/shots/
 web/node_modules/
 web/next-env.d.ts
 web/*.tsbuildinfo

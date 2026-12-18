@@ -6,8 +6,8 @@ import { useApp } from '@/app/providers.tsx';
 import { burnIxs, claimCreatorIxs, claimRewardIxs, collectTaxesIxs, lockIxs, setLinksIxs, withdrawIxs } from '@/lib/actions.ts';
 import { fee } from '@/lib/curve.ts';
 import { type TokenView, fetchPositions, fetchWithheldAccounts } from '@/lib/data.ts';
-import { date, parseAmount, pct, tokens } from '@/lib/format.ts';
-import { type ClaimFile, type EpochPhase, checkClaimFile, claimOf, epochPhase, fetchEpochs, isClaimed, parseClaimFile } from '@/lib/rewards.ts';
+import { date, lp, parseAmount, pct, tokens } from '@/lib/format.ts';
+import { type ClaimFile, type EpochPhase, checkClaimFile, claimOf, epochPhase, fetchEpochs, isClaimed, parseClaimFile, toHex } from '@/lib/rewards.ts';
 import { linksError } from '@/lib/validate.ts';
 import { TxStatus, useTx } from './tx.tsx';
 
@@ -169,6 +169,14 @@ export function TaxPanel({ t }: { t: TokenView }) {
           <dd>{tokens(tax.creatorPending)}</dd>
           <dt>Per la liquidità, in attesa</dt>
           <dd>{tokens(tax.liquidityPending)}</dd>
+          <dt>Ai detentori, finora</dt>
+          <dd>{tokens(tax.totalRewards)} ({tokens(tax.totalRewardsClaimed)} già riscossi)</dd>
+          <dt>Al buyback di JAR, finora</dt>
+          <dd>{tokens(tax.totalJar)}</dd>
+          <dt>JAR comprati e bruciati</dt>
+          <dd>{tokens(tax.totalJarBurned)}</dd>
+          <dt>Liquidità aggiunta su Raydium</dt>
+          <dd>{tokens(tax.totalLiquidityAdded)} token, LP bruciati {lp(tax.totalLpBurned)}</dd>
         </dl>
       ) : (
         <p className="muted">I conti delle tasse di questo token non sono ancora stati preparati.</p>
@@ -314,6 +322,10 @@ export function RewardsPanel({ t }: { t: TokenView }) {
               <Fragment key={a}>
                 <dt>Periodo {String(e.epoch)}</dt>
                 <dd>
+                  <a href={`/rewards/${t.mint}/${e.epoch}.json`} title={`radice ${toHex(new Uint8Array(e.root))}`}>
+                    radice {toHex(new Uint8Array(e.root)).slice(0, 8)}…
+                  </a>{' '}
+                  (<a href={`/rewards/${t.mint}/${e.epoch}-dati.json`} title={`hash dei dati ${toHex(new Uint8Array(e.dataHash))}`}>dati</a>).{' '}
                   {tokens(e.claimed)} di {tokens(e.total)} riscossi. {PHASE_TEXT[ph]}
                   {ph === 'contestabile' && ` ${date(e.claimStartTs)}`}
                   {ph === 'aperto' && ` ${date(e.claimEndTs)}`}
