@@ -1,6 +1,7 @@
 //! Auto-liquidità (F3-3, ADR 0010) sul programma reale Raydium CPMM: lotti limitati,
 //! intervallo minimo, LP bruciati, contabilità del secchio liquidità.
 
+use jar_common::constants::MODULE_TAX;
 use jar_integration_tests::launchpad::*;
 use jar_integration_tests::liquidity::*;
 use jar_integration_tests::tax::{engine_vault_pda, tax_state_pda};
@@ -186,4 +187,22 @@ fn lp_donati_al_motore_non_bloccano() {
     g.add_liquidity(&caller).unwrap();
     assert_eq!(g.lp_supply(), 0);
     assert!(g.e.svm.get_account(&lp_acc).is_none());
+}
+
+/// Audit M3-02: la soglia dei guardian può fermare l'auto-liquidità in emergenza (non sono
+/// fondi degli utenti: I7 non si applica). Scaduta la pausa riparte da sola.
+#[test]
+fn pausa_dei_guardian_ferma_l_auto_liquidita() {
+    let mut g = graduated(300);
+    g.collect_launch_taxes();
+    let (a, b) = (g.e.gov.g(0).insecure_clone(), g.e.gov.g(1).insecure_clone());
+    g.e.gov
+        .pause(&mut g.e.svm, MODULE_TAX, 3600, &[&a, &b])
+        .unwrap();
+    let caller = funded(g.svm());
+    assert_err(g.add_liquidity(&caller), "Paused");
+    assert_eq!(g.tax_state().total_liquidity_added, 0);
+    warp(g.svm(), 3600);
+    g.add_liquidity(&caller).unwrap();
+    assert!(g.tax_state().total_liquidity_added > 0);
 }

@@ -36,10 +36,11 @@ use anchor_spl::token_2022_extensions::{
     WithdrawWithheldTokensFromAccounts, WithdrawWithheldTokensFromMint,
 };
 use anchor_spl::token_interface::{Mint, TokenAccount};
+use jar_common::constants::MODULE_TAX;
 use jar_common::merkle;
 use jar_common::token_params::{split_tax, Split};
 use jar_factory::state::{TokenRecord, RECORD_SEED};
-use jar_governance::state::{Config, CONFIG_SEED};
+use jar_governance::state::{Config, PauseState, CONFIG_SEED, PAUSE_SEED};
 
 pub mod cpmm;
 pub mod error;
@@ -550,6 +551,7 @@ pub mod jar_tax_engine {
     pub fn add_liquidity(ctx: Context<AddLiquidity>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let a = &ctx.accounts;
+        require!(!a.pause.is_paused(now), TaxError::Paused);
         let t = &a.tax_state;
         require!(
             t.last_liquidity_ts == 0
@@ -822,6 +824,7 @@ pub mod jar_tax_engine {
     pub fn buyback_jar(ctx: Context<BuybackJar>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let a = &ctx.accounts;
+        require!(!a.pause.is_paused(now), TaxError::Paused);
         let t = &a.tax_state;
         require!(
             t.last_buyback_ts == 0
@@ -1396,6 +1399,13 @@ pub struct AddLiquidity<'info> {
     /// CHECK: ATA LP della PDA del motore, verificato nell'istruzione.
     #[account(mut)]
     pub lp_account: UncheckedAccount<'info>,
+    /// Pausa del modulo Tax Engine (audit M3-02): ferma solo gli scambi sul pool.
+    #[account(
+        seeds = [PAUSE_SEED, &[MODULE_TAX]],
+        bump = pause.bump,
+        seeds::program = jar_governance::ID,
+    )]
+    pub pause: Box<Account<'info, PauseState>>,
     pub token_program: Program<'info, Token>,
     pub token_2022_program: Program<'info, Token2022>,
     pub associated_token_program: Program<'info, AssociatedToken>,
@@ -1496,6 +1506,13 @@ pub struct BuybackJar<'info> {
     pub amm_config: UncheckedAccount<'info>,
     /// CHECK: autorità di Raydium, verificata da Raydium.
     pub cpmm_authority: UncheckedAccount<'info>,
+    /// Pausa del modulo Tax Engine (audit M3-02): ferma solo gli scambi sul pool.
+    #[account(
+        seeds = [PAUSE_SEED, &[MODULE_TAX]],
+        bump = pause.bump,
+        seeds::program = jar_governance::ID,
+    )]
+    pub pause: Box<Account<'info, PauseState>>,
     pub token_program: Program<'info, Token>,
     pub token_2022_program: Program<'info, Token2022>,
     pub associated_token_program: Program<'info, AssociatedToken>,

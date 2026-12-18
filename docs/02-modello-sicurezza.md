@@ -21,7 +21,7 @@
 | Utente | Nessuna | Solo sulle proprie posizioni |
 | Keeper (esegue SELL, harvest, graduation) | Nessuna | Istruzioni permissionless, con esiti verificati on-chain |
 | Creatore di token o di lancio | Nessuna | Parametri entro i tetti, fissati alla creazione |
-| Guardian (M-di-N) | Limitata | Pausa delle nuove entrate con scadenza, veto sulle modifiche in coda |
+| Guardian (M-di-N) | Limitata | Pausa con scadenza delle nuove entrate e degli scambi del Tax Engine sul pool (auto-liquidità, buyback JAR), veto sulle modifiche in coda |
 | Admin (multisig) | Limitata e ritardata | Modifiche di parametri entro i tetti, con timelock |
 | Upgrade authority | **Massima: rischio residuo principale** | Sostituire il codice. Mitigazione: multisig, timelock, verifiable build e immutabilità di `jar_vault` prima del mainnet (ADR 0006) |
 

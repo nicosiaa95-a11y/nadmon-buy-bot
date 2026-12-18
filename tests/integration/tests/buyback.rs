@@ -1,6 +1,7 @@
 //! Buyback & burn JAR (F3-3, ADR 0010) sul programma reale Raydium CPMM: token JAR fissato
 //! una sola volta dalla governance, due scambi e burn nella stessa istruzione.
 
+use jar_common::constants::MODULE_TAX;
 use jar_integration_tests::launchpad::*;
 use jar_integration_tests::liquidity::*;
 use jar_integration_tests::tokens::*;
@@ -192,4 +193,21 @@ fn buyback_ripetuti_svuotano_il_secchio() {
     );
     assert!(t1.jar_pending < t0.jar_pending / 2);
     assert_eq!(t1.liquidity_pending, t0.liquidity_pending);
+}
+
+/// Audit M3-02: la pausa dei guardian ferma anche il buyback; il burn diretto della quota
+/// del token JAR (nessuno scambio, nessun rischio esterno) resta possibile.
+#[test]
+fn pausa_dei_guardian_ferma_il_buyback() {
+    let (mut g, jar) = setup();
+    let (a, b) = (g.e.gov.g(0).insecure_clone(), g.e.gov.g(1).insecure_clone());
+    g.e.gov
+        .pause(&mut g.e.svm, MODULE_TAX, 3600, &[&a, &b])
+        .unwrap();
+    let caller = funded(g.svm());
+    assert_err(g.buyback(&caller, &jar), "Paused");
+    assert_eq!(g.tax_state().total_jar_sold, 0);
+    warp(g.svm(), 3600);
+    g.buyback(&caller, &jar).unwrap();
+    assert!(g.tax_state().total_jar_sold > 0);
 }

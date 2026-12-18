@@ -17,7 +17,7 @@ Per un token **graduato sul launchpad** (il pool è quello registrato nel `Launc
 5. chiude i conti temporanei: chi chiama recupera l'affitto e paga solo la transazione;
 6. dal secchio escono solo i token usati davvero; il resto rimane per la volta dopo.
 
-Al massimo una esecuzione ogni **15 minuti** per token.
+Al massimo una esecuzione ogni **15 minuti** per token. I guardian possono sospendere auto-liquidità e buyback con la pausa del modulo Tax Engine (audit M3-02); la pausa scade da sola e non tocca fondi degli utenti.
 
 ## Buyback & burn JAR (`jar_tax_engine::buyback_jar`, permissionless)
 Per un token graduato diverso da JAR, con il token JAR fissato e graduato:
@@ -33,8 +33,8 @@ Per il **token JAR stesso** la quota JAR si brucia direttamente, senza scambi (`
 Un sandwich su uno scambio di dimensione `s` in un pool con riserva `R` rende all'attaccante circa `s/R` del capitale mosso. Gli costa invece la commissione del pool (0,25%) e la tassa del token (≥ 1%) **su entrambe le gambe**. Con `s ≤ 0,2% · R` il guadagno resta sotto il costo, e l'intervallo di 15 minuti impedisce di sommare più lotti nello stesso blocco. L'uscita minima calcolata on-chain è solo un controllo di coerenza, non la difesa principale.
 
 ## Verifiche (programma reale Raydium CPMM di devnet in LiteSVM)
-- `tests/integration/tests/liquidity.rs` (7 test): aggiunta al pool con LP bruciati e altre quote invariate; intervallo minimo; token non graduato e lancio di un altro token; account del pool sostituiti; secchio vuoto; 26 esecuzioni che svuotano il secchio; LP donati che non bloccano.
-- `tests/integration/tests/buyback.rs` (7 test): buyback con offerta di JAR ridotta esattamente dei JAR bruciati; quota ferma senza token JAR; token JAR fissabile una sola volta, solo se graduato, solo dopo il timelock; burn diretto per il token JAR; lotti e intervallo; account sostituiti (pool di JAR, mint di JAR, conto di destinazione, conto WSOL, vault invertiti); 25 esecuzioni che svuotano il secchio.
+- `tests/integration/tests/liquidity.rs` (8 test, compresa la pausa M3-02): aggiunta al pool con LP bruciati e altre quote invariate; intervallo minimo; token non graduato e lancio di un altro token; account del pool sostituiti; secchio vuoto; 26 esecuzioni che svuotano il secchio; LP donati che non bloccano.
+- `tests/integration/tests/buyback.rs` (8 test, compresa la pausa M3-02): buyback con offerta di JAR ridotta esattamente dei JAR bruciati; quota ferma senza token JAR; token JAR fissabile una sola volta, solo se graduato, solo dopo il timelock; burn diretto per il token JAR; lotti e intervallo; account sostituiti (pool di JAR, mint di JAR, conto di destinazione, conto WSOL, vault invertiti); 25 esecuzioni che svuotano il secchio.
 - Consumo: ≈ 140 000 unità di calcolo (auto-liquidità) e ≈ 135 000 (buyback).
 - Mutation testing: 12 mutazioni su 12 rilevate (LP non bruciati, intervallo, tetto al lotto, secchio non scalato, conto LP non verificato, JAR comprati non bruciati, `burn_jar_share` senza azzerare, token JAR non graduato accettato, token JAR cambiabile). Il test sulle donazioni di LP fallisce con il controllo precedente (`==`) e passa con quello attuale.
 

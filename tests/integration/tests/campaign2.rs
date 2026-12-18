@@ -1,0 +1,759 @@
+//! Campagna 2 (F3-3): fuzzing a stati su più programmi insieme.
+//!
+//! Ogni caso crea governance, factory, launchpad, tax engine e il programma **reale** Raydium
+//! CPMM di devnet, lancia due token (X e il futuro token JAR) e quattro utenti. Poi esegue
+//! una sequenza casuale di operazioni: acquisti e vendite sulla curva, trasferimenti,
+//! esaurimento della curva, graduation, scambi sul pool, raccolta delle tasse,
+//! auto-liquidità, buyback JAR, burn della quota JAR, scelta del token JAR, pause, salti di
+//! tempo e tentativi di attacco con account sostituiti.
+//!
+//! Gira sui `.so` SBPFv3 che vanno su devnet (Trident 0.12 carica solo SBPFv0, vedi M1),
+//! con gli stessi helper dei test di integrazione. Numero di casi: `CAMPAIGN_CASES`
+//! (default 8 in `cargo test`; la campagna completa ne usa di più, vedi docs/audit/M3).
+//!
+//! Invarianti controllate dopo **ogni** operazione:
+//! - I10 custodia della curva (lancio non graduato): lamport ≥ affitto + `real_sol`,
+//!   token ≥ `real_token` + riserva per il pool;
+//! - I13 nessun LP in circolazione per i token graduati; curva vuota dopo la graduation;
+//! - solvibilità del Tax Engine: saldo del motore ≥ somma dei secchi, per ogni token;
+//! - offerta dei token mai in aumento; commissioni del protocollo mai in calo;
+//! - `GRADUATED` è definitivo e il pool registrato non cambia;
+//! - **nessuno sposta i fondi degli utenti**: un'operazione non firmata da un utente non
+//!   cambia i suoi saldi in token;
+//! - il token JAR si fissa una sola volta e solo se graduato;
+//! - liveness (I7): una vendita valida sulla curva riesce sempre, anche in pausa; un
+//!   acquisto valido riesce sempre se la curva è attiva e non in pausa;
+//! - gli attacchi con account sostituiti falliscono sempre e non cambiano nulla.
+
+use anchor_lang::prelude::Pubkey;
+use jar_common::constants::{MODULE_LAUNCHPAD, MODULE_TAX};
+use jar_governance::state::PauseState;
+use jar_integration_tests::factory::ATA_PROGRAM;
+use jar_integration_tests::governance::{config_pda, pause_pda, read};
+use jar_integration_tests::launchpad::*;
+use jar_integration_tests::liquidity::*;
+use jar_integration_tests::tax::{engine_vault_pda, tax_state_pda, withheld_authority_pda, TAX};
+use jar_integration_tests::tokens::*;
+use jar_integration_tests::*;
+use jar_launchpad::raydium::{AMM_CONFIG, CPMM_PROGRAM, NATIVE_MINT};
+use jar_launchpad::state::*;
+use jar_tax_engine::state::TaxState;
+use proptest::prelude::*;
+use solana_keypair::Keypair;
+use solana_signer::Signer;
+
+const USERS: usize = 4;
+const ONE: u64 = 1_000_000;
+
+#[derive(Clone, Debug)]
+enum Op {
+    Buy {
+        u: usize,
+        j: bool,
+        sol: u64,
+    },
+    Sell {
+        u: usize,
+        j: bool,
+        pct: u8,
+    },
+    Transfer {
+        from: usize,
+        to: usize,
+        j: bool,
+        pct: u8,
+    },
+    Fill {
+        j: bool,
+    },
+    Graduate {
+        j: bool,
+    },
+    PoolSell {
+        u: usize,
+        j: bool,
+        pct: u8,
+    },
+    Collect {
+        j: bool,
+    },
+    AddLiquidity {
+        j: bool,
+    },
+    Buyback,
+    BurnJarShare,
+    SetJar,
+    Pause {
+        tax: bool,
+    },
+    Warp {
+        secs: i64,
+    },
+    Attack {
+        kind: u8,
+        u: usize,
+        j: bool,
+    },
+}
+
+fn op() -> impl Strategy<Value = Op> {
+    let u = 0..USERS;
+    prop_oneof![
+        6 => (u.clone(), any::<bool>(), 1_000_000u64..40 * SOL).prop_map(|(u, j, sol)| Op::Buy { u, j, sol }),
+        5 => (u.clone(), any::<bool>(), 1u8..=100).prop_map(|(u, j, pct)| Op::Sell { u, j, pct }),
+        3 => (u.clone(), u.clone(), any::<bool>(), 1u8..=100)
+            .prop_map(|(from, to, j, pct)| Op::Transfer { from, to, j, pct }),
+        3 => any::<bool>().prop_map(|j| Op::Fill { j }),
+        4 => any::<bool>().prop_map(|j| Op::Graduate { j }),
+        3 => (u.clone(), any::<bool>(), 1u8..=50).prop_map(|(u, j, pct)| Op::PoolSell { u, j, pct }),
+        3 => any::<bool>().prop_map(|j| Op::Collect { j }),
+        3 => any::<bool>().prop_map(|j| Op::AddLiquidity { j }),
+        3 => Just(Op::Buyback),
+        1 => Just(Op::BurnJarShare),
+        2 => Just(Op::SetJar),
+        1 => any::<bool>().prop_map(|tax| Op::Pause { tax }),
+        3 => prop_oneof![Just(5i64), Just(60), Just(16 * 60), Just(3600), Just(8 * DAY)]
+            .prop_map(|secs| Op::Warp { secs }),
+        4 => (0u8..5, u, any::<bool>()).prop_map(|(kind, u, j)| Op::Attack { kind, u, j }),
+    ]
+}
+
+struct User {
+    kp: Keypair,
+    acc: [Pubkey; 2],
+}
+
+struct World {
+    g: Grad,
+    mints: [Pubkey; 2],
+    users: Vec<User>,
+    attacker: Keypair,
+    jar_set: bool,
+    // Stato osservato in precedenza.
+    supply: [u64; 2],
+    fees: u64,
+    pools: [Option<Pubkey>; 2],
+    stats: Stats,
+}
+
+#[derive(Default, Debug)]
+struct Stats {
+    ok: std::collections::BTreeMap<&'static str, u32>,
+}
+
+impl World {
+    fn new(tax_x: u16, tax_j: u16) -> World {
+        let mut e = lp_ray(tax_x);
+        let c = e.creator.insecure_clone();
+        load_program(&mut e.svm, TAX, "jar_tax_engine.so", &c.pubkey());
+        let x = e.mint;
+        init_tax(&mut e.svm, &c, x);
+        let jar = create_with_launch(&mut e.svm, &c, launch_args(tax_j)).unwrap();
+        init_tax(&mut e.svm, &c, jar);
+        warp(&mut e.svm, 10);
+        let mints = [x, jar];
+        let mut users = Vec::new();
+        for _ in 0..USERS {
+            let kp = Keypair::new();
+            e.svm.airdrop(&kp.pubkey(), 500 * SOL).unwrap();
+            let acc = mints.map(|m| {
+                let tm = TestMint {
+                    mint: m,
+                    program: TOKEN_2022,
+                    authority: Keypair::new(),
+                };
+                create_account(&mut e.svm, &c, &tm, &kp.pubkey())
+            });
+            users.push(User { kp, acc });
+        }
+        let attacker = funded(&mut e.svm);
+        e.svm.airdrop(&attacker.pubkey(), 500 * SOL).unwrap();
+        let whale = Trader {
+            kp: Keypair::new(),
+            acc: users[0].acc[0],
+        };
+        let fees = e.lamports(&e.fee_receiver());
+        let supply = mints.map(|m| supply(&e.svm, &m));
+        World {
+            g: Grad { e, whale },
+            mints,
+            users,
+            attacker,
+            jar_set: false,
+            supply,
+            fees,
+            pools: [None, None],
+            stats: Stats::default(),
+        }
+    }
+
+    fn m(&self, j: bool) -> Pubkey {
+        self.mints[j as usize]
+    }
+    fn launch(&self, j: bool) -> Launch {
+        read(&self.g.e.svm, &launch_pda(&self.m(j)))
+    }
+    fn now(&self) -> i64 {
+        now(&self.g.e.svm)
+    }
+    fn paused(&self) -> bool {
+        self.paused_module(MODULE_LAUNCHPAD)
+    }
+    fn paused_module(&self, module: u8) -> bool {
+        let p: PauseState = read(&self.g.e.svm, &pause_pda(module));
+        self.now() < p.paused_until
+    }
+    fn bal(&self, a: &Pubkey) -> u64 {
+        balance(&self.g.e.svm, a)
+    }
+    fn ok(&mut self, name: &'static str) {
+        *self.stats.ok.entry(name).or_default() += 1;
+    }
+    fn user_balances(&self) -> Vec<[u64; 2]> {
+        self.users
+            .iter()
+            .map(|u| [self.bal(&u.acc[0]), self.bal(&u.acc[1])])
+            .collect()
+    }
+
+    /// Esegue un'operazione nel contesto del token indicato (gli helper usano `e.mint`).
+    fn on<T>(&mut self, j: bool, f: impl FnOnce(&mut Grad) -> T) -> T {
+        let original = self.g.e.mint;
+        self.g.e.mint = self.m(j);
+        let r = f(&mut self.g);
+        self.g.e.mint = original;
+        r
+    }
+
+    fn user(&self, u: usize, j: bool) -> Trader {
+        Trader {
+            kp: self.users[u].kp.insecure_clone(),
+            acc: self.users[u].acc[j as usize],
+        }
+    }
+
+    fn run(&mut self, op: &Op) {
+        let before = self.user_balances();
+        // Utente che firma l'operazione (gli altri non devono perdere nulla).
+        let mut signer: Option<usize> = None;
+        match *op {
+            Op::Buy { u, j, sol } => {
+                signer = Some(u);
+                let l = self.launch(j);
+                let expect = l.status == STATUS_ACTIVE && !self.paused();
+                let t = self.user(u, j);
+                let r = self.on(j, |g| g.e.buy(&t, sol, 0));
+                if expect {
+                    assert!(r.is_ok(), "acquisto valido rifiutato (liveness): {r:?}");
+                    self.ok("buy");
+                } else {
+                    assert!(
+                        r.is_err(),
+                        "acquisto accettato su curva non attiva o in pausa"
+                    );
+                }
+            }
+            Op::Sell { u, j, pct } => {
+                signer = Some(u);
+                let t = self.user(u, j);
+                let amount = (self.bal(&t.acc) as u128 * pct as u128 / 100) as u64;
+                let l = self.launch(j);
+                let can = l.can_sell(self.now());
+                let r = self.on(j, |g| g.e.sell(&t, amount, 0));
+                if can && amount >= ONE {
+                    // I7: anche in pausa.
+                    assert!(r.is_ok(), "vendita valida rifiutata (I7): {r:?}");
+                    self.ok("sell");
+                } else if !can {
+                    assert!(r.is_err(), "vendita accettata su curva chiusa");
+                }
+            }
+            Op::Transfer { from, to, j, pct } => {
+                signer = Some(from);
+                let t = self.user(from, j);
+                let amount = (self.bal(&t.acc) as u128 * pct as u128 / 100) as u64;
+                let dest = self.users[to].acc[j as usize];
+                if amount > 0 && from != to {
+                    let r = self.on(j, |g| g.e.transfer(&t, &dest, amount));
+                    assert!(r.is_ok(), "trasferimento rifiutato: {r:?}");
+                    self.ok("transfer");
+                    // Il trasferimento può accreditare `to`: non conta come perdita.
+                    let after = self.user_balances();
+                    assert!(after[to][j as usize] >= before[to][j as usize]);
+                    signer = Some(usize::MAX); // controllo personalizzato sotto
+                    for (i, (a, b)) in after.iter().zip(&before).enumerate() {
+                        if i != from && i != to {
+                            assert_eq!(a, b, "trasferimento ha toccato un terzo");
+                        }
+                    }
+                }
+            }
+            Op::Fill { j } => {
+                if self.launch(j).status == STATUS_ACTIVE && !self.paused() {
+                    let w = Keypair::new();
+                    self.g.e.svm.airdrop(&w.pubkey(), 200 * SOL).unwrap();
+                    let c = self.g.e.creator.insecure_clone();
+                    let tm = TestMint {
+                        mint: self.m(j),
+                        program: TOKEN_2022,
+                        authority: Keypair::new(),
+                    };
+                    let acc = create_account(&mut self.g.e.svm, &c, &tm, &w.pubkey());
+                    let t = Trader { kp: w, acc };
+                    self.on(j, |g| g.e.buy(&t, 150 * SOL, 0)).unwrap();
+                    assert_eq!(self.launch(j).status, STATUS_COMPLETE);
+                    self.ok("fill");
+                }
+            }
+            Op::Graduate { j } => {
+                let complete = self.launch(j).status == STATUS_COMPLETE;
+                let caller = funded(&mut self.g.e.svm);
+                let r = self.on(j, |g| g.e.graduate(&caller));
+                if complete {
+                    // Non legge la pausa (I7): con la curva esaurita riesce sempre.
+                    assert!(r.is_ok(), "graduation rifiutata: {r:?}");
+                    warp(&mut self.g.e.svm, 5);
+                    self.ok("graduate");
+                } else {
+                    assert!(r.is_err(), "graduation di una curva non esaurita");
+                }
+            }
+            Op::PoolSell { u, j, pct } => {
+                if self.launch(j).status == STATUS_GRADUATED {
+                    signer = Some(u);
+                    let t = self.user(u, j);
+                    let amount = (self.bal(&t.acc) as u128 * pct as u128 / 100) as u64;
+                    if amount >= ONE {
+                        let m = self.m(j);
+                        let r = pool_sell(&mut self.g.e.svm, &t, &m, amount);
+                        assert!(r.is_ok(), "scambio sul pool rifiutato: {r:?}");
+                        self.ok("pool_sell");
+                    }
+                }
+            }
+            Op::Collect { j } => {
+                let mut accs: Vec<Pubkey> = self.users.iter().map(|u| u.acc[j as usize]).collect();
+                accs.push(curve_vault(&self.m(j)));
+                if self.launch(j).status == STATUS_GRADUATED {
+                    accs.push(pool_addrs(&self.m(j)).token_vault(&self.m(j)));
+                }
+                let m = self.m(j);
+                if collect(&mut self.g, m, &accs).is_ok() {
+                    self.ok("collect");
+                }
+            }
+            Op::AddLiquidity { j } => {
+                let t0 = self.tax(j);
+                let blocked =
+                    self.paused_module(MODULE_TAX) || self.launch(j).status != STATUS_GRADUATED;
+                let caller = funded(&mut self.g.e.svm);
+                let r = self.on(j, |g| g.add_liquidity(&caller));
+                if blocked {
+                    assert!(r.is_err(), "auto-liquidità in pausa o senza pool");
+                }
+                if r.is_ok() {
+                    let t1 = self.tax(j);
+                    assert!(t1.liquidity_pending < t0.liquidity_pending);
+                    assert_eq!(t1.jar_pending, t0.jar_pending);
+                    assert_eq!(t1.creator_pending, t0.creator_pending);
+                    assert_eq!(t1.rewards_pending, t0.rewards_pending);
+                    self.ok("add_liquidity");
+                }
+            }
+            Op::Buyback => {
+                let jar = self.mints[1];
+                let t0 = self.tax(false);
+                let s0 = supply(&self.g.e.svm, &jar);
+                let v0 = self.bal(&engine_vault_pda(&jar));
+                let caller = funded(&mut self.g.e.svm);
+                let r = self.g.buyback(&caller, &jar);
+                if !self.jar_set || self.paused_module(MODULE_TAX) {
+                    assert!(r.is_err(), "buyback senza token JAR fissato");
+                }
+                if r.is_ok() {
+                    let t1 = self.tax(false);
+                    let burned = t1.total_jar_burned - t0.total_jar_burned;
+                    assert!(burned > 0);
+                    assert!(t1.jar_pending < t0.jar_pending);
+                    assert_eq!(supply(&self.g.e.svm, &jar), s0 - burned);
+                    assert_eq!(self.bal(&engine_vault_pda(&jar)), v0);
+                    assert_eq!(t1.liquidity_pending, t0.liquidity_pending);
+                    self.ok("buyback");
+                }
+            }
+            Op::BurnJarShare => {
+                let jar = self.mints[1];
+                let t0 = self.tax(true);
+                let s0 = supply(&self.g.e.svm, &jar);
+                let r = self.g.burn_jar_share(&jar);
+                if !self.jar_set {
+                    assert!(r.is_err());
+                }
+                if r.is_ok() {
+                    assert_eq!(self.tax(true).jar_pending, 0);
+                    assert_eq!(supply(&self.g.e.svm, &jar), s0 - t0.jar_pending);
+                    self.ok("burn_jar_share");
+                }
+            }
+            Op::SetJar => {
+                let jar = self.mints[1];
+                let graduated = self.launch(true).status == STATUS_GRADUATED;
+                match self.g.queue_jar_mint(jar) {
+                    Err(_) => assert!(self.jar_set, "proposta rifiutata senza motivo"),
+                    Ok(id) => {
+                        assert!(
+                            !self.jar_set,
+                            "proposta accettata con token JAR già fissato"
+                        );
+                        let tl = self.g.e.gov.timelock;
+                        warp(&mut self.g.e.svm, tl);
+                        let r = self.g.execute_jar_mint(id, launch_pda(&jar));
+                        assert_eq!(r.is_ok(), graduated, "SetJarMint: {r:?}");
+                        if r.is_ok() {
+                            self.jar_set = true;
+                            self.ok("set_jar");
+                        }
+                    }
+                }
+                let cfg: jar_governance::state::Config = read(&self.g.e.svm, &config_pda());
+                assert_eq!(cfg.jar_mint != Pubkey::default(), self.jar_set);
+            }
+            Op::Pause { tax } => {
+                let gov = &self.g.e.gov;
+                let (a, b) = (gov.g(0).insecure_clone(), gov.g(1).insecure_clone());
+                let module = if tax { MODULE_TAX } else { MODULE_LAUNCHPAD };
+                let r = gov.pause(&mut self.g.e.svm, module, 3600, &[&a, &b]);
+                if r.is_ok() {
+                    self.ok("pause");
+                }
+            }
+            Op::Warp { secs } => warp(&mut self.g.e.svm, secs),
+            Op::Attack { kind, u, j } => self.attack(kind, u, j),
+        }
+        if signer != Some(usize::MAX) {
+            let after = self.user_balances();
+            for (i, (a, b)) in after.iter().zip(&before).enumerate() {
+                if Some(i) != signer {
+                    assert_eq!(a, b, "{op:?} ha cambiato i saldi dell'utente {i}");
+                }
+            }
+        }
+        self.check();
+    }
+
+    fn tax(&self, j: bool) -> TaxState {
+        read(&self.g.e.svm, &tax_state_pda(&self.m(j)))
+    }
+
+    /// Tentativi con account sostituiti: devono fallire tutti senza effetti.
+    fn attack(&mut self, kind: u8, u: usize, j: bool) {
+        let victim = self.user(u, j);
+        let atk = self.attacker.insecure_clone();
+        let m = self.m(j);
+        let snap = (
+            self.bal(&victim.acc),
+            self.g.e.lamports(&launch_signer_pda(&m)),
+            self.tax(j),
+        );
+        let r = match kind {
+            // Vendere i token di un altro utente.
+            0 => {
+                let fr = self.g.e.fee_receiver();
+                let i = self.on(j, |g| g.e.sell_ix(&atk.pubkey(), &victim.acc, &fr, ONE, 0));
+                send(&mut self.g.e.svm, &atk, &[i], &[])
+            }
+            // Dirottare la commissione dell'acquisto.
+            1 => {
+                let i = self.on(j, |g| {
+                    g.e.buy_ix(&atk.pubkey(), &victim.acc, &atk.pubkey(), SOL, 0)
+                });
+                send(&mut self.g.e.svm, &atk, &[i], &[])
+            }
+            // Dirottare la commissione e il margine della graduation.
+            2 => {
+                let mut a = self.on(j, |g| g.e.graduate_accounts(&atk.pubkey()));
+                a.fee_receiver = atk.pubkey();
+                self.on(j, |g| g.e.graduate_with(&atk, a))
+            }
+            // Auto-liquidità verso il conto di un utente invece che verso il motore.
+            3 => {
+                let mut a = self.on(j, |g| g.add_liquidity_accounts(&atk.pubkey()));
+                a.engine_vault = victim.acc;
+                self.on(j, |g| g.add_liquidity_with(&atk, a))
+            }
+            // Buyback che consegna i JAR all'attaccante invece di bruciarli.
+            _ => {
+                let jar = self.mints[1];
+                let mut a = self.g.buyback_accounts(&atk.pubkey(), &jar);
+                a.jar_engine_vault = self.users[u].acc[1];
+                self.g.buyback_with(&atk, a)
+            }
+        };
+        assert!(r.is_err(), "attacco {kind} riuscito");
+        assert_eq!(self.bal(&victim.acc), snap.0);
+        assert_eq!(self.g.e.lamports(&launch_signer_pda(&m)), snap.1);
+        let t = self.tax(j);
+        assert_eq!(t.buckets().unwrap(), snap.2.buckets().unwrap());
+        self.ok("attack_blocked");
+    }
+
+    fn check(&mut self) {
+        let rent = self.g.e.svm.minimum_balance_for_rent_exemption(0);
+        for j in [false, true] {
+            let m = self.m(j);
+            let l = self.launch(j);
+            let k = j as usize;
+            if l.status == STATUS_GRADUATED {
+                // GRADUATED è definitivo e il pool non cambia.
+                match self.pools[k] {
+                    None => self.pools[k] = Some(l.pool),
+                    Some(p) => assert_eq!(p, l.pool),
+                }
+                let p = pool_addrs(&m);
+                assert_eq!(l.pool, p.state);
+                // I13: nessun LP in circolazione.
+                let lp = self.g.e.svm.get_account(&p.lp_mint).unwrap();
+                assert_eq!(u64::from_le_bytes(lp.data[36..44].try_into().unwrap()), 0);
+                assert_eq!(self.bal(&curve_vault(&m)), 0);
+            } else {
+                assert!(
+                    self.pools[k].is_none(),
+                    "lancio tornato indietro da GRADUATED"
+                );
+                // I10.
+                assert!(self.g.e.lamports(&launch_signer_pda(&m)) >= rent + l.real_sol);
+                assert!(self.bal(&curve_vault(&m)) >= l.real_token + jar_common::curve::LP_TOKENS);
+            }
+            // Solvibilità del Tax Engine.
+            let t = self.tax(j);
+            assert!(self.bal(&engine_vault_pda(&m)) >= t.buckets().unwrap());
+            // Offerta mai in aumento.
+            let s = supply(&self.g.e.svm, &m);
+            assert!(s <= self.supply[k], "offerta aumentata");
+            self.supply[k] = s;
+        }
+        let f = self.g.e.lamports(&self.g.e.fee_receiver());
+        assert!(f >= self.fees, "commissioni del protocollo diminuite");
+        self.fees = f;
+    }
+}
+
+/// Harvest + distribute che restituisce l'esito (gli errori sono ammessi: es. niente da
+/// raccogliere).
+fn collect(g: &mut Grad, mint: Pubkey, accounts: &[Pubkey]) -> Result<Vec<String>, String> {
+    use jar_tax_engine::{accounts as acc, instruction as ins};
+    let h = ix_with_remaining(
+        TAX,
+        acc::Harvest {
+            mint,
+            token_program: TOKEN_2022,
+        },
+        ins::Harvest {},
+        accounts
+            .iter()
+            .map(|a| AccountMeta::new(*a, false))
+            .collect(),
+    );
+    let d = ix(
+        TAX,
+        acc::Distribute {
+            mint,
+            tax_state: tax_state_pda(&mint),
+            withheld_authority: withheld_authority_pda(),
+            engine_vault: engine_vault_pda(&mint),
+            token_program: TOKEN_2022,
+        },
+        ins::Distribute {},
+    );
+    let c = g.e.creator.insecure_clone();
+    send(&mut g.e.svm, &c, &[h, d], &[])
+}
+
+/// Vende token per WSOL sul pool Raydium del token graduato.
+fn pool_sell(
+    svm: &mut litesvm::LiteSVM,
+    t: &Trader,
+    mint: &Pubkey,
+    amount: u64,
+) -> Result<Vec<String>, String> {
+    let p = pool_addrs(mint);
+    let owner = t.kp.pubkey();
+    let wsol = ata_of(&owner, &NATIVE_MINT, &TOKEN_CLASSIC);
+    let create = Instruction {
+        program_id: ATA_PROGRAM,
+        accounts: vec![
+            AccountMeta::new(owner, true),
+            AccountMeta::new(wsol, false),
+            AccountMeta::new_readonly(owner, false),
+            AccountMeta::new_readonly(NATIVE_MINT, false),
+            AccountMeta::new_readonly(jar_integration_tests::vault::SYSTEM, false),
+            AccountMeta::new_readonly(TOKEN_CLASSIC, false),
+        ],
+        data: vec![1],
+    };
+    let in_vault = p.token_vault(mint);
+    let out_vault = p.wsol_vault();
+    let mut data = jar_tax_engine::cpmm::IX_SWAP_BASE_INPUT.to_vec();
+    data.extend_from_slice(&amount.to_le_bytes());
+    data.extend_from_slice(&0u64.to_le_bytes());
+    let swap = Instruction {
+        program_id: CPMM_PROGRAM,
+        accounts: vec![
+            AccountMeta::new_readonly(owner, true),
+            AccountMeta::new_readonly(p.authority, false),
+            AccountMeta::new_readonly(AMM_CONFIG, false),
+            AccountMeta::new(p.state, false),
+            AccountMeta::new(t.acc, false),
+            AccountMeta::new(wsol, false),
+            AccountMeta::new(in_vault, false),
+            AccountMeta::new(out_vault, false),
+            AccountMeta::new_readonly(TOKEN_2022, false),
+            AccountMeta::new_readonly(TOKEN_CLASSIC, false),
+            AccountMeta::new_readonly(*mint, false),
+            AccountMeta::new_readonly(NATIVE_MINT, false),
+            AccountMeta::new(p.observation, false),
+        ],
+        data,
+    };
+    let kp = t.kp.insecure_clone();
+    send(svm, &kp, &[create, swap], &[])
+}
+
+fn cases() -> u32 {
+    std::env::var("CAMPAIGN_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: cases(),
+        max_shrink_iters: 64,
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    })]
+
+    #[test]
+    fn campagna_multi_programma(
+        tax_x in 100u16..=1000,
+        tax_j in 100u16..=1000,
+        ops in proptest::collection::vec(op(), 40..120),
+    ) {
+        let mut w = World::new(tax_x, tax_j);
+        w.check();
+        for o in &ops {
+            w.run(o);
+        }
+        if std::env::var("CAMPAIGN_STATS").is_ok() {
+            eprintln!("{:?}", w.stats.ok);
+        }
+    }
+}
+
+/// Scenario guidato che attraversa l'intero ciclo di vita, per garantire che la campagna
+/// copra graduation, auto-liquidità e buyback anche con pochi casi casuali.
+#[test]
+fn campagna_ciclo_completo() {
+    let mut w = World::new(300, 200);
+    let mut seq = vec![
+        Op::Buy {
+            u: 0,
+            j: false,
+            sol: 5 * SOL,
+        },
+        Op::Buy {
+            u: 1,
+            j: true,
+            sol: 5 * SOL,
+        },
+        Op::Transfer {
+            from: 0,
+            to: 2,
+            j: false,
+            pct: 30,
+        },
+        Op::Sell {
+            u: 1,
+            j: true,
+            pct: 50,
+        },
+        Op::Pause { tax: false },
+        Op::Sell {
+            u: 0,
+            j: false,
+            pct: 10,
+        },
+        Op::Buy {
+            u: 3,
+            j: false,
+            sol: SOL,
+        },
+        Op::Warp { secs: 3600 },
+        Op::Fill { j: false },
+        Op::Fill { j: true },
+        Op::Attack {
+            kind: 2,
+            u: 0,
+            j: false,
+        },
+        Op::Graduate { j: false },
+        Op::Graduate { j: true },
+        Op::SetJar,
+        Op::SetJar,
+        Op::PoolSell {
+            u: 0,
+            j: false,
+            pct: 20,
+        },
+        Op::PoolSell {
+            u: 1,
+            j: true,
+            pct: 20,
+        },
+        Op::Collect { j: false },
+        Op::Collect { j: true },
+    ];
+    for k in 0..5u8 {
+        seq.push(Op::Attack {
+            kind: k,
+            u: 2,
+            j: false,
+        });
+    }
+    seq.extend([
+        Op::Pause { tax: true },
+        Op::AddLiquidity { j: false },
+        Op::Buyback,
+        Op::Warp { secs: 3600 },
+    ]);
+    for _ in 0..3 {
+        seq.extend([
+            Op::AddLiquidity { j: false },
+            Op::AddLiquidity { j: true },
+            Op::Buyback,
+            Op::BurnJarShare,
+            Op::Warp { secs: 16 * 60 },
+        ]);
+    }
+    w.check();
+    for o in &seq {
+        w.run(o);
+    }
+    eprintln!("{:?}", w.stats.ok);
+    for k in [
+        "buy",
+        "sell",
+        "fill",
+        "graduate",
+        "set_jar",
+        "pool_sell",
+        "collect",
+        "add_liquidity",
+        "buyback",
+        "burn_jar_share",
+        "attack_blocked",
+    ] {
+        assert!(w.stats.ok.contains_key(k), "operazione mai riuscita: {k}");
+    }
+}

@@ -62,4 +62,6 @@ pub enum TaxError {
     NotJarToken,
     #[msg("Nessuna quota JAR da usare")]
     NothingToBuyBack,
+    #[msg("Auto-liquidità e buyback in pausa dai guardian")]
+    Paused,
 }
