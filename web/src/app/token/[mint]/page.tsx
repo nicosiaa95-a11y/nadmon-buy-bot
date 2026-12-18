@@ -3,7 +3,7 @@ import { address, isAddress } from '@solana/kit';
 import Link from 'next/link';
 import { use } from 'react';
 import useSWR from 'swr';
-import { BurnPanel, LinksPanel, LockPanel, TaxPanel } from '@/components/holder.tsx';
+import { BurnPanel, LinksPanel, LockPanel, RewardsPanel, TaxPanel } from '@/components/holder.tsx';
 import { JarGauge } from '@/components/jar-gauge.tsx';
 import { GraduatePanel, SniperBanner, TradePanel, useElapsed } from '@/components/trade.tsx';
 import { explorerAddress } from '@/lib/config.ts';
@@ -108,6 +108,7 @@ function Token({ t }: { t: TokenView }) {
           </dl>
           <p />
           <TaxPanel t={t} />
+          <RewardsPanel t={t} />
           <LinksPanel t={t} />
         </div>
         <div>

@@ -60,9 +60,10 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 2. ✅ Campagna 2 multi-programma (LiteSVM + proptest sui `.so` SBPFv3 e Raydium reale, 300 sequenze senza violazioni) + audit interno M3 (`docs/audit/M3-audit-interno.md`; M3-02 corretto).
 
 ### Fase 4 — Prodotto (≈3 settimane, in parallelo dalla Fase 2)
-1. 🟡 Client Codama, app Next.js: crea e lancia, compra e vendi sulla curva, lock, burn, claim.
-   - Fatto: pagine Lanci, Crea un token, Token (curva, anti-sniper, compra/vendi, graduation, lock con vesting e beneficiario, prelievo, burn, raccolta tasse, quota del creatore, link) e Trasparenza (governance, pause, tesoro del buyback). Ogni azione è verificata su un `solana-test-validator` reale con Raydium CPMM (`npm run test:chain`, 11 test); `npm run localnet` avvia una rete locale con due token di prova.
-   - Manca: riscossione delle ricompense dei detentori (serve il file con le prove pubblicato dal publisher; nessun pulsante finto nel frattempo).
+1. ✅ Client Codama, app Next.js: crea e lancia, compra e vendi sulla curva, lock, burn, claim.
+   - Fatto (`npm run test:chain`, 14 test): pagine Lanci, Crea un token, Token (curva, anti-sniper, compra/vendi, graduation, lock con vesting e beneficiario, prelievo, burn, raccolta tasse, quota del creatore, link) e Trasparenza (governance, pause, tesoro del buyback). Ogni azione è verificata su un `solana-test-validator` reale con Raydium CPMM ; `npm run localnet` avvia una rete locale con due token di prova.
+   - Ricompense dei detentori: pannello di riscossione che ricalcola la radice dal file delle righe e la confronta con quella on-chain (`web/src/lib/rewards.ts`, prove identiche a `tools/snapshot`, verificato da `tests/unit/rewards.test.ts`). Flusso completo su Surfpool con il tempo che avanza (`tests/chain/rewards.test.ts`: pubblicazione, finestra di 24 ore, claim senza tassa, doppio claim e riga altrui rifiutati).
+   - Manca (Fase 5): ricostruzione dei saldi dalla blockchain e pubblicazione automatica del file delle righe.
 2. DASHBOARD: autorità, tasse attuali e programmate, split, liquidità aggiunta e LP bruciati, JAR bruciati, lock e ricompense per wallet (comprese le posizioni bloccate), snapshot con radice e file verificabili, azioni dei guardian. Ogni valore ha il link all'account o alla transazione.
 3. E2E (Playwright) contro Surfpool e devnet.
 

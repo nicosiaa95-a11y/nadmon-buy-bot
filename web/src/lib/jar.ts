@@ -36,7 +36,7 @@ export const MODULE_TAX = 2;
 const enc = getAddressEncoder();
 const text = (s: string) => new TextEncoder().encode(s);
 
-async function pda(program: Address, seeds: (string | Uint8Array)[]): Promise<Address> {
+export async function pda(program: Address, seeds: (string | Uint8Array)[]): Promise<Address> {
   const bytes = seeds.map((s) => (typeof s === 'string' ? text(s) : s));
   return (await getProgramDerivedAddress({ programAddress: program, seeds: bytes }))[0];
 }

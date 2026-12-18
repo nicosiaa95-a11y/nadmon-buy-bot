@@ -1,12 +1,13 @@
 'use client';
 import { address, isAddress } from '@solana/kit';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import useSWR from 'swr';
 import { useApp } from '@/app/providers.tsx';
-import { burnIxs, claimCreatorIxs, collectTaxesIxs, lockIxs, setLinksIxs, withdrawIxs } from '@/lib/actions.ts';
+import { burnIxs, claimCreatorIxs, claimRewardIxs, collectTaxesIxs, lockIxs, setLinksIxs, withdrawIxs } from '@/lib/actions.ts';
 import { fee } from '@/lib/curve.ts';
 import { type TokenView, fetchPositions, fetchWithheldAccounts } from '@/lib/data.ts';
 import { date, parseAmount, pct, tokens } from '@/lib/format.ts';
+import { type ClaimFile, type EpochPhase, checkClaimFile, claimOf, epochPhase, fetchEpochs, isClaimed, parseClaimFile } from '@/lib/rewards.ts';
 import { linksError } from '@/lib/validate.ts';
 import { TxStatus, useTx } from './tx.tsx';
 
@@ -235,3 +236,113 @@ export function LinksPanel({ t }: { t: TokenView }) {
   );
 }
 
+
+const PHASE_TEXT: Record<EpochPhase, string> = {
+  contestabile: 'In verifica: i guardian possono annullarlo, si riscuote dal',
+  aperto: 'Si riscuote fino al',
+  chiuso: 'Chiuso il',
+  annullato: 'Annullato dai guardian',
+};
+
+/**
+ * Ricompense dei detentori. Il file delle righe lo pubblica chi calcola il periodo; l'app non
+ * se ne fida: ricalcola la radice da tutte le righe e la confronta con quella on-chain.
+ */
+export function RewardsPanel({ t }: { t: TokenView }) {
+  const { rpc } = useApp();
+  const tx = useTx();
+  const epochs = useSWR(['epochs', t.mint], () => fetchEpochs(rpc, t.mint));
+  const [checked, setChecked] = useState<{ file: ClaimFile; problems: string[] } | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const target = checked && epochs.data?.find((e) => e.epoch.epoch === checked.file.epoch);
+  const row = useSWR(
+    checked && target && tx.address && checked.problems.length === 0 ? ['claim-row', target.address, tx.address] : null,
+    async () => {
+      const r = await claimOf(checked!.file, tx.address!, new Uint8Array(target!.epoch.root));
+      return r ? { ...r, claimed: await isClaimed(rpc, target!.address, r.index) } : null;
+    },
+  );
+
+  async function load(f: File | undefined) {
+    setChecked(null);
+    setReadError(null);
+    if (!f) return;
+    try {
+      const file = parseClaimFile(JSON.parse(await f.text()));
+      const e = (epochs.data ?? []).find((x) => x.epoch.epoch === file.epoch);
+      setChecked({ file, problems: e ? await checkClaimFile(file, t.mint, e.epoch) : ['Questo periodo non è pubblicato on-chain'] });
+    } catch (e) {
+      setReadError((e as Error).message);
+    }
+  }
+
+  const phase = target ? epochPhase(target.epoch, t.now) : null;
+  return (
+    <section className="panel quiet" aria-labelledby="rewards-title">
+      <h2 id="rewards-title">Ricompense dei detentori</h2>
+      <p className="muted">
+        La quota ricompense della tassa si divide a periodi, in base al saldo medio di ogni wallet (i token bloccati
+        contano per chi li riceve). Ogni periodo resta in verifica 24 ore, poi si riscuote per 30 giorni, senza tassa.
+      </p>
+      {epochs.data?.length === 0 && <p>Nessun periodo pubblicato finora.</p>}
+      {epochs.data && epochs.data.length > 0 && (
+        <dl className="facts">
+          {epochs.data.map(({ address: a, epoch: e }) => {
+            const ph = epochPhase(e, t.now);
+            return (
+              <Fragment key={a}>
+                <dt>Periodo {String(e.epoch)}</dt>
+                <dd>
+                  {tokens(e.claimed)} di {tokens(e.total)} riscossi. {PHASE_TEXT[ph]}
+                  {ph === 'contestabile' && ` ${date(e.claimStartTs)}`}
+                  {ph === 'aperto' && ` ${date(e.claimEndTs)}`}
+                  {ph === 'chiuso' && ` ${date(e.claimEndTs)}`}.
+                </dd>
+              </Fragment>
+            );
+          })}
+        </dl>
+      )}
+      {epochs.data && epochs.data.length > 0 && (
+        <>
+          <label>
+            File delle ricompense del periodo
+            <small>Il file JSON pubblicato con il periodo. Viene controllato contro la blockchain prima di firmare.</small>
+            <input type="file" accept="application/json,.json" onChange={(e) => load(e.target.files?.[0])} />
+          </label>
+          {readError && <p className="warn">{readError}</p>}
+          {checked && checked.problems.length > 0 && (
+            <ul className="warn">
+              {checked.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+          {checked && checked.problems.length === 0 && (
+            <p>File verificato: la radice coincide con quella pubblicata per il periodo {String(checked.file.epoch)}.</p>
+          )}
+          {checked && checked.problems.length === 0 && !tx.address && <p className="muted">Collega un wallet per vedere la tua quota.</p>}
+          {row.data === null && <p>Questo wallet non ha una quota in questo periodo.</p>}
+          {row.data && (
+            <>
+              <p>
+                La tua quota: <strong>{tokens(row.data.amount)}</strong> token
+                {row.data.claimed && ', già riscossa'}.
+              </p>
+              <button
+                disabled={!tx.signer || tx.busy || row.data.claimed || phase !== 'aperto'}
+                onClick={() =>
+                  tx.run([{ label: 'Riscuoti', build: (s) => claimRewardIxs(s, t.mint, { epoch: checked!.file.epoch, ...row.data! }) }])
+                }
+              >
+                Riscuoti
+              </button>
+              {phase === 'contestabile' && <p className="muted">Si potrà riscuotere dal {date(target!.epoch.claimStartTs)}.</p>}
+            </>
+          )}
+        </>
+      )}
+      <TxStatus state={tx.state} />
+    </section>
+  );
+}

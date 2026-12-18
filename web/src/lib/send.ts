@@ -45,6 +45,7 @@ export function explainError(e: unknown): string {
   const anchor = logs.map((l) => l.match(/Error Message: (.*)$/)?.[1]).find(Boolean);
   if (anchor) return anchor.replace(/\.$/, '');
   if (logs.some((l) => l.includes('insufficient lamports'))) return 'SOL insufficienti nel wallet';
+  if (logs.some((l) => l.includes('already in use'))) return 'Già fatto: questa operazione risulta già eseguita';
   const msg = (e as Error)?.message ?? String(e);
   if (/reject|denied|cancel/i.test(msg)) return 'Firma annullata nel wallet';
   return msg;

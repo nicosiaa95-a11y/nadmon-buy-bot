@@ -1,0 +1,80 @@
+{
+  "mint": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "epoch": 3,
+  "period_start": 1765000000,
+  "period_end": 1765172800,
+  "total": 987654318,
+  "root": "5d96a22532b5f66baf21d56b6ea814bfc312b394192f7ad96e18f273413743d5",
+  "data_hash": "38ed4ca3da162e128fb81e928ed0d7ad799321d9d01a95d2a1ce86811493868f",
+  "claims": [
+    {
+      "index": 0,
+      "wallet": "11111111111111111111111111111112",
+      "amount": 56070243,
+      "proof": [
+        "95960363e24739dc1775efc3372d167b74d22180fce5ff06471d5c764b64cc9a",
+        "45844a1755cb2849863649598d240df6b9ba567b4e5a9256d71abc45fafdcaed",
+        "cd3c9f139e2b205560aaec909c688f64e9a568ffd3c565e11de77fb58b12f900"
+      ]
+    },
+    {
+      "index": 1,
+      "wallet": "Config1111111111111111111111111111111111111",
+      "amount": 227785492,
+      "proof": [
+        "33f0ef11d42c82314a6807a425054c0ff1eecc7eecfa4b312315ad7e3c12e716",
+        "45844a1755cb2849863649598d240df6b9ba567b4e5a9256d71abc45fafdcaed",
+        "cd3c9f139e2b205560aaec909c688f64e9a568ffd3c565e11de77fb58b12f900"
+      ]
+    },
+    {
+      "index": 2,
+      "wallet": "Stake11111111111111111111111111111111111111",
+      "amount": 198331890,
+      "proof": [
+        "cda688dc8be0e871c99d72564f85986479012886f222e5897998637ecf83c3a3",
+        "540ba08e30b83bb88aa0901263182f54b95ea54acdf31dc9db0d5b41da00f1a6",
+        "cd3c9f139e2b205560aaec909c688f64e9a568ffd3c565e11de77fb58b12f900"
+      ]
+    },
+    {
+      "index": 3,
+      "wallet": "Sysvar1111111111111111111111111111111111111",
+      "amount": 83855058,
+      "proof": [
+        "defc6a8e050ae0ca58688e597352921f77235e237b65199a78386e7f9cd00009",
+        "540ba08e30b83bb88aa0901263182f54b95ea54acdf31dc9db0d5b41da00f1a6",
+        "cd3c9f139e2b205560aaec909c688f64e9a568ffd3c565e11de77fb58b12f900"
+      ]
+    },
+    {
+      "index": 4,
+      "wallet": "SysvarC1ock11111111111111111111111111111111",
+      "amount": 111973630,
+      "proof": [
+        "943b74733e45b230c0e3158171f2e2f46c9d65e7258955b1369b72fc27411bb8",
+        "40588214b70359f15bcf80de2f824f629069d7f64d09aaef1997fa0a44958805",
+        "a001657083102b4292452689d3eb829b36d277b4a56a785ccdf171c85503970f"
+      ]
+    },
+    {
+      "index": 5,
+      "wallet": "SysvarRent111111111111111111111111111111111",
+      "amount": 140425959,
+      "proof": [
+        "95b0b9f125e327665d1feaa259555df7032ae9066323f81acca18e2a90ac03a8",
+        "40588214b70359f15bcf80de2f824f629069d7f64d09aaef1997fa0a44958805",
+        "a001657083102b4292452689d3eb829b36d277b4a56a785ccdf171c85503970f"
+      ]
+    },
+    {
+      "index": 6,
+      "wallet": "Vote111111111111111111111111111111111111111",
+      "amount": 169212046,
+      "proof": [
+        "d0dd4b09743260ab9a8e3eb63a0d9f6995e0f2af08e090802ac29a2fbff70da1",
+        "a001657083102b4292452689d3eb829b36d277b4a56a785ccdf171c85503970f"
+      ]
+    }
+  ]
+}

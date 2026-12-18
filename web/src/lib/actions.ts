@@ -20,6 +20,7 @@ import {
   getBuybackJarWithSolInstructionAsync,
   getClaimCreatorInstructionAsync,
   getClaimRewardInstructionAsync,
+  getPublishRewardEpochInstructionAsync,
   getDistributeInstructionAsync,
   getHarvestInstruction,
   getInitSolBuybackInstructionAsync,
@@ -49,6 +50,7 @@ import {
   pausePda,
   poolAddresses,
   rewardEpochPda,
+  taxStatePda,
   withheldAuthorityPda,
 } from './jar.ts';
 
@@ -268,6 +270,30 @@ export async function claimRewardIxs(
     proof: r.proof,
   });
   return [cu(400_000), dest.ix, ix];
+}
+
+/**
+ * Il pubblicatore registrato nella governance pubblica la radice di un periodo. I claim si
+ * aprono 24 ore dopo; in quella finestra la soglia dei guardian può annullarla.
+ */
+export async function publishRewardEpochIxs(
+  publisher: TransactionSigner,
+  mint: Address,
+  f: { epoch: bigint; root: Uint8Array; dataHash: Uint8Array; periodEnd: bigint; total: bigint },
+): Promise<Instruction[]> {
+  return [
+    await getPublishRewardEpochInstructionAsync({
+      publisher,
+      taxState: await taxStatePda(mint),
+      engineVault: await engineVaultPda(mint),
+      epoch: await rewardEpochPda(mint, f.epoch),
+      epochArg: f.epoch,
+      root: f.root,
+      dataHash: f.dataHash,
+      periodEndTs: f.periodEnd,
+      total: f.total,
+    }),
+  ];
 }
 
 /** Crea una volta sola il tesoro SOL del buyback JAR (permissionless, ADR 0011). */
