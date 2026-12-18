@@ -77,8 +77,15 @@ Pensali come 5 casseforti, ognuna con le sue regole.
 5. Per i 30 giorni successivi ognuno riscuote la sua quota dal sito, senza tassa e una volta sola.
    Il sito controlla il file delle quote contro l'impronta pubblicata prima di far firmare.
 
-Manca ancora il programma che ricostruisce i saldi dalla blockchain e il servizio che pubblica il
-file delle quote: arrivano con la devnet (Fase 5).
+Il publisher usa due comandi, nella cartella `web`:
+
+- `npm run rewards -- prepara <token>`: ricostruisce i saldi dalla blockchain, calcola le quote e
+  scrive i file nel sito (`web/public/rewards`);
+- `npm run rewards -- pubblica <token> <periodo> --chiave <file>`: ricontrolla i file e pubblica
+  l'impronta.
+
+Il sito carica da solo il file dell'ultimo periodo. Limite noto: se qualcuno cambia il
+proprietario di un conto del token senza trasferire token, il calcolo non lo vede.
 
 ## Il sito (`web/`)
 

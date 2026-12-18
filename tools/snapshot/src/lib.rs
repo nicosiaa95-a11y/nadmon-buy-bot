@@ -15,8 +15,8 @@
 //! - righe ordinate per wallet (byte), indici consecutivi, righe a zero escluse.
 //!
 //! Il file di dati (`Input`) contiene la storia dei saldi ricostruita dalle transazioni
-//! del mint. Il fetcher RPC che lo produce arriverà con la Fase 5 (devnet): finché non
-//! c'è, questo tool non è "operativo" end-to-end (regola 4).
+//! del mint: lo produce `web/src/lib/snapshot.ts` (`npm run rewards -- prepara`), verificato
+//! end-to-end su Surfpool da `web/tests/chain/rewards-pipeline.test.ts`.
 
 use std::collections::BTreeMap;
 

@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test:chain": "node --import ./tests/chain/register.mjs --experimental-transform-types --test --test-concurrency=1 tests/chain/*.test.ts",
     "test:unit": "node --import ./tests/chain/register.mjs --experimental-transform-types --test tests/unit/*.test.ts",
-    "localnet": "node --import ./tests/chain/register.mjs --experimental-transform-types scripts/localnet.ts"
+    "localnet": "node --import ./tests/chain/register.mjs --experimental-transform-types scripts/localnet.ts",
+    "rewards": "node --import ./tests/chain/register.mjs --experimental-transform-types scripts/rewards.ts"
   },
   "dependencies": {
     "@solana-program/compute-budget": "0.20.0",

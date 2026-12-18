@@ -49,7 +49,7 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 ### Fase 2 — Token, tasse e ricompense (≈3 settimane)
 1. ✅ (ADR 0005) `jar_factory`: mint Token-2022 atomico, tassa 1–10% con l'1% JAR fisso, metadati, autorità alle PDA. Test: T10, I5.
 2. ✅ (ADR 0007: harvest, split, burn, quota del creatore, lock senza tassa; JAR, ricompense e liquidità accumulate ma senza uscita fino a F2-3/Fase 3) `jar_tax_engine`: TaxPolicy e split; harvest; buyback & burn JAR (con `JarBurnReserve` finché JAR non ha un pool); auto-liquidità con LP bruciati; quota del creatore; rimborso della tassa sui lock. Test: I5, I6, I12, ritardo di 2 epoch.
-3. ✅ (ADR 0008; fetcher RPC in Fase 5) **Ricompense a snapshot**: tool `snapshot/` deterministico (con attribuzione delle `LockPosition` ai proprietari), `RewardEpoch` con radice di Merkle, finestra di contestazione, `claim` con prova. Test: I4, I11, T19–T21.
+3. ✅ (ADR 0008) **Ricompense a snapshot**: tool `snapshot/` deterministico (con attribuzione delle `LockPosition` ai proprietari), `RewardEpoch` con radice di Merkle, finestra di contestazione, `claim` con prova. Test: I4, I11, T19–T21.
 4. ✅ Audit interno M2 (`docs/audit/M2-audit-interno.md`).
 
 ### Fase 3 — Launchpad (≈3 settimane)
@@ -63,7 +63,7 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 1. ✅ Client Codama, app Next.js: crea e lancia, compra e vendi sulla curva, lock, burn, claim.
    - Fatto (`npm run test:chain`, 14 test): pagine Lanci, Crea un token, Token (curva, anti-sniper, compra/vendi, graduation, lock con vesting e beneficiario, prelievo, burn, raccolta tasse, quota del creatore, link) e Trasparenza (governance, pause, tesoro del buyback). Ogni azione è verificata su un `solana-test-validator` reale con Raydium CPMM ; `npm run localnet` avvia una rete locale con due token di prova.
    - Ricompense dei detentori: pannello di riscossione che ricalcola la radice dal file delle righe e la confronta con quella on-chain (`web/src/lib/rewards.ts`, prove identiche a `tools/snapshot`, verificato da `tests/unit/rewards.test.ts`). Flusso completo su Surfpool con il tempo che avanza (`tests/chain/rewards.test.ts`: pubblicazione, finestra di 24 ore, claim senza tassa, doppio claim e riga altrui rifiutati).
-   - Manca (Fase 5): ricostruzione dei saldi dalla blockchain e pubblicazione automatica del file delle righe.
+   - Ricompense operative: `npm run rewards -- prepara|pubblica` ricostruisce i saldi dalla blockchain, calcola con `jar-snapshot` e pubblica; il sito carica il file da `public/rewards`.
 2. DASHBOARD: autorità, tasse attuali e programmate, split, liquidità aggiunta e LP bruciati, JAR bruciati, lock e ricompense per wallet (comprese le posizioni bloccate), snapshot con radice e file verificabili, azioni dei guardian. Ogni valore ha il link all'account o alla transazione.
 3. E2E (Playwright) contro Surfpool e devnet.
 

@@ -1,6 +1,6 @@
 'use client';
 import { address, isAddress } from '@solana/kit';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { useApp } from '@/app/providers.tsx';
 import { burnIxs, claimCreatorIxs, claimRewardIxs, collectTaxesIxs, lockIxs, setLinksIxs, withdrawIxs } from '@/lib/actions.ts';
@@ -263,18 +263,39 @@ export function RewardsPanel({ t }: { t: TokenView }) {
     },
   );
 
+  async function accept(text: string) {
+    const file = parseClaimFile(JSON.parse(text));
+    const e = (epochs.data ?? []).find((x) => x.epoch.epoch === file.epoch);
+    setChecked({ file, problems: e ? await checkClaimFile(file, t.mint, e.epoch) : ['Questo periodo non è pubblicato on-chain'] });
+  }
+
   async function load(f: File | undefined) {
     setChecked(null);
     setReadError(null);
     if (!f) return;
     try {
-      const file = parseClaimFile(JSON.parse(await f.text()));
-      const e = (epochs.data ?? []).find((x) => x.epoch.epoch === file.epoch);
-      setChecked({ file, problems: e ? await checkClaimFile(file, t.mint, e.epoch) : ['Questo periodo non è pubblicato on-chain'] });
+      await accept(await f.text());
     } catch (e) {
       setReadError((e as Error).message);
     }
   }
+
+  // Il file dell'ultimo periodo pubblicato dal publisher sul sito (public/rewards), se c'è.
+  const latest = epochs.data?.[0];
+  useEffect(() => {
+    if (!latest) return;
+    let stop = false;
+    fetch(`/rewards/${t.mint}/${latest.epoch.epoch}.json`)
+      .then((r) => (r.ok ? r.text() : null))
+      .then((text) => {
+        if (!stop && text) return accept(text);
+      })
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latest?.address, t.mint]);
 
   const phase = target ? epochPhase(target.epoch, t.now) : null;
   return (
@@ -306,8 +327,8 @@ export function RewardsPanel({ t }: { t: TokenView }) {
       {epochs.data && epochs.data.length > 0 && (
         <>
           <label>
-            File delle ricompense del periodo
-            <small>Il file JSON pubblicato con il periodo. Viene controllato contro la blockchain prima di firmare.</small>
+            Carica un altro file delle ricompense
+            <small>Il sito carica da solo il file dell&apos;ultimo periodo. Qualunque file viene controllato contro la blockchain prima di firmare.</small>
             <input type="file" accept="application/json,.json" onChange={(e) => load(e.target.files?.[0])} />
           </label>
           {readError && <p className="warn">{readError}</p>}
