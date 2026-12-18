@@ -28,7 +28,7 @@
 | M1-05 | Bassa | Corretto | `AddQuoteAsset` su un mint già registrato resta in coda non eseguibile |
 | M1-06 | Info | Risolto per i token JAR (ADR 0007) | Il ritiro di un token tassato paga la tassa del token |
 | M1-07 | Info | Documentato | I token donati direttamente al `lock_vault` restano bloccati |
-| M1-08 | Info | Corretto per il fuzzing; resta la verifica del deploy su devnet | Il fuzzing gira su una build SBPFv0; l'artefatto di produzione è SBPFv3 |
+| M1-08 | Info | Corretto | Il fuzzing gira su una build SBPFv0; l'artefatto di produzione è SBPFv3 |
 | M1-09 | Info | Rischio residuo | Upgrade authority |
 | M1-10 | Info | Corretto | Gli strumenti scaricati in CI non sono verificati con hash fissati |
 | M1-11 | Info | Accettato | Dipendenze vulnerabili di Trident, solo nell'harness di fuzzing locale |
@@ -63,9 +63,9 @@ Se il mint era già nel registro, `execute_add_quote_asset` falliva all'`init` e
 
 ### M1-06, M1-07 — vedi ADR 0004, "Limiti noti".
 
-### M1-08 — Architettura SBPF (Info, corretto per il fuzzing)
+### M1-08 — Architettura SBPF (Info, corretto)
 `anchor build` produce SBPFv3 (`e_flags = 3`). Il runtime di Trident 0.12 (Solana 2.3) carica solo v0–v2, quindi la campagna Trident usa una build v0 dello stesso sorgente.
-**Correzione.** La campagna 2 (`tests/integration/tests/campaign2.rs`, audit M3 e M2-06) gira in LiteSVM sui `.so` SBPFv3 che vanno su devnet e copre tutti e cinque i programmi. Resta da confermare al deploy (Fase 5) che devnet accetti questi `.so`: se non li accettasse, si ricompila per la versione accettata e si ripete la campagna 2.
+**Correzione.** La campagna 2 (`tests/integration/tests/campaign2.rs`, audit M3 e M2-06) gira in LiteSVM sui `.so` SBPFv3 che vanno su devnet e copre tutti e cinque i programmi. **Verifica su devnet (18/12/2026, `solana feature status`):** il deploy SBPFv3 è attivo dall'epoch 1069 (SIMD-0178/0189/0377) e il deploy di SBPF v0–v2 è disattivato dall'epoch 1224 (SIMD-0500). Devnet accetta quindi solo il formato su cui gira la campagna 2. Lo script di deploy rifiuta un `.so` che non sia SBPFv3.
 
 ### M1-09 — Upgrade authority (Info, rischio residuo)
 Chi detiene l'upgrade authority può sostituire il codice. Per la Fase 5: multisig, timelock sugli upgrade, verifiable build e, dopo l'audit indipendente, valutare `jar_vault` immutabile.

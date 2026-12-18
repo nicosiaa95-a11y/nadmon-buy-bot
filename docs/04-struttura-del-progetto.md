@@ -112,6 +112,21 @@ La parte che parla con la blockchain va tenuta:
 - `web/src/lib/curve.ts`: i preventivi;
 - `web/src/clients`: generato in automatico dai programmi.
 
+## Pubblicare su devnet
+
+Nella cartella `web`: `npm run deploy -- --prova`. Lo script:
+
+- rifiuta il mainnet e qualunque rete che non sia devnet o un validatore locale;
+- usa chiavi di prova in `~/.jar-devnet` (fuori dal progetto, mai su git) e le crea se mancano;
+- se mancano SOL di prova dice quanti ne servono (circa 7) e a quale indirizzo mandarli;
+- pubblica i cinque programmi, prepara la governance e, con `--prova`, crea e compra un token
+  di prova;
+- scrive gli indirizzi pubblici in `deployments/devnet.json`.
+
+Si può rilanciare quante volte si vuole: salta quello che è già fatto. Attenzione: le chiavi di
+prova vivono nella macchina dove gira lo script. Se si perdono, su devnet basta generarne di
+nuove (cambiano gli indirizzi dei programmi).
+
 ## Come è verificato
 
 | Controllo | Dove | Cosa prova |
