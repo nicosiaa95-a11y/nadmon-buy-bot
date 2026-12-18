@@ -83,7 +83,7 @@
 
 ## 6. Processo
 
-- Ogni PR su `programs/` richiede: test verdi, test di attacco aggiornati, revisione del Security Engineer e report del Smart Contract Auditor (skill `auditor-skill`, `tob-solana-vulnerability-scanner`, `tob-differential-review`).
+- Ogni PR su `programs/` richiede: test verdi (LiteSVM **e** test on-chain dell'app su `solana-test-validator`, `cd web && npm run test:chain`: LiteSVM usa un affitto più basso di quello reale, audit M3-09), test di attacco aggiornati, revisione del Security Engineer e report del Smart Contract Auditor (skill `auditor-skill`, `tob-solana-vulnerability-scanner`, `tob-differential-review`).
 - Prima di un'eventuale proposta di mainnet: freeze del codice, controlli compensativi di ADR 0006 (audit interno in una sessione nuova, fuzzing sull'architettura pubblicata, tetti sui depositi, bug bounty), verifiable build, upgrade authority rimossa dai programmi di custodia e approvazione esplicita del proprietario. L'audit esterno resta raccomandato, ma il proprietario vi ha rinunciato (ADR 0006).
 
 ## 7. Rischi residui dichiarati

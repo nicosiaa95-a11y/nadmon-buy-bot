@@ -329,10 +329,11 @@ pub mod jar_launchpad {
 
         let real_sol = a.launch.real_sol;
         let grad_fee = fee(real_sol, GRADUATION_FEE_BPS);
+        let reserve = rent_reserve(&Rent::get()?);
         let sol_to_pool = real_sol
             .checked_sub(grad_fee)
             .and_then(|x| x.checked_sub(raydium_fee))
-            .and_then(|x| x.checked_sub(RENT_RESERVE))
+            .and_then(|x| x.checked_sub(reserve))
             .ok_or(LaunchError::InsufficientForPool)?;
 
         let mint_key = a.mint.key();

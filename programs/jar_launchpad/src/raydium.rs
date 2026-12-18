@@ -26,11 +26,25 @@ pub const POOL_VAULT_SEED: &[u8] = b"pool_vault";
 pub const LP_MINT_SEED: &[u8] = b"pool_lp_mint";
 pub const OBSERVATION_SEED: &[u8] = b"observation";
 
-/// Margine per gli account che Raydium crea a spese del creatore del pool (stato del pool,
-/// osservazioni, mint LP, due vault, conto LP) e per il nostro conto WSOL temporaneo:
-/// misurati ≈ 0,0146 SOL sul programma di devnet (test `graduation_crea_il_pool…`).
-/// Quanto non viene speso va a `fee_receiver` ed è riportato nell'evento `Graduated`.
-pub const RENT_RESERVE: u64 = 25_000_000;
+/// Dimensioni in byte degli account pagati dalla PDA del lancio alla graduation: stato del
+/// pool, osservazioni, mint LP, vault WSOL, vault del token (Token-2022 con estensioni:
+/// fino a 512 byte), conto LP e conto WSOL temporanei (questi due si chiudono e rendono
+/// l'affitto). Misurati sul programma di devnet.
+pub const POOL_ACCOUNT_SIZES: [usize; 7] = [637, 4075, 82, 165, 512, 165, 165];
+
+/// Margine fisso oltre agli affitti calcolati (0,005 SOL), per piccole variazioni di Raydium.
+pub const RENT_SLACK: u64 = 5_000_000;
+
+/// Lamport trattenuti per gli account di Raydium, calcolati con l'affitto **del cluster**
+/// (sysvar `Rent`): ≈ 0,0516 SOL con l'affitto attuale di mainnet e devnet. Un margine fisso
+/// tarato su LiteSVM, che usa un affitto più basso, non bastava su un validatore reale
+/// (test on-chain dell'app). Quanto non viene speso va a `fee_receiver`.
+pub fn rent_reserve(rent: &Rent) -> u64 {
+    POOL_ACCOUNT_SIZES
+        .iter()
+        .map(|&s| rent.minimum_balance(s))
+        .fold(RENT_SLACK, u64::saturating_add)
+}
 
 /// Campi letti dall'AmmConfig: `disable_create_pool` (byte 9) e `create_pool_fee`
 /// (u64 al byte 36), dopo discriminatore, bump, flag, indice e tre tassi u64.

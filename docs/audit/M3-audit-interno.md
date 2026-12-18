@@ -61,6 +61,7 @@
 | M3-06 | Info | Aperto in parte | La campagna 2 usa LiteSVM e non Trident; lock JAR e ricompense non sono coperti |
 | M3-07 | Info | Documentato | Il prezzo del pool parte l'1,3% sopra l'ultimo prezzo della curva |
 | M3-08 | Info | Documentato | Polvere di WSOL e affitto vanno a chi chiama; le donazioni tornano a chi le fa |
+| M3-09 | **Alta** (funzionale) | **Corretto** | La graduation falliva su un cluster reale: margine per gli affitti tarato su LiteSVM |
 
 ### M3-01 — Dipendenza da Raydium CPMM (Media, accettato)
 **Problema.** L'indirizzo di Raydium CPMM è fisso nel codice, ma il programma Raydium è aggiornabile dai suoi proprietari. Se fosse aggiornato in modo malevolo o con un bug:
@@ -114,6 +115,11 @@ Il pool apre circa l'1,3% sopra l'ultimo prezzo della curva. Chi compra alla fin
 
 ### M3-08 — Polvere e donazioni (Info)
 I conti temporanei WSOL e LP si chiudono a favore di chi chiama. Chi dona WSOL al conto temporaneo se lo ritrova o lo vede trasformato in liquidità o in JAR bruciati: nessuna perdita per il protocollo. Gli LP donati vengono bruciati e non bloccano l'istruzione (test `lp_donati_al_motore_non_bloccano`).
+
+### M3-09 — Margine della graduation tarato su LiteSVM (Alta, corretto)
+Trovato dai test on-chain dell'app (F4-1) su `solana-test-validator`. La graduation tratteneva un margine fisso di 0,025 SOL per gli account che Raydium crea a spese della PDA del lancio. LiteSVM 0.18 usa però un affitto più basso di quello reale: per esempio l'account delle osservazioni (4075 byte) costa 0,0108 SOL in LiteSVM e 0,0293 SOL su mainnet e devnet. Su un cluster vero servivano ≈ 0,044 SOL, quindi la commissione di creazione del pool (0,15 SOL) non si poteva pagare e **ogni graduation sarebbe fallita**. I fondi non si sarebbero persi (dopo 7 giorni la valvola di sicurezza riapre le vendite), ma nessun token avrebbe raggiunto Raydium.
+
+Correzione: `raydium::rent_reserve` calcola il margine con il sysvar `Rent` del cluster (affitto di ogni account in `POOL_ACCOUNT_SIZES` + 0,005 SOL). Verifica: test on-chain `uno sniper riempie la curva… poi graduation su Raydium` su validatore reale; il test LiteSVM confronta i SOL del pool con la stessa formula. Lezione: ogni importo che dipende dall'affitto va provato anche su un validatore reale, non solo in LiteSVM.
 
 ## Verifiche senza esito negativo (sintesi)
 - **I10 (custodia della curva):** controllata on-chain dopo ogni buy e sell, e dalla campagna 2 dopo ogni operazione.

@@ -131,8 +131,12 @@ fn esecuzioni_ripetute_svuotano_il_secchio() {
     let caller = funded(g.svm());
     let t0 = g.tax_state();
     let mut runs = 0;
-    while g.tax_state().liquidity_pending > 1_000 && runs < 30 {
-        g.add_liquidity(&caller).unwrap();
+    // Fino a 1 token intero: sotto, mezzo lotto vale meno di 1 lamport e il programma rifiuta
+    // giustamente la polvere (`NothingToAdd`).
+    while g.tax_state().liquidity_pending > 1_000_000 && runs < 30 {
+        let pend = g.tax_state().liquidity_pending;
+        g.add_liquidity(&caller)
+            .unwrap_or_else(|e| panic!("run {runs} pending {pend}: {e}"));
         warp(g.svm(), MIN_LIQUIDITY_INTERVAL_SECS);
         g.assert_solvent();
         assert_eq!(g.lp_supply(), 0);

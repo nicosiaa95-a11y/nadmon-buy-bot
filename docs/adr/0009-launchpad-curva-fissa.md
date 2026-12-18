@@ -42,11 +42,11 @@ Prodotto costante `x·y = k` sulle riserve virtuali. Gli arrotondamenti vanno se
 `graduate` è **permissionless**: chiunque può chiamarla quando la curva è esaurita, e non sceglie nulla. Importi, pool e destinazioni sono fissati nel programma. Tutto avviene in un'unica istruzione:
 1. legge dalla configurazione di Raydium (AmmConfig indice 0, indirizzo fissato nel codice e verificato come conto di Raydium) il costo di creazione del pool e il flag di disattivazione;
 2. invia l'1,5% dei SOL raccolti a `fee_receiver`;
-3. converte in WSOL `SOL raccolti − 1,5% − costo Raydium (0,15 SOL) − margine per gli account (0,025 SOL)`;
+3. converte in WSOL `SOL raccolti − 1,5% − costo Raydium (0,15 SOL) − margine per gli account`. **Modificato (audit M3-09):** il margine si calcola con l'affitto del cluster (`raydium::rent_reserve`: affitto degli account di Raydium e dei conti temporanei + 0,005 SOL), ≈ 0,0516 SOL su mainnet e devnet;
 4. crea il pool Raydium CPMM con quei SOL e i 206,9 milioni di token riservati. L'indirizzo del pool è la PDA `["pool", mint]` di `jar_launchpad`: **solo questo programma può firmarla**, quindi nessuno può creare quel pool prima (T14). Terzi possono creare altri pool dello stesso token, che però non bloccano la graduation;
 5. **brucia il 100% degli LP ricevuti** (I13) e chiude i conti temporanei;
 6. brucia i token eventualmente rimasti sulla curva (donazioni): nessuno li trattiene;
-7. invia a `fee_receiver` il margine non speso (≈ 0,0105 SOL misurati) e lascia a zero la PDA del lancio.
+7. invia a `fee_receiver` il margine non speso (≈ 0,0077 SOL in LiteSVM) e lascia a zero la PDA del lancio.
 
 Verificato nel sorgente di Raydium (`create_or_allocate_account`, `init` di Anchor) e da test: chi manda lamport in anticipo agli indirizzi che Raydium deve creare **non** blocca la graduation.
 
@@ -64,7 +64,7 @@ La pausa dei guardian non blocca la graduation (I7): è l'uscita naturale dei fo
 
 ### Limiti noti
 - **Indirizzi mainnet di Raydium non inclusi:** la feature `mainnet` del programma non compila finché non vengono verificati e aggiunti (prima del mainnet serve comunque la tua approvazione).
-- Il margine di 0,025 SOL dipende dalle dimensioni degli account di Raydium: se Raydium le aumentasse oltre il margine, la graduation fallirebbe e scatterebbe la valvola di sicurezza. Da ricontrollare a ogni aggiornamento di Raydium.
+- Il margine dipende dalle dimensioni degli account di Raydium (`POOL_ACCOUNT_SIZES`): se Raydium le aumentasse oltre il margine, la graduation fallirebbe e scatterebbe la valvola di sicurezza. Da ricontrollare a ogni aggiornamento di Raydium.
 - La graduation va chiamata con una transazione separata dopo l'ultimo acquisto (l'app lo farà in automatico).
 
 ## Prossimi passi

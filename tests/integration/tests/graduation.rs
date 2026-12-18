@@ -49,7 +49,13 @@ fn graduation_crea_il_pool_e_brucia_gli_lp() {
     assert_eq!(e.svm.get_account(&p.state).unwrap().owner, CPMM_PROGRAM);
 
     let grad_fee = fee(real_sol, GRADUATION_FEE_BPS);
-    let sol_to_pool = real_sol - grad_fee - RAYDIUM_FEE - jar_launchpad::raydium::RENT_RESERVE;
+    // Stesso calcolo di `raydium::rent_reserve`, con l'affitto del cluster simulato.
+    let reserve = jar_launchpad::raydium::POOL_ACCOUNT_SIZES
+        .iter()
+        .map(|&s| e.svm.minimum_balance_for_rent_exemption(s))
+        .sum::<u64>()
+        + jar_launchpad::raydium::RENT_SLACK;
+    let sol_to_pool = real_sol - grad_fee - RAYDIUM_FEE - reserve;
     // I13: nessun LP in circolazione; il conto LP temporaneo è chiuso.
     assert_eq!(spl_supply(&e, &p.lp_mint), 0);
     assert!(e.svm.get_account(&p.creator_lp).is_none());
@@ -67,7 +73,7 @@ fn graduation_crea_il_pool_e_brucia_gli_lp() {
     let got = e.lamports(&e.fee_receiver()) - fr0;
     let leftover = got - to_receiver;
     println!("margine non speso: {leftover} lamport");
-    assert!(leftover < jar_launchpad::raydium::RENT_RESERVE);
+    assert!(leftover < reserve);
     assert!(leftover < 12_000_000, "margine troppo alto: {leftover}");
     assert_eq!(l.total_fees, fee(real_sol, 100) + grad_fee);
 
