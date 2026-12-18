@@ -544,6 +544,23 @@ pub mod jar_tax_engine {
         Ok(())
     }
 
+    /// Chiude la ricevuta di un claim quando il periodo è chiuso (M2-04). Permissionless: la
+    /// rent torna sempre a chi ha riscosso. Un periodo chiuso non riapre mai e il suo numero
+    /// non si ripubblica, quindi senza ricevuta la riga resta comunque non riscuotibile.
+    pub fn close_claim_receipt(ctx: Context<CloseClaimReceipt>) -> Result<()> {
+        require!(
+            ctx.accounts.epoch.status == EPOCH_CLOSED,
+            TaxError::EpochNotClosed
+        );
+        let r = &ctx.accounts.receipt;
+        emit!(ClaimReceiptClosed {
+            epoch: r.epoch,
+            index: r.index,
+            claimant: r.claimant,
+        });
+        Ok(())
+    }
+
     /// Auto-liquidità (permissionless, ADR 0010). Dopo la graduation del token sul
     /// launchpad: preleva dal secchio liquidità un lotto (al massimo lo 0,2% della riserva
     /// di token del pool), ne vende metà per SOL sul pool, deposita token e SOL nel pool e
@@ -1559,6 +1576,26 @@ pub struct CloseRewardEpoch<'info> {
         constraint = epoch.mint == tax_state.mint @ TaxError::NotJarMint,
     )]
     pub epoch: Box<Account<'info, RewardEpoch>>,
+}
+
+#[derive(Accounts)]
+pub struct CloseClaimReceipt<'info> {
+    #[account(
+        seeds = [REWARD_EPOCH_SEED, epoch.mint.as_ref(), &epoch.epoch.to_le_bytes()],
+        bump = epoch.bump,
+    )]
+    pub epoch: Box<Account<'info, RewardEpoch>>,
+    #[account(
+        mut,
+        seeds = [CLAIM_SEED, epoch.key().as_ref(), &receipt.index.to_le_bytes()],
+        bump = receipt.bump,
+        constraint = receipt.epoch == epoch.key() @ TaxError::EpochNotActive,
+        close = claimant,
+    )]
+    pub receipt: Box<Account<'info, ClaimReceipt>>,
+    /// CHECK: riceve la rent; deve essere chi ha riscosso (e pagato la ricevuta).
+    #[account(mut, address = receipt.claimant @ TaxError::WrongClaimant)]
+    pub claimant: UncheckedAccount<'info>,
 }
 
 #[derive(Accounts)]

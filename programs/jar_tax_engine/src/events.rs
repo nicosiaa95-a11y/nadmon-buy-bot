@@ -85,6 +85,14 @@ pub struct RewardEpochClosed {
     pub returned: u64,
 }
 
+/// Ricevuta di claim chiusa a periodo chiuso: la rent torna a chi ha riscosso (M2-04).
+#[event]
+pub struct ClaimReceiptClosed {
+    pub epoch: Pubkey,
+    pub index: u64,
+    pub claimant: Pubkey,
+}
+
 #[event]
 pub struct LiquidityAdded {
     pub mint: Pubkey,

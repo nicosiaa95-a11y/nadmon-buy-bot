@@ -24,11 +24,14 @@ jobs:
       - name: Agave 4.1.2 + Anchor 1.2.2 (release ufficiali GitHub)
         run: |
           set -euo pipefail
+          # Impronte SHA-256 fissate (audit M1-10): un file diverso ferma la CI.
           curl -fsSL -o /tmp/solana.tar.bz2 https://github.com/anza-xyz/agave/releases/download/v4.1.2/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+          echo "5991d027a686eb419a709a479178b33eb83501e8a2bfbf599a81a286bfcbf770  /tmp/solana.tar.bz2" | sha256sum -c -
           mkdir -p ~/.local/share/solana/active ~/.local/bin
           tar -xjf /tmp/solana.tar.bz2 -C ~/.local/share/solana/active --strip-components=1
-          curl -fsSL -o ~/.local/bin/anchor https://github.com/solana-foundation/anchor/releases/download/v1.2.2/anchor-1.2.2-x86_64-unknown-linux-gnu
-          chmod 755 ~/.local/bin/anchor
+          curl -fsSL -o /tmp/anchor https://github.com/solana-foundation/anchor/releases/download/v1.2.2/anchor-1.2.2-x86_64-unknown-linux-gnu
+          echo "e2c35a973bcfe476f3a89b120e99820f917229faf33d3e71f6625bd94199e741  /tmp/anchor" | sha256sum -c -
+          install -m 755 /tmp/anchor ~/.local/bin/anchor
           echo "$HOME/.local/share/solana/active/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: build SBF dei programmi (i test di integrazione eseguono i .so reali)

@@ -23,14 +23,14 @@
 |---|---|---|---|
 | M1-01 | **Alta** | Corretto | Una transfer fee modificabile permette all'autorità del token di confiscare i token bloccati |
 | M1-02 | **Media** | Corretto | Un admin compromesso può annullare le pause dei guardian ed esaurirne il limite |
-| M1-03 | Bassa | Aperto | Le modifiche in coda sopravvivono alla rotazione dell'admin |
+| M1-03 | Bassa | Corretto | Le modifiche in coda sopravvivono alla rotazione dell'admin |
 | M1-04 | Bassa (design) | Accettato (ADR 0006) | Una maggioranza di guardian può bloccare per sempre la governance con il veto |
-| M1-05 | Bassa | Aperto | `AddQuoteAsset` su un mint già registrato resta in coda non eseguibile |
+| M1-05 | Bassa | Corretto | `AddQuoteAsset` su un mint già registrato resta in coda non eseguibile |
 | M1-06 | Info | Risolto per i token JAR (ADR 0007) | Il ritiro di un token tassato paga la tassa del token |
 | M1-07 | Info | Documentato | I token donati direttamente al `lock_vault` restano bloccati |
-| M1-08 | Info | Da verificare | Il fuzzing gira su una build SBPFv0; l'artefatto di produzione è SBPFv3 |
+| M1-08 | Info | Corretto per il fuzzing; resta la verifica del deploy su devnet | Il fuzzing gira su una build SBPFv0; l'artefatto di produzione è SBPFv3 |
 | M1-09 | Info | Rischio residuo | Upgrade authority |
-| M1-10 | Info | Aperto | Gli strumenti scaricati in CI non sono verificati con hash fissati |
+| M1-10 | Info | Corretto | Gli strumenti scaricati in CI non sono verificati con hash fissati |
 | M1-11 | Info | Accettato | Dipendenze vulnerabili di Trident, solo nell'harness di fuzzing locale |
 
 ### M1-01 — Transfer fee modificabile (Alta, corretto)
@@ -44,9 +44,10 @@
 **Correzione.** `unpause` richiede la soglia dei guardian; l'admin non ha più questo potere. L'evento `Unpaused` registra il numero di guardian firmatari.
 **Test:** `sblocco_anticipato_solo_dalla_soglia_dei_guardian`.
 
-### M1-03 — Modifiche in coda dopo la rotazione dell'admin (Bassa, aperto)
-Se la chiave dell'admin è compromessa e viene sostituita con `SetAdmin`, le modifiche già messe in coda dall'attaccante restano eseguibili. Oggi la mitigazione è il veto dei guardian.
-**Raccomandazione:** un contatore `admin_epoch` in `Config`, salvato in ogni `PendingChange` e controllato all'esecuzione.
+### M1-03 — Modifiche in coda dopo la rotazione dell'admin (Bassa, corretto)
+Se la chiave dell'admin è compromessa e viene sostituita con `SetAdmin`, le modifiche già messe in coda dall'attaccante restavano eseguibili. La mitigazione era solo il veto dei guardian.
+**Correzione (18/12/2026).** `Config.admin_epoch` cresce a ogni `SetAdmin` eseguito. Ogni `PendingChange` salva il valore al momento della proposta, e le tre istruzioni di esecuzione rifiutano una modifica proposta prima della sostituzione (`StaleAdminEpoch`). Le modifiche vecchie restano visibili finché i guardian non le annullano con il veto, che restituisce la rent.
+**Test:** `m1_03_rotazione_admin_invalida_le_modifiche_in_coda`.
 
 ### M1-04 — Veto illimitato dei guardian (design, decisione del proprietario)
 Una maggioranza di guardian collusi può porre il veto a ogni modifica, compresa la propria sostituzione. I fondi degli utenti non sono a rischio: i guardian non muovono fondi e i ritiri non sono mai bloccati. Il rischio è il blocco della governance.
@@ -55,19 +56,23 @@ Opzioni possibili:
 - (b) un numero massimo di veti per finestra di tempo;
 - (c) lasciare tutto com'è (scelta prudente per l'MVP).
 
-### M1-05 — `AddQuoteAsset` duplicato (Bassa, aperto)
-Se il mint è già nel registro, `execute_add_quote_asset` fallisce all'`init` e la `PendingChange` resta in coda finché non riceve il veto. Non è sfruttabile, ma conviene rifiutare il duplicato già in `queue_change`.
+### M1-05 — `AddQuoteAsset` duplicato (Bassa, corretto)
+Se il mint era già nel registro, `execute_add_quote_asset` falliva all'`init` e la `PendingChange` restava in coda finché non riceveva il veto. Non era sfruttabile.
+**Correzione (18/12/2026).** `queue_change` per `AddQuoteAsset` richiede come primo account extra la PDA del registro di quel mint e rifiuta la proposta se esiste già (`QuoteAssetAlreadyRegistered`).
+**Test:** `m1_05_asset_duplicato_rifiutato_in_coda`.
 
 ### M1-06, M1-07 — vedi ADR 0004, "Limiti noti".
 
-### M1-08 — Architettura SBPF (Info, da verificare)
-`anchor build` produce SBPFv3 (`e_flags = 3`). Il runtime di Trident 0.12 (Solana 2.3) carica solo v0–v2, quindi il fuzzing usa una build v0 dello stesso sorgente. [DA VERIFICARE] prima della Fase 5: quale versione SBPF accettano devnet e mainnet; il fuzzing va ripetuto sull'architettura che verrà davvero pubblicata.
+### M1-08 — Architettura SBPF (Info, corretto per il fuzzing)
+`anchor build` produce SBPFv3 (`e_flags = 3`). Il runtime di Trident 0.12 (Solana 2.3) carica solo v0–v2, quindi la campagna Trident usa una build v0 dello stesso sorgente.
+**Correzione.** La campagna 2 (`tests/integration/tests/campaign2.rs`, audit M3 e M2-06) gira in LiteSVM sui `.so` SBPFv3 che vanno su devnet e copre tutti e cinque i programmi. Resta da confermare al deploy (Fase 5) che devnet accetti questi `.so`: se non li accettasse, si ricompila per la versione accettata e si ripete la campagna 2.
 
 ### M1-09 — Upgrade authority (Info, rischio residuo)
 Chi detiene l'upgrade authority può sostituire il codice. Per la Fase 5: multisig, timelock sugli upgrade, verifiable build e, dopo l'audit indipendente, valutare `jar_vault` immutabile.
 
-### M1-10 — Download in CI (Info, aperto)
-La CI scarica Agave 4.1.2 e Anchor 1.2.2 dalle release ufficiali su GitHub, ma senza confrontarli con hash SHA-256 fissati. Va aggiunto il controllo.
+### M1-10 — Download in CI (Info, corretto)
+La CI scaricava Agave 4.1.2 e Anchor 1.2.2 dalle release ufficiali su GitHub senza confrontarli con hash SHA-256 fissati.
+**Correzione (18/12/2026).** La CI e `scripts/install-tools.sh` confrontano ogni file scaricato con l'impronta SHA-256 fissata (`sha256sum -c`): se non coincide, si fermano. Le impronte sono quelle registrate all'installazione iniziale (rapporto 00) e ricontrollate con un nuovo download.
 
 ### M1-11 — Dipendenze di Trident (Info, accettato)
 `cargo audit -f trident-tests/Cargo.lock` segnala RUSTSEC-2024-0344 (curve25519-dalek), RUSTSEC-2022-0093 (ed25519-dalek) e RUSTSEC-2026-0258 (h2), più alcune librerie non mantenute. Arrivano tutte da Trident 0.12 / Solana 2.3 e stanno **solo** nell'harness di fuzzing, eseguito in locale su dati generati. Non entrano nei programmi on-chain né nella CI. Da rivalutare quando uscirà Trident 0.13 stabile.

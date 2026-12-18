@@ -8,6 +8,11 @@
 //   npm run rewards -- pubblica <mint> <epoch> --chiave <file keypair> [--rpc URL]
 //     ricontrolla il file e pubblica la radice. La chiave deve essere quella del publisher
 //     registrato nella governance: solo keypair usa-e-getta di localnet/devnet, mai committate.
+//
+//   npm run rewards -- verifica <mint> <epoch> [--dati <file>] [--rpc URL]
+//     verifica indipendente (per chiunque, in particolare i guardian): ricostruisce i dati del
+//     periodo dalla blockchain, ricalcola le quote e confronta la radice pubblicata. Senza
+//     --dati usa public/rewards/<mint>/<epoch>-dati.json. Esce con codice 2 se trova problemi.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { address, createKeyPairSignerFromBytes, createSolanaRpc } from '@solana/kit';
@@ -15,7 +20,7 @@ import { publishRewardEpochIxs } from '@/lib/actions.ts';
 import { clusterTime } from '@/lib/data.ts';
 import { leafHash, merkleRoot, parseClaimFile, toHex } from '@/lib/rewards.ts';
 import { sendIxs } from '@/lib/send.ts';
-import { ROOT, ensureSnapshotBin, prepareEpoch } from './epoch.ts';
+import { ROOT, ensureSnapshotBin, prepareEpoch, verifyEpoch } from './epoch.ts';
 
 const PUBLIC = path.join(ROOT, 'web/public/rewards');
 
@@ -27,7 +32,7 @@ function option(name: string): string | undefined {
 async function main() {
   const [cmd, mintArg, epochArg] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !all[i - 1]?.startsWith('--'));
   const rpc = createSolanaRpc(option('--rpc') ?? 'http://127.0.0.1:8899');
-  if (!cmd || !mintArg) throw new Error('uso: prepara <mint> | pubblica <mint> <epoch> --chiave <file>');
+  if (!cmd || !mintArg) throw new Error('uso: prepara <mint> | pubblica <mint> <epoch> --chiave <file> | verifica <mint> <epoch> [--dati <file>]');
   const mint = address(mintArg);
 
   if (cmd === 'prepara') {
@@ -58,6 +63,19 @@ async function main() {
     const sig = await sendIxs(rpc, signer, await publishRewardEpochIxs(signer, mint, file));
     console.log(`Pubblicato il periodo ${file.epoch}: ${sig}`);
     return;
+  }
+  if (cmd === 'verifica') {
+    if (!epochArg) throw new Error('manca il numero del periodo');
+    ensureSnapshotBin();
+    const data = readFileSync(option('--dati') ?? path.join(PUBLIC, mint, `${epochArg}-dati.json`));
+    const problems = await verifyEpoch(rpc, mint, BigInt(epochArg), data);
+    if (problems.length === 0) {
+      console.log(`Periodo ${epochArg}: dati e radice corrispondono alla blockchain. Nessun problema.`);
+      return;
+    }
+    console.log(`Periodo ${epochArg}: TROVATI PROBLEMI. I guardian devono annullarlo entro le 24 ore di contestazione.`);
+    for (const p of problems) console.log(`- ${p}`);
+    process.exit(2);
   }
   throw new Error(`comando sconosciuto: ${cmd}`);
 }

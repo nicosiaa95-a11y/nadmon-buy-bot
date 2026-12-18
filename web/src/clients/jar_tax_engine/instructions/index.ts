@@ -13,6 +13,7 @@ export * from './buybackJarWithSol';
 export * from './cancelRewardEpoch';
 export * from './claimCreator';
 export * from './claimReward';
+export * from './closeClaimReceipt';
 export * from './closeRewardEpoch';
 export * from './distribute';
 export * from './harvest';

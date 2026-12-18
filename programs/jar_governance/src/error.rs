@@ -48,6 +48,10 @@ pub enum GovError {
     WrongRentReceiver,
     #[msg("Overflow aritmetico")]
     Overflow,
+    #[msg("Modifica proposta da un amministratore poi sostituito: non è più eseguibile")]
+    StaleAdminEpoch,
+    #[msg("Asset già presente nel registro")]
+    QuoteAssetAlreadyRegistered,
     #[msg("Il token JAR è già stato fissato e non si può cambiare")]
     JarMintAlreadySet,
     #[msg("Il token JAR deve essere già graduato sul launchpad JAR")]

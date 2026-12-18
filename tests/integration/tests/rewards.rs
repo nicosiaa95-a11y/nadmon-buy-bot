@@ -448,3 +448,44 @@ fn t23_claim_non_incassa_tasse_altrui() {
     r.e.distribute().unwrap();
     assert_eq!(r.e.tax_state().total_collected, 800 * ONE + 100 * ONE);
 }
+
+/// M2-04: la rent della ricevuta torna a chi ha riscosso, ma solo a periodo chiuso, così un
+/// secondo claim della stessa riga resta impossibile.
+#[test]
+fn m2_04_rent_delle_ricevute_restituita_a_periodo_chiuso() {
+    let mut r = setup();
+    let pending = r.e.tax_state().rewards_pending;
+    let out = r.snap(0, pending);
+    r.e.publish_output(&out).unwrap();
+    warp(&mut r.e.svm, DAY);
+    let u0 = r.users[0].kp.insecure_clone();
+    let d0 = r.users[0].acc;
+    r.e.claim_row(&out, &u0, &d0).unwrap();
+    let row = out
+        .claims
+        .iter()
+        .find(|c| c.wallet == u0.pubkey().to_string())
+        .unwrap()
+        .index;
+    let ep = epoch_pda(&r.e.mint(), 0);
+    let receipt = receipt_pda(&ep, row);
+    let rent = r.e.svm.get_account(&receipt).unwrap().lamports;
+
+    // Periodo ancora aperto: la ricevuta non si chiude.
+    assert_err(r.e.close_receipt(0, row, &u0.pubkey()), "EpochNotClosed");
+    warp(&mut r.e.svm, 30 * DAY);
+    r.e.close_epoch(0).unwrap();
+    // La rent va solo a chi ha riscosso.
+    let stranger = solana_keypair::Keypair::new().pubkey();
+    assert_err(r.e.close_receipt(0, row, &stranger), "WrongClaimant");
+    let before = r.e.svm.get_balance(&u0.pubkey()).unwrap_or(0);
+    r.e.close_receipt(0, row, &u0.pubkey()).unwrap();
+    assert_eq!(r.e.svm.get_balance(&u0.pubkey()).unwrap() - before, rent);
+    assert!(r
+        .e
+        .svm
+        .get_account(&receipt)
+        .is_none_or(|a| a.lamports == 0));
+    // Nessun secondo claim: il periodo è chiuso per sempre.
+    assert_err(r.e.claim_row(&out, &u0, &d0), "EpochNotActive");
+}

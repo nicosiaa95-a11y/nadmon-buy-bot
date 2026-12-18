@@ -21,6 +21,7 @@ import {
   serializeClaimFile,
 } from '@/lib/rewards.ts';
 import { explainError } from '@/lib/send.ts';
+import { closeReceiptsIxs, fetchClosableReceipts } from '@/lib/dashboard.ts';
 import { SOL, type Localnet, initProtocol, startSurfnet } from './localnet.ts';
 
 const HOUR = 3_600n;
@@ -136,4 +137,34 @@ test('dopo 24 ore ognuno riscuote la sua riga, intera e una sola volta; la riga 
 
   // Secondo claim della stessa riga: la ricevuta esiste già.
   await rejects(net.send(alice, await claimRewardIxs(alice, mint, { epoch: 0n, ...ra })), 'Già fatto: questa operazione risulta già eseguita');
+});
+
+test('a periodo finito chi ha riscosso recupera la rent della ricevuta (M2-04)', async () => {
+  const [row] = await fetchEpochs(net.rpc, mint);
+  // Prima della fine del periodo non c'è nulla da recuperare.
+  assert.equal((await fetchClosableReceipts(net.rpc, alice.address, await clusterTime(net.rpc))).length, 0);
+
+  await net.timeTravel(31n * 24n * HOUR);
+  const now = await clusterTime(net.rpc);
+  assert.equal(epochPhase(row.epoch, now), 'chiuso');
+  const rows = await fetchClosableReceipts(net.rpc, alice.address, now);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].epochActive, true, 'il periodo non è ancora stato chiuso on-chain');
+
+  const before = BigInt((await net.rpc.getBalance(alice.address, { commitment: 'confirmed' }).send()).value);
+  await net.send(alice, await closeReceiptsIxs(rows, alice.address));
+  const after = BigInt((await net.rpc.getBalance(alice.address, { commitment: 'confirmed' }).send()).value);
+  assert.ok(after - before > rows[0].rent - 20_000n, 'la rent torna ad Alice (meno la commissione di rete)');
+
+  const [closed] = await fetchEpochs(net.rpc, mint);
+  assert.equal(epochPhase(closed.epoch, now), 'chiuso');
+  assert.equal(closed.epoch.status, 2);
+  // La riga resta non riscuotibile: il periodo chiuso rifiuta ogni claim.
+  const ra = (await claimOf(file, alice.address, file.root))!;
+  await assert.rejects(net.send(alice, await claimRewardIxs(alice, mint, { epoch: 0n, ...ra })));
+  assert.equal((await fetchClosableReceipts(net.rpc, alice.address, now)).length, 0);
+  // Bob non ha ancora recuperato la sua: la vede ancora, ora a periodo già chiuso.
+  const bobRows = await fetchClosableReceipts(net.rpc, bob.address, now);
+  assert.equal(bobRows.length, 1);
+  assert.equal(bobRows[0].epochActive, false);
 });

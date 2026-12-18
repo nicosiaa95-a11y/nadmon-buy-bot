@@ -15,16 +15,16 @@
 
 | ID | Gravità | Stato | Titolo |
 |---|---|---|---|
-| M2-01 | **Media** (design) | Accettato dal proprietario, mitigazione da completare | Il pubblicatore può pubblicare una radice falsa; la difesa dipende dalla vigilanza dei guardian |
+| M2-01 | **Media** (design) | Accettato dal proprietario; verificatore indipendente fatto | Il pubblicatore può pubblicare una radice falsa; la difesa dipende dalla vigilanza dei guardian |
 | M2-02 | Bassa | Corretto | Il tool non validava le cronologie dei lock di wallet esclusi |
 | M2-03 | Bassa | Corretto | Il controllo di coerenza I11 era opzionale nel tool |
-| M2-04 | Bassa | Aperto | Le ricevute di claim e i periodi non si chiudono: il rent resta immobilizzato |
-| M2-05 | Bassa | Aperto | L'esclusione dei conti dei programmi (lock_vault, engine_vault) dipende dal file di dati |
-| M2-06 | Info | Aperto | Il fuzzer Trident non copre ancora Tax Engine e istruzioni JAR |
+| M2-04 | Bassa | Corretto | Le ricevute di claim e i periodi non si chiudono: il rent resta immobilizzato |
+| M2-05 | Bassa | Corretto | L'esclusione dei conti dei programmi (lock_vault, engine_vault) dipende dal file di dati |
+| M2-06 | Info | Corretto | Il fuzzer Trident non copre ancora Tax Engine e istruzioni JAR |
 | M2-07 | Info | Documentato | Quote JAR e liquidità senza uscita: il Tax Engine non va reso immutabile prima della Fase 3 |
 | M2-08 | Info | Documentato | Lock JAR sotto 100 unità minime non pagano l'1% |
 | M2-09 | Info | Documentato | Token donati all'`engine_vault` restano bloccati |
-| M2-10 | Info | Aperto | Fetcher RPC del tool di snapshot non ancora implementato |
+| M2-10 | Info | Corretto | Fetcher RPC del tool di snapshot non ancora implementato |
 
 ### M2-01 — Radice falsa del pubblicatore (Media, accettato)
 **Problema.** Un programma non può ricalcolare on-chain lo snapshot: la correttezza della radice si verifica solo fuori catena. Un pubblicatore compromesso, o in malafede, può assegnare a sé tutta la quota ricompense di un token.
@@ -37,9 +37,9 @@
 
 **Rischio residuo.** Se i guardian non controllano entro 24 h, la radice falsa viene pagata.
 **Raccomandazioni (Fase 5).**
-1. Un verificatore automatico indipendente dal pubblicatore che ricalcola ogni radice e avvisa i guardian.
+1. Un verificatore indipendente dal pubblicatore che ricalcola ogni radice e avvisa i guardian. **Fatto (18/12/2026):** `npm run rewards -- verifica <mint> <periodo>` (`web/scripts/epoch.ts`, `verifyEpoch`). Controlla che il file dei dati sia quello del `data_hash` on-chain, lo ricostruisce dalla blockchain e lo confronta byte per byte, poi ricalcola le quote con `jar-snapshot` e confronta radice e totale. Elenca i wallet con saldi falsi ed esce con codice 2. Test su Surfpool: `verifica indipendente: una radice falsa del publisher viene scoperta`. Resta da far girare in automatico a ogni pubblicazione (per esempio un'attività programmata dei guardian).
 2. Una chiave del pubblicatore separata da quelle di admin e guardian, su un hardware wallet o un servizio di firma.
-3. Valutare un tetto per periodo, per esempio al massimo il 50% della quota disponibile, per limitare il danno di una sola radice falsa.
+3. Valutare un tetto per periodo, per esempio al massimo il 50% della quota disponibile, per limitare il danno di una sola radice falsa. **Decisione del proprietario, aperta.**
 
 ### M2-02 — Cronologie non validate (Bassa, corretto)
 Una posizione con beneficiario escluso saltava il controllo d'ordine. Dati fuori ordine potevano falsare il valore finale usato dal controllo I11. Ora ogni cronologia viene validata. Test: `i11_lock_attribuiti_ai_beneficiari`.
@@ -47,22 +47,26 @@ Una posizione con beneficiario escluso saltava il controllo d'ordine. Dati fuori
 ### M2-03 — Controllo I11 opzionale (Bassa, corretto)
 L'ADR 0002 lo rende obbligatorio. Ora uno snapshot con posizioni e senza `lock_check` viene rifiutato (`MissingLockCheck`).
 
-### M2-04 — Rent non recuperabile (Bassa, aperto)
-`ClaimReceipt` (circa 0,0012 SOL per claim, pagati da chi riscuote) e `RewardEpoch` (pagato dal pubblicatore) non si chiudono mai. Proposta: `close_claim_receipt` dopo la chiusura del periodo, con il rent restituito a chi l'ha pagato. Il periodo chiuso resterebbe invece come storico.
+### M2-04 — Rent non recuperabile (Bassa, corretto)
+`ClaimReceipt` (circa 0,0012 SOL per claim, pagati da chi riscuote) non si chiudeva mai.
+**Correzione (18/12/2026).** Nuova istruzione permissionless `close_claim_receipt`: solo a periodo chiuso (`EpochNotClosed`), e la rent torna sempre a chi ha riscosso (`WrongClaimant`). Un periodo chiuso non riapre e il suo numero non si ripubblica, quindi senza ricevuta la riga resta non riscuotibile. Il `RewardEpoch` resta come storico. Nel sito, la pagina "Il mio wallet" mostra i SOL da recuperare e chiude le ricevute (chiudendo prima il periodo, se serve).
+**Test:** `m2_04_rent_delle_ricevute_restituita_a_periodo_chiuso` (LiteSVM), `a periodo finito chi ha riscosso recupera la rent della ricevuta` (Surfpool), campagna 2.
 
-### M2-05 — Esclusione dei conti dei programmi (Bassa, aperto)
+### M2-05 — Esclusione dei conti dei programmi (Bassa, corretto)
 Se il file di dati non esclude le PDA proprietarie di `lock_vault` ed `engine_vault`, queste ricevono una riga. Nessuno può riscuoterla, perché una PDA non firma, quindi la quota torna indietro dopo 30 giorni e non si perde. I veri detentori però ricevono meno in quel periodo. Proposta: il fetcher della Fase 5 aggiunge sempre queste PDA agli esclusi, con un test.
+**Correzione.** Il fetcher (`web/src/lib/snapshot.ts`, `programOwners`) esclude sempre la PDA del lancio, l'autorità del vault (proprietaria del `lock_vault`), l'autorità del Tax Engine (proprietaria dell'`engine_vault`) e l'autorità del pool Raydium. Test: `quote calcolate da jar-snapshot, pubblicate e riscosse da tutti` controlla che nessuna di queste abbia una riga.
 
-### M2-06 — Copertura del fuzzer (Info, aperto)
-La campagna Trident copre solo il `jar_vault` classico. Prima del mainnet (ADR 0006) servono flussi multi-programma (factory, tax engine, lock JAR, ricompense) sull'architettura SBPF che verrà pubblicata. Questo vale anche per M1-08.
+### M2-06 — Copertura del fuzzer (Info, corretto)
+La campagna Trident copriva solo il `jar_vault` classico.
+**Correzione.** La campagna 2 (audit M3) gira sui `.so` SBPFv3 e ora copre anche i lock in modalità JAR (`lock_jar`, `withdraw_jar`, `sweep_jar_owed`, con l'harvest del `lock_vault` lasciato a chiunque) e le ricompense (pubblicazione con `jar-snapshot`, claim, chiusura del periodo, chiusura delle ricevute), con due nuovi attacchi: ritiro del lock di un altro e claim della riga di un altro. Invarianti nuove dopo ogni operazione: I1 dei lock JAR, `total_locked` = somma delle posizioni, I4, `claimed` = somma delle righe riscosse, `rewards_reserved` = somma dei periodi attivi, liveness di ritiro e claim anche in pausa. Risultati in `docs/audit/M3-audit-interno.md`, M3-06.
 
 ### M2-07, M2-08, M2-09
 - **M2-07:** vedi ADR 0007, "Cosa NON è ancora operativo".
 - **M2-08:** `jar_cut` arrotonda per difetto, quindi un lock di meno di 100 unità minime non paga l'1%. Il guadagno è inferiore al costo della transazione.
 - **M2-09:** come M1-07, ma per il conto del Tax Engine.
 
-### M2-10 — Fetcher (Info, aperto)
-Vedi ADR 0008, "Cosa NON è ancora operativo".
+### M2-10 — Fetcher (Info, corretto)
+Fatto in F5-a: `web/src/lib/snapshot.ts` ricostruisce i saldi dalla blockchain, `npm run rewards -- prepara` e `pubblica` (ADR 0008). Limite noto: un cambio di proprietario di un conto (`SetAuthority`) non viene visto.
 
 ## Verifiche senza esito negativo (sintesi)
 - **T24:** nessun wallet può chiamare `refund_withheld` o `receive_jar_sweep`. Serve la firma della PDA di `jar_vault`, verificata con `seeds::program`.

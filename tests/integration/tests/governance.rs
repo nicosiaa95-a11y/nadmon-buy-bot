@@ -501,3 +501,73 @@ fn modifica_asset_non_eseguibile_con_istruzione_generica() {
     warp(&mut svm, 2 * DAY);
     assert_err(g.execute(&mut svm, id, None), "WrongInstructionForChange");
 }
+
+// ----------------------------------------------------------------- audit M1
+
+/// M1-03: se la chiave dell'admin finisce in mani sbagliate e l'admin viene sostituito,
+/// le modifiche messe in coda prima della sostituzione non sono più eseguibili.
+#[test]
+fn m1_03_rotazione_admin_invalida_le_modifiche_in_coda() {
+    let (mut svm, g) = setup();
+    let attacker = Keypair::new();
+    let new_admin = Keypair::new();
+    let malicious = g
+        .queue(
+            &mut svm,
+            &g.admin,
+            Change::SetFeeReceiver {
+                receiver: attacker.pubkey(),
+            },
+        )
+        .unwrap();
+    let rotation = g
+        .queue(
+            &mut svm,
+            &g.admin,
+            Change::SetAdmin {
+                new_admin: new_admin.pubkey(),
+            },
+        )
+        .unwrap();
+    warp(&mut svm, 2 * DAY);
+    g.execute(&mut svm, rotation, None).unwrap();
+    assert_err(g.execute(&mut svm, malicious, None), "StaleAdminEpoch");
+    assert_ne!(
+        read::<Config>(&svm, &config_pda()).fee_receiver,
+        attacker.pubkey()
+    );
+
+    // Il nuovo admin propone ed esegue normalmente.
+    svm.airdrop(&new_admin.pubkey(), 1_000_000_000).unwrap();
+    let ok = g
+        .queue(&mut svm, &new_admin, Change::SetTimelock { secs: 3 * DAY })
+        .unwrap();
+    warp(&mut svm, 2 * DAY);
+    g.execute(&mut svm, ok, None).unwrap();
+    assert_eq!(read::<Config>(&svm, &config_pda()).timelock_secs, 3 * DAY);
+}
+
+/// M1-05: un asset già nel registro viene rifiutato già in coda.
+#[test]
+fn m1_05_asset_duplicato_rifiutato_in_coda() {
+    let (mut svm, g) = setup();
+    let payer = funded(&mut svm);
+    let m = create_mint(&mut svm, &payer, MintOpts::default());
+    let change = Change::AddQuoteAsset {
+        mint: m.mint,
+        kind: QUOTE_KIND_STABLE,
+    };
+    let id = g.queue(&mut svm, &g.admin, change.clone()).unwrap();
+    warp(&mut svm, 2 * DAY);
+    g.execute_add_quote(&mut svm, id, &m.mint).unwrap();
+    assert_err(
+        g.queue(&mut svm, &g.admin, change.clone()).map(|_| vec![]),
+        "QuoteAssetAlreadyRegistered",
+    );
+    // Senza il conto del registro la richiesta non passa.
+    assert_err(
+        g.queue_without_accounts(&mut svm, &g.admin, change)
+            .map(|_| vec![]),
+        "MissingAccount",
+    );
+}

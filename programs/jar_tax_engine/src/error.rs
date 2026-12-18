@@ -66,4 +66,8 @@ pub enum TaxError {
     Paused,
     #[msg("Nessun SOL da usare nel tesoro del buyback")]
     NothingInTreasury,
+    #[msg("Il periodo non è ancora chiuso")]
+    EpochNotClosed,
+    #[msg("La rent della ricevuta torna solo a chi ha riscosso")]
+    WrongClaimant,
 }

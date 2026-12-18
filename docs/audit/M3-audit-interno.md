@@ -58,7 +58,7 @@
 | M3-03 | Bassa | Documentato | Le quote liquidità e JAR restano ferme se Raydium disattiva il pool |
 | M3-04 | Info | Documentato | La scelta del token JAR è un atto di fiducia nell'admin, una sola volta |
 | M3-05 | Info | Documentato | Gli scambi del motore pagano la tassa del token stesso |
-| M3-06 | Info | Aperto in parte | La campagna 2 usa LiteSVM e non Trident; lock JAR e ricompense non sono coperti |
+| M3-06 | Info | Corretto (18/12/2026) | La campagna 2 usa LiteSVM e non Trident; ora copre anche lock JAR e ricompense |
 | M3-07 | Info | Documentato | Il prezzo del pool parte l'1,3% sopra l'ultimo prezzo della curva |
 | M3-08 | Info | Documentato | Polvere di WSOL e affitto vanno a chi chiama; le donazioni tornano a chi le fa |
 | M3-09 | **Alta** (funzionale) | **Corretto** | La graduation falliva su un cluster reale: margine per gli affitti tarato su LiteSVM |
@@ -101,14 +101,18 @@ L'admin propone il token JAR una sola volta. Un admin in malafede potrebbe scegl
 ### M3-05 — Tassa sugli scambi del motore (Info)
 I token che il motore manda al pool pagano la tassa del token, dall'1 al 10%. Quella tassa viene trattenuta sul vault del pool e rientra nel motore al prossimo harvest. Non è una perdita, ma una parte di ogni lotto gira in cerchio. Le quote vengono quindi consumate un po' più lentamente di quanto dica il secchio.
 
-### M3-06 — Copertura del fuzzer (Info, aperto in parte)
+### M3-06 — Copertura del fuzzer (Info, corretto)
 Trident 0.12 carica solo programmi SBPFv0 (M1-08) e non permette di caricare il binario Raydium insieme ai programmi JAR in modo fedele. Per questo la campagna 2 gira in LiteSVM sui **`.so` SBPFv3 che vanno su devnet**: chiude M1-08 per i programmi coperti.
 
 Proptest genera le sequenze; il numero di casi si sceglie con `CAMPAIGN_CASES`:
 - in `cargo test` si eseguono 8 casi più lo scenario guidato del ciclo completo;
 - la campagna completa ne esegue 300.
 
-Restano fuori dalla campagna 2 le istruzioni JAR di `jar_vault` (lock e ritiro JAR) e le ricompense. Coprirle è il resto di M2-06.
+**Estensione del 18/12/2026 (M2-06).** La campagna 2 carica anche `jar_vault` e aggiunge: lock in modalità JAR con durata casuale, ritiro (prima dello sblocco deve fallire, dopo deve riuscire anche in pausa e senza tassa), `sweep_jar_owed`, raccolta delle tasse anche dal `lock_vault`, pubblicazione dei periodi con `jar-snapshot` sui saldi reali, claim (deve riuscire nella finestra, per intero, una sola volta), chiusura del periodo, chiusura della ricevuta (un estraneo non può prendersi la rent). Due nuovi attacchi: ritiro del lock di un altro utente e claim della riga di un altro. Invarianti nuove dopo ogni operazione: I1 dei lock JAR, `total_locked` uguale alla somma delle posizioni, I4, `claimed` uguale alla somma delle righe riscosse, `rewards_reserved` uguale alla somma dei periodi attivi.
+
+Prima campagna estesa: **2000 sequenze da 40–120 operazioni (build release, 2 min 18 s), nessuna violazione**. Operazioni riuscite: 5755 acquisti, 1253 vendite, 1049 trasferimenti, 2964 curve esaurite, 2110 graduation, 363 scambi sul pool, 3242 raccolte di tasse, 722 auto-liquidità, 165 buyback, 485 buyback dal tesoro SOL, 127 burn della quota JAR, 579 token JAR fissati, 2260 pause, 1422 lock JAR, 244 ritiri, 223 sweep, 877 periodi pubblicati, 181 claim, 58 periodi chiusi, 8938 attacchi respinti. La chiusura delle ricevute capita di rado nelle sequenze casuali (serve claim, poi 30 giorni, poi chiusura): la coprono lo scenario guidato `campagna_ciclo_completo`, il test LiteSVM `m2_04_*` e il test su Surfpool.
+
+Durante l'estensione la campagna ha trovato un solo errore, **nel test e non nei programmi**: il test chiedeva a `jar-snapshot` un periodo di durata zero, che il tool giustamente rifiuta (`InvalidPeriod`).
 
 ### M3-07 — Salto di prezzo alla graduation (Info)
 Il pool apre circa l'1,3% sopra l'ultimo prezzo della curva. Chi compra alla fine della curva e rivende sul pool paga una commissione dello 0,25% e la tassa del token (almeno 1%): il margine è quasi nullo. Vedi ADR 0009.

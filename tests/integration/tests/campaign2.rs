@@ -1,11 +1,12 @@
 //! Campagna 2 (F3-3): fuzzing a stati su più programmi insieme.
 //!
-//! Ogni caso crea governance, factory, launchpad, tax engine e il programma **reale** Raydium
+//! Ogni caso crea governance, factory, launchpad, tax engine, vault e il programma **reale** Raydium
 //! CPMM di devnet, lancia due token (X e il futuro token JAR) e quattro utenti. Poi esegue
 //! una sequenza casuale di operazioni: acquisti e vendite sulla curva, trasferimenti,
 //! esaurimento della curva, graduation, scambi sul pool, raccolta delle tasse,
 //! auto-liquidità, buyback JAR, burn della quota JAR, scelta del token JAR, pause, salti di
-//! tempo e tentativi di attacco con account sostituiti.
+//! tempo, lock e ritiri in modalità JAR (`jar_vault`), periodi di ricompensa (pubblicazione,
+//! claim, chiusura, chiusura delle ricevute) e tentativi di attacco con account sostituiti.
 //!
 //! Gira sui `.so` SBPFv3 che vanno su devnet (Trident 0.12 carica solo SBPFv0, vedi M1),
 //! con gli stessi helper dei test di integrazione. Numero di casi: `CAMPAIGN_CASES`
@@ -25,21 +26,35 @@
 //!   comprati; anti-sniper: nella finestra un acquisto oltre 1 milione di token fallisce;
 //! - liveness (I7): una vendita valida sulla curva riesce sempre, anche in pausa; un
 //!   acquisto valido riesce sempre se la curva è attiva e non in pausa;
+//! - I1 dei lock JAR: saldo del `lock_vault` ≥ `total_locked` + `jar_owed`, e
+//!   `total_locked` = Σ (amount − withdrawn) delle posizioni aperte;
+//! - un lock non si ritira prima dello sblocco; dopo, il ritiro riesce sempre (anche in pausa);
+//! - ricompense: `claimed ≤ total` (I4), `claimed` = somma delle righe riscosse,
+//!   `rewards_reserved` = Σ (total − claimed) dei periodi attivi; una riga si riscuote per
+//!   intero una sola volta e solo nella finestra; il claim riesce sempre nella finestra;
+//!   la ricevuta si chiude solo a periodo chiuso e la rent torna a chi ha riscosso;
 //! - gli attacchi con account sostituiti falliscono sempre e non cambiano nulla.
 
 use anchor_lang::prelude::Pubkey;
-use jar_common::constants::{MODULE_LAUNCHPAD, MODULE_TAX};
+use jar_common::constants::{MODULE_LAUNCHPAD, MODULE_TAX, MODULE_VAULT};
 use jar_governance::state::PauseState;
-use jar_integration_tests::factory::ATA_PROGRAM;
+use jar_integration_tests::factory::{compute_budget, ATA_PROGRAM};
 use jar_integration_tests::governance::{config_pda, pause_pda, read};
 use jar_integration_tests::launchpad::*;
 use jar_integration_tests::liquidity::*;
-use jar_integration_tests::tax::{engine_vault_pda, tax_state_pda, withheld_authority_pda, TAX};
+use jar_integration_tests::tax::{
+    claim_ix, close_epoch_ix, close_receipt_ix, engine_vault_pda, epoch_pda, lock_jar_accounts,
+    publish_ix, receipt_pda, snapshot, tax_state_pda, withdraw_jar_accounts,
+    withheld_authority_pda, TAX,
+};
 use jar_integration_tests::tokens::*;
+use jar_integration_tests::vault::{authority_pda, lock_vault_pda, mint_vault_pda, SYSTEM, VAULT};
 use jar_integration_tests::*;
 use jar_launchpad::raydium::{AMM_CONFIG, CPMM_PROGRAM, NATIVE_MINT};
 use jar_launchpad::state::*;
 use jar_tax_engine::state::TaxState;
+use jar_tax_engine::state::{RewardEpoch, EPOCH_ACTIVE, EPOCH_CLOSED};
+use jar_vault::state::{LockPosition, MintVault};
 use proptest::prelude::*;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
@@ -92,6 +107,32 @@ enum Op {
     Warp {
         secs: i64,
     },
+    LockJar {
+        u: usize,
+        j: bool,
+        pct: u8,
+        days: i64,
+    },
+    WithdrawJar {
+        k: usize,
+    },
+    Sweep {
+        j: bool,
+    },
+    Publish {
+        j: bool,
+    },
+    Claim {
+        u: usize,
+        j: bool,
+    },
+    CloseEpoch {
+        j: bool,
+    },
+    CloseReceipt {
+        u: usize,
+        j: bool,
+    },
     Attack {
         kind: u8,
         u: usize,
@@ -116,9 +157,17 @@ fn op() -> impl Strategy<Value = Op> {
         1 => Just(Op::BurnJarShare),
         2 => Just(Op::SetJar),
         1 => any::<bool>().prop_map(|tax| Op::Pause { tax }),
-        3 => prop_oneof![Just(5i64), Just(60), Just(16 * 60), Just(3600), Just(8 * DAY)]
+        5 => prop_oneof![Just(5i64), Just(60), Just(16 * 60), Just(3600), Just(DAY), Just(2 * DAY), Just(8 * DAY), Just(31 * DAY)]
             .prop_map(|secs| Op::Warp { secs }),
-        4 => (0u8..7, u, any::<bool>()).prop_map(|(kind, u, j)| Op::Attack { kind, u, j }),
+        3 => (u.clone(), any::<bool>(), 1u8..=100, 1i64..=20)
+            .prop_map(|(u, j, pct, days)| Op::LockJar { u, j, pct, days }),
+        3 => (0usize..64).prop_map(|k| Op::WithdrawJar { k }),
+        1 => any::<bool>().prop_map(|j| Op::Sweep { j }),
+        2 => any::<bool>().prop_map(|j| Op::Publish { j }),
+        6 => (u.clone(), any::<bool>()).prop_map(|(u, j)| Op::Claim { u, j }),
+        3 => any::<bool>().prop_map(|j| Op::CloseEpoch { j }),
+        4 => (u.clone(), any::<bool>()).prop_map(|(u, j)| Op::CloseReceipt { u, j }),
+        4 => (0u8..9, u, any::<bool>()).prop_map(|(kind, u, j)| Op::Attack { kind, u, j }),
     ]
 }
 
@@ -138,7 +187,28 @@ struct World {
     fees: u64,
     treasury: u64,
     pools: [Option<Pubkey>; 2],
+    locks: Vec<LockRec>,
+    nonce: u64,
+    epochs: Vec<EpochRec>,
     stats: Stats,
+}
+
+/// Lock in modalità JAR aperto da un utente (sempre a proprio favore).
+struct LockRec {
+    u: usize,
+    j: bool,
+    pos: Pubkey,
+    unlock: i64,
+}
+
+/// Periodo di ricompensa pubblicato, con le righe calcolate dal tool `jar-snapshot`.
+struct EpochRec {
+    j: bool,
+    n: u64,
+    out: jar_snapshot::Output,
+    /// Per riga: riscossa / ricevuta chiusa.
+    claimed: Vec<bool>,
+    receipt_closed: Vec<bool>,
 }
 
 #[derive(Default, Debug)]
@@ -173,6 +243,24 @@ impl World {
             });
             users.push(User { kp, acc });
         }
+        // Custodia dei lock (jar_vault) per i due token.
+        load_program(&mut e.svm, VAULT, "jar_vault.so", &c.pubkey());
+        for m in mints {
+            let i = ix(
+                VAULT,
+                jar_vault::accounts::InitMintVault {
+                    payer: c.pubkey(),
+                    mint: m,
+                    mint_vault: mint_vault_pda(&m),
+                    vault_authority: authority_pda(),
+                    lock_vault: lock_vault_pda(&m),
+                    token_program: TOKEN_2022,
+                    system_program: SYSTEM,
+                },
+                jar_vault::instruction::InitMintVault {},
+            );
+            send(&mut e.svm, &c, &[i], &[]).unwrap();
+        }
         let attacker = funded(&mut e.svm);
         e.svm.airdrop(&attacker.pubkey(), 500 * SOL).unwrap();
         let whale = Trader {
@@ -191,6 +279,9 @@ impl World {
             fees,
             treasury: 0,
             pools: [None, None],
+            locks: Vec::new(),
+            nonce: 0,
+            epochs: Vec::new(),
             stats: Stats::default(),
         }
     }
@@ -353,6 +444,8 @@ impl World {
             Op::Collect { j } => {
                 let mut accs: Vec<Pubkey> = self.users.iter().map(|u| u.acc[j as usize]).collect();
                 accs.push(curve_vault(&self.m(j)));
+                // Anche il conto dei lock: chiunque può raccoglierne le tasse trattenute.
+                accs.push(lock_vault_pda(&self.m(j)));
                 if self.launch(j).status == STATUS_GRADUATED {
                     accs.push(pool_addrs(&self.m(j)).token_vault(&self.m(j)));
                 }
@@ -470,6 +563,56 @@ impl World {
                 }
             }
             Op::Warp { secs } => warp(&mut self.g.e.svm, secs),
+            Op::LockJar { u, j, pct, days } => {
+                signer = Some(u);
+                self.lock_jar(u, j, pct, days);
+            }
+            Op::WithdrawJar { k } => {
+                if !self.locks.is_empty() {
+                    let k = k % self.locks.len();
+                    signer = Some(self.locks[k].u);
+                    self.withdraw_jar(k);
+                }
+            }
+            Op::Sweep { j } => {
+                let m = self.m(j);
+                let i = ix(
+                    VAULT,
+                    jar_vault::accounts::SweepJarOwed {
+                        mint: m,
+                        mint_vault: mint_vault_pda(&m),
+                        lock_vault: lock_vault_pda(&m),
+                        vault_authority: authority_pda(),
+                        tax_state: tax_state_pda(&m),
+                        withheld_authority: withheld_authority_pda(),
+                        engine_vault: engine_vault_pda(&m),
+                        tax_engine_program: TAX,
+                        token_program: TOKEN_2022,
+                    },
+                    jar_vault::instruction::SweepJarOwed {},
+                );
+                let caller = funded(&mut self.g.e.svm);
+                let owed = self.mint_vault(j).jar_owed;
+                let r = send(
+                    &mut self.g.e.svm,
+                    &caller,
+                    &[compute_budget(400_000), i],
+                    &[],
+                );
+                if r.is_ok() {
+                    assert_eq!(self.mint_vault(j).jar_owed, 0);
+                    if owed > 0 {
+                        self.ok("sweep");
+                    }
+                }
+            }
+            Op::Publish { j } => self.publish(j),
+            Op::Claim { u, j } => {
+                signer = Some(u);
+                self.claim(u, j);
+            }
+            Op::CloseEpoch { j } => self.close_epoch(j),
+            Op::CloseReceipt { u, j } => self.close_receipt(u, j),
             Op::Attack { kind, u, j } => self.attack(kind, u, j),
         }
         if signer != Some(usize::MAX) {
@@ -481,6 +624,287 @@ impl World {
             }
         }
         self.check();
+    }
+
+    fn mint_vault(&self, j: bool) -> MintVault {
+        read(&self.g.e.svm, &mint_vault_pda(&self.m(j)))
+    }
+
+    fn lock_jar(&mut self, u: usize, j: bool, pct: u8, days: i64) {
+        let t = self.user(u, j);
+        let amount = (self.bal(&t.acc) as u128 * pct as u128 / 100) as u64;
+        if amount == 0 {
+            return;
+        }
+        let m = self.m(j);
+        let nonce = self.nonce;
+        self.nonce += 1;
+        let unlock = self.now() + days * DAY;
+        let owner = t.kp.pubkey();
+        let i = ix(
+            VAULT,
+            lock_jar_accounts(&m, &owner, &t.acc, nonce),
+            jar_vault::instruction::LockJar {
+                nonce,
+                amount,
+                cliff_ts: unlock,
+                unlock_ts: unlock,
+                beneficiary: owner,
+            },
+        );
+        let before = self.bal(&t.acc);
+        let r = send(&mut self.g.e.svm, &t.kp, &[compute_budget(400_000), i], &[]);
+        if r.is_err() {
+            // Le nuove entrate si fermano solo con la pausa del vault o del motore (rimborso).
+            assert!(
+                self.paused_module(MODULE_TAX) || self.paused_module(MODULE_VAULT),
+                "lock valido rifiutato: {r:?}"
+            );
+            return;
+        }
+        assert_eq!(
+            before - self.bal(&t.acc),
+            amount,
+            "il lock preleva esattamente l'importo"
+        );
+        let pos = jar_integration_tests::vault::position_pda(&owner, &m, nonce);
+        let p: LockPosition = read(&self.g.e.svm, &pos);
+        assert_eq!(p.owner, owner);
+        assert_eq!(p.beneficiary, owner);
+        assert!(p.amount > 0 && p.amount <= amount);
+        self.locks.push(LockRec { u, j, pos, unlock });
+        self.ok("lock_jar");
+    }
+
+    fn withdraw_jar(&mut self, k: usize) {
+        let (u, j, pos, unlock) = {
+            let l = &self.locks[k];
+            (l.u, l.j, l.pos, l.unlock)
+        };
+        let p: LockPosition = read(&self.g.e.svm, &pos);
+        let left = p.amount - p.withdrawn;
+        if left == 0 {
+            return;
+        }
+        let t = self.user(u, j);
+        let m = self.m(j);
+        let mk = |amount: u64| {
+            ix(
+                VAULT,
+                withdraw_jar_accounts(&m, &t.kp.pubkey(), &pos, &t.acc),
+                jar_vault::instruction::WithdrawJar { amount },
+            )
+        };
+        let before = self.bal(&t.acc);
+        if self.now() < unlock {
+            let r = send(
+                &mut self.g.e.svm,
+                &t.kp,
+                &[compute_budget(400_000), mk(1)],
+                &[],
+            );
+            assert!(r.is_err(), "ritiro prima dello sblocco");
+            assert_eq!(self.bal(&t.acc), before);
+            return;
+        }
+        // Liveness: dopo lo sblocco il ritiro riesce sempre, anche in pausa.
+        let r = send(
+            &mut self.g.e.svm,
+            &t.kp,
+            &[compute_budget(400_000), mk(left)],
+            &[],
+        );
+        assert!(r.is_ok(), "ritiro dopo lo sblocco rifiutato: {r:?}");
+        assert_eq!(self.bal(&t.acc) - before, left, "il ritiro non paga tasse");
+        let p: LockPosition = read(&self.g.e.svm, &pos);
+        assert_eq!(p.withdrawn, p.amount);
+        self.ok("withdraw_jar");
+    }
+
+    fn epoch(&self, j: bool, n: u64) -> RewardEpoch {
+        read(&self.g.e.svm, &epoch_pda(&self.m(j), n))
+    }
+
+    fn publish(&mut self, j: bool) {
+        let m = self.m(j);
+        let t = self.tax(j);
+        let now = self.now();
+        let total = t.rewards_pending / 2;
+        let holders: Vec<(Pubkey, u64)> = self
+            .users
+            .iter()
+            .map(|u| (u.kp.pubkey(), self.bal(&u.acc[j as usize])))
+            .filter(|(_, b)| *b > 0)
+            .collect();
+        // Un periodo di durata zero non ha un file di dati: il tool lo rifiuta (InvalidPeriod).
+        if total == 0 || holders.is_empty() || now <= t.last_epoch_end_ts {
+            return;
+        }
+        let n = t.next_epoch;
+        let out = snapshot(&m, n, t.last_epoch_end_ts, now, total, &holders);
+        let root = jar_integration_tests::tax::hex32(&out.root);
+        let publisher = self.g.e.gov.publisher.insecure_clone();
+        let i = publish_ix(&publisher.pubkey(), &m, n, root, now, out.total);
+        let r = send(&mut self.g.e.svm, &publisher, &[i], &[]);
+        let allowed = now >= t.last_claim_start_ts
+            && now - t.last_epoch_end_ts >= jar_tax_engine::state::MIN_EPOCH_SECS;
+        assert_eq!(r.is_ok(), allowed, "pubblicazione: {r:?}");
+        if r.is_ok() {
+            let t1 = self.tax(j);
+            assert_eq!(t1.rewards_pending, t.rewards_pending - out.total);
+            assert_eq!(t1.rewards_reserved, t.rewards_reserved + out.total);
+            let rows = out.claims.len();
+            self.epochs.push(EpochRec {
+                j,
+                n,
+                out,
+                claimed: vec![false; rows],
+                receipt_closed: vec![false; rows],
+            });
+            self.ok("publish");
+        }
+    }
+
+    /// Riga dell'utente (riscossa o no, ricevuta ancora aperta). Preferisce i periodi in cui
+    /// l'operazione dovrebbe riuscire (finestra aperta per il claim, periodo chiuso per la
+    /// ricevuta); altrimenti il più recente, per provare anche i rifiuti.
+    fn row_of(&self, u: usize, j: bool, claimed: bool) -> Option<(usize, usize)> {
+        let w = self.users[u].kp.pubkey().to_string();
+        let now = self.now();
+        let rows: Vec<(usize, usize)> = self
+            .epochs
+            .iter()
+            .enumerate()
+            .rev()
+            .filter_map(|(k, e)| {
+                if e.j != j {
+                    return None;
+                }
+                let r = e.out.claims.iter().position(|c| c.wallet == w)?;
+                (e.claimed[r] == claimed && !e.receipt_closed[r]).then_some((k, r))
+            })
+            .collect();
+        let good = |&(k, _): &(usize, usize)| {
+            let e = self.epoch(j, self.epochs[k].n);
+            if claimed {
+                e.status == EPOCH_CLOSED
+            } else {
+                e.status == EPOCH_ACTIVE && now >= e.claim_start_ts && now < e.claim_end_ts
+            }
+        };
+        rows.iter().copied().find(good).or(rows.first().copied())
+    }
+
+    fn claim(&mut self, u: usize, j: bool) {
+        let Some((k, r)) = self.row_of(u, j, false) else {
+            return;
+        };
+        let (n, c) = (self.epochs[k].n, self.epochs[k].out.claims[r].clone());
+        let e = self.epoch(j, n);
+        let now = self.now();
+        let open = e.status == EPOCH_ACTIVE && now >= e.claim_start_ts && now < e.claim_end_ts;
+        let t = self.user(u, j);
+        let proof: Vec<[u8; 32]> = c
+            .proof
+            .iter()
+            .map(|p| jar_integration_tests::tax::hex32(p))
+            .collect();
+        let i = claim_ix(
+            &t.kp.pubkey(),
+            &self.m(j),
+            n,
+            c.index,
+            c.amount,
+            proof,
+            &t.acc,
+        );
+        let before = self.bal(&t.acc);
+        let res = send(
+            &mut self.g.e.svm,
+            &t.kp,
+            &[compute_budget(400_000), i.clone()],
+            &[],
+        );
+        // Liveness: nella finestra il claim riesce sempre (la pausa non lo ferma).
+        assert_eq!(res.is_ok(), open, "claim: {res:?}");
+        if res.is_ok() {
+            assert_eq!(
+                self.bal(&t.acc) - before,
+                c.amount,
+                "la riga si riscuote per intero"
+            );
+            self.epochs[k].claimed[r] = true;
+            // Una sola volta.
+            warp(&mut self.g.e.svm, 1);
+            let again = send(&mut self.g.e.svm, &t.kp, &[compute_budget(400_000), i], &[]);
+            assert!(again.is_err(), "doppio claim");
+            self.ok("claim");
+        }
+    }
+
+    fn close_epoch(&mut self, j: bool) {
+        let Some(k) = self
+            .epochs
+            .iter()
+            .position(|e| e.j == j && self.epoch(j, e.n).status == EPOCH_ACTIVE)
+        else {
+            return;
+        };
+        let n = self.epochs[k].n;
+        let e = self.epoch(j, n);
+        let t0 = self.tax(j);
+        let caller = funded(&mut self.g.e.svm);
+        let close = close_epoch_ix(&self.m(j), n);
+        let r = send(&mut self.g.e.svm, &caller, &[close], &[]);
+        assert_eq!(
+            r.is_ok(),
+            self.now() >= e.claim_end_ts,
+            "chiusura del periodo: {r:?}"
+        );
+        if r.is_ok() {
+            let t1 = self.tax(j);
+            assert_eq!(
+                t1.rewards_pending,
+                t0.rewards_pending + (e.total - e.claimed)
+            );
+            self.ok("close_epoch");
+        }
+    }
+
+    fn close_receipt(&mut self, u: usize, j: bool) {
+        let Some((k, r)) = self.row_of(u, j, true) else {
+            return;
+        };
+        let n = self.epochs[k].n;
+        let index = self.epochs[k].out.claims[r].index;
+        let who = self.users[u].kp.pubkey();
+        let m = self.m(j);
+        let receipt = receipt_pda(&epoch_pda(&m, n), index);
+        let rent = self.g.e.lamports(&receipt);
+        let closed = self.epoch(j, n).status == EPOCH_CLOSED;
+        // Chiunque può chiamarla: un estraneo che prova a farsi dare la rent fallisce.
+        let atk = self.attacker.insecure_clone();
+        let stolen = send(
+            &mut self.g.e.svm,
+            &atk,
+            &[close_receipt_ix(&m, n, index, &atk.pubkey())],
+            &[],
+        );
+        assert!(stolen.is_err(), "rent della ricevuta dirottata");
+        let caller = funded(&mut self.g.e.svm);
+        let before = self.g.e.lamports(&who);
+        let res = send(
+            &mut self.g.e.svm,
+            &caller,
+            &[close_receipt_ix(&m, n, index, &who)],
+            &[],
+        );
+        assert_eq!(res.is_ok(), closed, "chiusura della ricevuta: {res:?}");
+        if res.is_ok() {
+            assert_eq!(self.g.e.lamports(&who) - before, rent);
+            self.epochs[k].receipt_closed[r] = true;
+            self.ok("close_receipt");
+        }
     }
 
     fn tax(&self, j: bool) -> TaxState {
@@ -542,6 +966,45 @@ impl World {
                 a.jar_engine_vault = self.users[u].acc[1];
                 self.g.sol_buyback_with(&atk, a)
             }
+            // Ritirare il lock di un altro utente verso il proprio conto.
+            7 => {
+                let pos = self
+                    .locks
+                    .iter()
+                    .find(|l| l.u == u && l.j == j)
+                    .map(|l| l.pos)
+                    .unwrap_or_else(|| {
+                        jar_integration_tests::vault::position_pda(&victim.kp.pubkey(), &m, 0)
+                    });
+                let mut a = withdraw_jar_accounts(&m, &atk.pubkey(), &pos, &victim.acc);
+                a.beneficiary = atk.pubkey();
+                let i = ix(VAULT, a, jar_vault::instruction::WithdrawJar { amount: 1 });
+                send(&mut self.g.e.svm, &atk, &[compute_budget(400_000), i], &[])
+            }
+            // Riscuotere la riga di ricompensa di un altro utente.
+            8 => {
+                let w = victim.kp.pubkey().to_string();
+                let row = self.epochs.iter().rev().filter(|e| e.j == j).find_map(|e| {
+                    e.out
+                        .claims
+                        .iter()
+                        .find(|c| c.wallet == w)
+                        .map(|c| (e.n, c.clone()))
+                });
+                match row {
+                    Some((n, c)) => {
+                        let proof = c
+                            .proof
+                            .iter()
+                            .map(|p| jar_integration_tests::tax::hex32(p))
+                            .collect();
+                        let i =
+                            claim_ix(&atk.pubkey(), &m, n, c.index, c.amount, proof, &victim.acc);
+                        send(&mut self.g.e.svm, &atk, &[compute_budget(400_000), i], &[])
+                    }
+                    None => Err("nessuna riga".into()),
+                }
+            }
             // Buyback che consegna i JAR all'attaccante invece di bruciarli.
             _ => {
                 let jar = self.mints[1];
@@ -588,6 +1051,41 @@ impl World {
             // Solvibilità del Tax Engine.
             let t = self.tax(j);
             assert!(self.bal(&engine_vault_pda(&m)) >= t.buckets().unwrap());
+            // I1 dei lock JAR.
+            let mv = self.mint_vault(j);
+            assert!(
+                self.bal(&lock_vault_pda(&m)) >= mv.required_balance().unwrap(),
+                "I1 violata sul token {k}"
+            );
+            let outstanding: u64 = self
+                .locks
+                .iter()
+                .filter(|l| l.j == j)
+                .map(|l| {
+                    let p: LockPosition = read(&self.g.e.svm, &l.pos);
+                    p.amount - p.withdrawn
+                })
+                .sum();
+            assert_eq!(mv.total_locked, outstanding);
+            // Ricompense: I4 e contabilità dei periodi.
+            let mut reserved = 0u64;
+            for e in self.epochs.iter().filter(|e| e.j == j) {
+                let on: RewardEpoch = read(&self.g.e.svm, &epoch_pda(&m, e.n));
+                assert!(on.claimed <= on.total, "I4 violata");
+                let paid: u64 = e
+                    .out
+                    .claims
+                    .iter()
+                    .zip(&e.claimed)
+                    .filter(|(_, c)| **c)
+                    .map(|(c, _)| c.amount)
+                    .sum();
+                assert_eq!(on.claimed, paid);
+                if on.status == EPOCH_ACTIVE {
+                    reserved += on.total - on.claimed;
+                }
+            }
+            assert_eq!(t.rewards_reserved, reserved, "rewards_reserved");
             // Offerta mai in aumento.
             let s = supply(&self.g.e.svm, &m);
             assert!(s <= self.supply[k], "offerta aumentata");
@@ -803,6 +1301,63 @@ fn campagna_ciclo_completo() {
             Op::Warp { secs: 16 * 60 },
         ]);
     }
+    // Lock JAR e ricompense: lock, periodo, claim, attacchi, chiusure, ritiro.
+    seq.extend([
+        Op::Collect { j: false },
+        Op::Collect { j: true },
+        Op::LockJar {
+            u: 2,
+            j: false,
+            pct: 50,
+            days: 3,
+        },
+        Op::LockJar {
+            u: 1,
+            j: true,
+            pct: 30,
+            days: 1,
+        },
+        Op::WithdrawJar { k: 0 },
+        Op::Warp { secs: DAY },
+        Op::Publish { j: false },
+        Op::Publish { j: true },
+        Op::Claim { u: 0, j: false },
+        Op::Warp { secs: DAY + 60 },
+    ]);
+    for u in 0..USERS {
+        seq.extend([
+            Op::Attack {
+                kind: 8,
+                u,
+                j: false,
+            },
+            Op::Claim { u, j: false },
+            Op::Claim { u, j: true },
+        ]);
+    }
+    seq.extend([
+        Op::Attack {
+            kind: 7,
+            u: 2,
+            j: false,
+        },
+        Op::CloseReceipt { u: 0, j: false },
+        Op::CloseEpoch { j: false },
+        Op::WithdrawJar { k: 0 },
+        Op::WithdrawJar { k: 1 },
+        Op::Sweep { j: false },
+        Op::Sweep { j: true },
+    ]);
+    for _ in 0..4 {
+        seq.push(Op::Warp { secs: 8 * DAY });
+    }
+    seq.extend([
+        Op::CloseEpoch { j: false },
+        Op::CloseEpoch { j: true },
+        Op::CloseReceipt { u: 0, j: false },
+        Op::CloseReceipt { u: 1, j: true },
+        Op::Publish { j: false },
+    ]);
     w.check();
     for o in &seq {
         w.run(o);
@@ -821,6 +1376,13 @@ fn campagna_ciclo_completo() {
         "sol_buyback",
         "burn_jar_share",
         "attack_blocked",
+        "lock_jar",
+        "withdraw_jar",
+        "sweep",
+        "publish",
+        "claim",
+        "close_epoch",
+        "close_receipt",
     ] {
         assert!(w.stats.ok.contains_key(k), "operazione mai riuscita: {k}");
     }

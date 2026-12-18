@@ -181,22 +181,7 @@ impl Env {
         source: &Pubkey,
         nonce: u64,
     ) -> jar_vault::accounts::LockJar {
-        let mint = self.m.mint;
-        jar_vault::accounts::LockJar {
-            owner: *owner,
-            mint,
-            mint_vault: mint_vault_pda(&mint),
-            lock_vault: lock_vault_pda(&mint),
-            source: *source,
-            position: position_pda(owner, &mint, nonce),
-            pause: pause_pda(jar_common::constants::MODULE_VAULT),
-            vault_authority: authority_pda(),
-            tax_state: tax_state_pda(&mint),
-            withheld_authority: withheld_authority_pda(),
-            tax_engine_program: TAX,
-            token_program: TOKEN_2022,
-            system_program: SYSTEM,
-        }
+        lock_jar_accounts(&self.m.mint, owner, source, nonce)
     }
 
     pub fn lock_jar(
@@ -227,20 +212,7 @@ impl Env {
         position: &Pubkey,
         destination: &Pubkey,
     ) -> jar_vault::accounts::WithdrawJar {
-        let mint = self.m.mint;
-        jar_vault::accounts::WithdrawJar {
-            beneficiary: *beneficiary,
-            position: *position,
-            mint,
-            mint_vault: mint_vault_pda(&mint),
-            lock_vault: lock_vault_pda(&mint),
-            vault_authority: authority_pda(),
-            destination: *destination,
-            tax_state: tax_state_pda(&mint),
-            withheld_authority: withheld_authority_pda(),
-            tax_engine_program: TAX,
-            token_program: TOKEN_2022,
-        }
+        withdraw_jar_accounts(&self.m.mint, beneficiary, position, destination)
     }
 
     pub fn withdraw_jar(
@@ -278,6 +250,146 @@ impl Env {
         let p = self.payer.insecure_clone();
         send(&mut self.svm, &p, &[compute_budget(400_000), i], &[])
     }
+}
+
+/// Account di `lock_jar` per un token qualsiasi.
+pub fn lock_jar_accounts(
+    mint: &Pubkey,
+    owner: &Pubkey,
+    source: &Pubkey,
+    nonce: u64,
+) -> jar_vault::accounts::LockJar {
+    let mint = *mint;
+    jar_vault::accounts::LockJar {
+        owner: *owner,
+        mint,
+        mint_vault: mint_vault_pda(&mint),
+        lock_vault: lock_vault_pda(&mint),
+        source: *source,
+        position: position_pda(owner, &mint, nonce),
+        pause: pause_pda(jar_common::constants::MODULE_VAULT),
+        vault_authority: authority_pda(),
+        tax_state: tax_state_pda(&mint),
+        withheld_authority: withheld_authority_pda(),
+        tax_engine_program: TAX,
+        token_program: TOKEN_2022,
+        system_program: SYSTEM,
+    }
+}
+
+/// Account di `withdraw_jar` per un token qualsiasi.
+pub fn withdraw_jar_accounts(
+    mint: &Pubkey,
+    beneficiary: &Pubkey,
+    position: &Pubkey,
+    destination: &Pubkey,
+) -> jar_vault::accounts::WithdrawJar {
+    let mint = *mint;
+    jar_vault::accounts::WithdrawJar {
+        beneficiary: *beneficiary,
+        position: *position,
+        mint,
+        mint_vault: mint_vault_pda(&mint),
+        lock_vault: lock_vault_pda(&mint),
+        vault_authority: authority_pda(),
+        destination: *destination,
+        tax_state: tax_state_pda(&mint),
+        withheld_authority: withheld_authority_pda(),
+        tax_engine_program: TAX,
+        token_program: TOKEN_2022,
+    }
+}
+
+/// `publish_reward_epoch` per un token qualsiasi.
+pub fn publish_ix(
+    publisher: &Pubkey,
+    mint: &Pubkey,
+    epoch: u64,
+    root: [u8; 32],
+    period_end_ts: i64,
+    total: u64,
+) -> Instruction {
+    ix(
+        TAX,
+        acc::PublishRewardEpoch {
+            publisher: *publisher,
+            config: crate::governance::config_pda(),
+            tax_state: tax_state_pda(mint),
+            engine_vault: engine_vault_pda(mint),
+            epoch: epoch_pda(mint, epoch),
+            system_program: SYSTEM,
+        },
+        ins::PublishRewardEpoch {
+            args: jar_tax_engine::PublishEpochArgs {
+                epoch,
+                root,
+                data_hash: [7; 32],
+                period_end_ts,
+                total,
+            },
+        },
+    )
+}
+
+/// `claim_reward` per un token qualsiasi.
+#[allow(clippy::too_many_arguments)]
+pub fn claim_ix(
+    claimant: &Pubkey,
+    mint: &Pubkey,
+    epoch: u64,
+    index: u64,
+    amount: u64,
+    proof: Vec<[u8; 32]>,
+    destination: &Pubkey,
+) -> Instruction {
+    let mint = *mint;
+    let ep = epoch_pda(&mint, epoch);
+    ix(
+        TAX,
+        acc::ClaimReward {
+            claimant: *claimant,
+            mint,
+            tax_state: tax_state_pda(&mint),
+            epoch: ep,
+            receipt: receipt_pda(&ep, index),
+            withheld_authority: withheld_authority_pda(),
+            engine_vault: engine_vault_pda(&mint),
+            destination: *destination,
+            token_program: TOKEN_2022,
+            system_program: SYSTEM,
+        },
+        ins::ClaimReward {
+            index,
+            amount,
+            proof,
+        },
+    )
+}
+
+/// `close_reward_epoch` per un token qualsiasi.
+pub fn close_epoch_ix(mint: &Pubkey, epoch: u64) -> Instruction {
+    ix(
+        TAX,
+        acc::CloseRewardEpoch {
+            tax_state: tax_state_pda(mint),
+            epoch: epoch_pda(mint, epoch),
+        },
+        ins::CloseRewardEpoch {},
+    )
+}
+
+/// `close_claim_receipt` per un token qualsiasi (M2-04).
+pub fn close_receipt_ix(mint: &Pubkey, epoch: u64, index: u64, claimant: &Pubkey) -> Instruction {
+    let ep = epoch_pda(mint, epoch);
+    ix(
+        TAX,
+        acc::CloseClaimReceipt {
+            epoch: ep,
+            receipt: receipt_pda(&ep, index),
+            claimant: *claimant,
+        },
+        ins::CloseClaimReceipt {},
+    )
 }
 
 // ----- Ricompense a snapshot (ADR 0008) -----
@@ -340,26 +452,13 @@ impl Env {
         period_end_ts: i64,
         total: u64,
     ) -> Result<Vec<String>, String> {
-        let mint = self.m.mint;
-        let i = ix(
-            TAX,
-            acc::PublishRewardEpoch {
-                publisher: publisher.pubkey(),
-                config: crate::governance::config_pda(),
-                tax_state: tax_state_pda(&mint),
-                engine_vault: engine_vault_pda(&mint),
-                epoch: epoch_pda(&mint, epoch),
-                system_program: SYSTEM,
-            },
-            ins::PublishRewardEpoch {
-                args: jar_tax_engine::PublishEpochArgs {
-                    epoch,
-                    root,
-                    data_hash: [7; 32],
-                    period_end_ts,
-                    total,
-                },
-            },
+        let i = publish_ix(
+            &publisher.pubkey(),
+            &self.m.mint,
+            epoch,
+            root,
+            period_end_ts,
+            total,
         );
         send(&mut self.svm, publisher, &[i], &[])
     }
@@ -399,27 +498,14 @@ impl Env {
         proof: Vec<[u8; 32]>,
         destination: &Pubkey,
     ) -> Result<Vec<String>, String> {
-        let mint = self.m.mint;
-        let ep = epoch_pda(&mint, epoch);
-        let i = ix(
-            TAX,
-            acc::ClaimReward {
-                claimant: claimant.pubkey(),
-                mint,
-                tax_state: tax_state_pda(&mint),
-                epoch: ep,
-                receipt: receipt_pda(&ep, index),
-                withheld_authority: withheld_authority_pda(),
-                engine_vault: engine_vault_pda(&mint),
-                destination: *destination,
-                token_program: TOKEN_2022,
-                system_program: SYSTEM,
-            },
-            ins::ClaimReward {
-                index,
-                amount,
-                proof,
-            },
+        let i = claim_ix(
+            &claimant.pubkey(),
+            &self.m.mint,
+            epoch,
+            index,
+            amount,
+            proof,
+            destination,
         );
         send(&mut self.svm, claimant, &[compute_budget(400_000), i], &[])
     }
@@ -442,15 +528,19 @@ impl Env {
     }
 
     pub fn close_epoch(&mut self, epoch: u64) -> Result<Vec<String>, String> {
-        let mint = self.m.mint;
-        let i = ix(
-            TAX,
-            acc::CloseRewardEpoch {
-                tax_state: tax_state_pda(&mint),
-                epoch: epoch_pda(&mint, epoch),
-            },
-            ins::CloseRewardEpoch {},
-        );
+        let i = close_epoch_ix(&self.m.mint, epoch);
+        let p = self.payer.insecure_clone();
+        send(&mut self.svm, &p, &[i], &[])
+    }
+
+    /// M2-04: chiunque chiude la ricevuta di un periodo chiuso; la rent torna a chi l'ha pagata.
+    pub fn close_receipt(
+        &mut self,
+        epoch: u64,
+        index: u64,
+        claimant: &Pubkey,
+    ) -> Result<Vec<String>, String> {
+        let i = close_receipt_ix(&self.m.mint, epoch, index, claimant);
         let p = self.payer.insecure_clone();
         send(&mut self.svm, &p, &[i], &[])
     }

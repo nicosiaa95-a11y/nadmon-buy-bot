@@ -82,7 +82,13 @@ Il publisher usa due comandi, nella cartella `web`:
 - `npm run rewards -- prepara <token>`: ricostruisce i saldi dalla blockchain, calcola le quote e
   scrive i file nel sito (`web/public/rewards`);
 - `npm run rewards -- pubblica <token> <periodo> --chiave <file>`: ricontrolla i file e pubblica
-  l'impronta.
+  l'impronta;
+- `npm run rewards -- verifica <token> <periodo>`: lo può usare chiunque, soprattutto i guardian
+  nelle 24 ore di contestazione. Rifà il calcolo dalla blockchain e dice se l'impronta pubblicata
+  è onesta; se no, elenca i wallet con i saldi falsi.
+
+Chi ha riscosso paga una piccola ricevuta (circa 0,0015 SOL) che impedisce di riscuotere due volte.
+Finito il periodo, la pagina "Il mio wallet" permette di chiuderla e riavere quei SOL.
 
 Il sito carica da solo il file dell'ultimo periodo. Limite noto: se qualcuno cambia il
 proprietario di un conto del token senza trasferire token, il calcolo non lo vede.
@@ -94,7 +100,7 @@ proprietario di un conto del token senza trasferire token, il calcolo non lo ved
 | Lanci (`/`) | tutti i token, con il barattolo che si riempie man mano che la curva avanza |
 | Crea un token (`/crea`) | il modulo di creazione e il riepilogo di cosa si firma |
 | Token (`/token/<indirizzo>`) | curva, anti-sniper, compra e vendi, passaggio su Raydium, tasse, ricompense, blocca, brucia, link |
-| Il mio wallet (`/portafoglio`) | i tuoi token, i lock (anche quelli a tuo favore, con il prelievo), le quote da creatore e le ricompense aperte |
+| Il mio wallet (`/portafoglio`) | i tuoi token, i lock (anche quelli a tuo favore, con il prelievo), le quote da creatore, le ricompense aperte e i SOL delle ricevute da recuperare |
 | Trasparenza (`/trasparenza`) | governance, modifiche in attesa con la data in cui diventano effettive, pause, tesoro del buyback, indirizzi dei programmi |
 
 La parte grafica (le pagine in `web/src/app` e `web/src/components`) si può sostituire con un'altra.
@@ -110,7 +116,7 @@ La parte che parla con la blockchain va tenuta:
 
 | Controllo | Dove | Cosa prova |
 |---|---|---|
-| Test dei programmi | `tests/integration`, `programs/*` | ogni regola, comprese quelle che devono rifiutare (178 test) |
+| Test dei programmi | `tests/integration`, `programs/*` | ogni regola, comprese quelle che devono rifiutare (181 test) |
 | Test di attacco e invarianti | `tests/integration`, `trident-tests` | migliaia di sequenze casuali: nessun fondo esce senza permesso |
 | Test del sito su blockchain locale | `web/tests/chain` | ogni pulsante funziona davvero su un validatore Solana e su Surfpool, con Raydium reale |
 | Test unitari del sito | `web/tests/unit` | preventivi della curva e prove di Merkle identiche al calcolo in Rust |

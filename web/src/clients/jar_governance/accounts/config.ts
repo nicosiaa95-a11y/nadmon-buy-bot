@@ -28,7 +28,12 @@ feeReceiver: Address;
  * timelock e veto dei guardian, e solo per un token già graduato sul launchpad JAR.
  * Finché è vuoto la quota JAR si accumula e nessuno la può toccare.
  */
-jarMint: Address;  };
+jarMint: Address; 
+/**
+ * Cresce a ogni sostituzione dell'admin (M1-03): le modifiche proposte prima della
+ * sostituzione non sono più eseguibili.
+ */
+adminEpoch: bigint;  };
 
 export type ConfigArgs = { admin: Address | HasAddress; timelockSecs: number | bigint; guardians: Array<Address | HasAddress>; guardianCount: number; guardianThreshold: number; nextChangeId: number | bigint; bump: number; 
 /**
@@ -46,16 +51,21 @@ feeReceiver: Address | HasAddress;
  * timelock e veto dei guardian, e solo per un token già graduato sul launchpad JAR.
  * Finché è vuoto la quota JAR si accumula e nessuno la può toccare.
  */
-jarMint: Address | HasAddress;  };
+jarMint: Address | HasAddress; 
+/**
+ * Cresce a ogni sostituzione dell'admin (M1-03): le modifiche proposte prima della
+ * sostituzione non sono più eseguibili.
+ */
+adminEpoch: number | bigint;  };
 
 /** Gets the encoder for {@link ConfigArgs} account data. */
 export function getConfigEncoder(): FixedSizeEncoder<ConfigArgs> {
-    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['admin', getAddressEncoder()], ['timelockSecs', getI64Encoder()], ['guardians', getArrayEncoder(getAddressEncoder(), { size: 7 })], ['guardianCount', getU8Encoder()], ['guardianThreshold', getU8Encoder()], ['nextChangeId', getU64Encoder()], ['bump', getU8Encoder()], ['rewardPublisher', getAddressEncoder()], ['feeReceiver', getAddressEncoder()], ['jarMint', getAddressEncoder()]]), (value) => ({ ...value, discriminator: CONFIG_DISCRIMINATOR }));
+    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['admin', getAddressEncoder()], ['timelockSecs', getI64Encoder()], ['guardians', getArrayEncoder(getAddressEncoder(), { size: 7 })], ['guardianCount', getU8Encoder()], ['guardianThreshold', getU8Encoder()], ['nextChangeId', getU64Encoder()], ['bump', getU8Encoder()], ['rewardPublisher', getAddressEncoder()], ['feeReceiver', getAddressEncoder()], ['jarMint', getAddressEncoder()], ['adminEpoch', getU64Encoder()]]), (value) => ({ ...value, discriminator: CONFIG_DISCRIMINATOR }));
 }
 
 /** Gets the decoder for {@link Config} account data. */
 export function getConfigDecoder(): FixedSizeDecoder<Config> {
-    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['admin', getAddressDecoder()], ['timelockSecs', getI64Decoder()], ['guardians', getArrayDecoder(getAddressDecoder(), { size: 7 })], ['guardianCount', getU8Decoder()], ['guardianThreshold', getU8Decoder()], ['nextChangeId', getU64Decoder()], ['bump', getU8Decoder()], ['rewardPublisher', getAddressDecoder()], ['feeReceiver', getAddressDecoder()], ['jarMint', getAddressDecoder()]]);
+    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['admin', getAddressDecoder()], ['timelockSecs', getI64Decoder()], ['guardians', getArrayDecoder(getAddressDecoder(), { size: 7 })], ['guardianCount', getU8Decoder()], ['guardianThreshold', getU8Decoder()], ['nextChangeId', getU64Decoder()], ['bump', getU8Decoder()], ['rewardPublisher', getAddressDecoder()], ['feeReceiver', getAddressDecoder()], ['jarMint', getAddressDecoder()], ['adminEpoch', getU64Decoder()]]);
 }
 
 /** Gets the codec for {@link Config} account data. */
@@ -108,5 +118,5 @@ export async function fetchAllMaybeConfig(
 }
 
 export function getConfigSize(): number {
-  return 379;
+  return 387;
 }

@@ -3,7 +3,8 @@
 // dal publisher della governance e riscossa da ogni detentore. Nessun importo scritto a mano.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Address, type TransactionSigner, generateKeyPairSigner } from '@solana/kit';
@@ -12,9 +13,9 @@ import { fetchTaxState } from '@/clients/jar_tax_engine/index.ts';
 import { buyIxs, claimRewardIxs, collectTaxesIxs, createLaunchIxs, lockIxs, prepareTokenIxs, publishRewardEpochIxs } from '@/lib/actions.ts';
 import { clusterTime, fetchWithheldAccounts } from '@/lib/data.ts';
 import { TOKEN_2022, ata, taxStatePda } from '@/lib/jar.ts';
-import { checkClaimFile, claimOf, fetchEpochs } from '@/lib/rewards.ts';
+import { checkClaimFile, claimOf, fetchEpochs, parseClaimFile } from '@/lib/rewards.ts';
 import { buildSnapshotInput, programOwners } from '@/lib/snapshot.ts';
-import { ensureSnapshotBin, prepareEpoch } from '../../scripts/epoch.ts';
+import { SNAPSHOT_BIN, ensureSnapshotBin, prepareEpoch, verifyEpoch } from '../../scripts/epoch.ts';
 import { SOL, type Localnet, initProtocol, startSurfnet } from './localnet.ts';
 
 const HOUR = 3_600n;
@@ -126,6 +127,8 @@ test('quote calcolate da jar-snapshot, pubblicate e riscosse da tutti', async ()
   await net.send(publisher, await publishRewardEpochIxs(publisher, mint, file));
   const [row] = await fetchEpochs(net.rpc, mint);
   assert.deepEqual(await checkClaimFile(file, mint, row.epoch), []);
+  // Verifica indipendente (M2-01): dati ricostruiti dalla blockchain e radice ricalcolata.
+  assert.deepEqual(await verifyEpoch(net.rpc, mint, 0n, readFileSync(dataPath)), []);
 
   await net.timeTravel(25n * HOUR);
   for (const s of [alice, bob, carol, dave]) {
@@ -137,4 +140,33 @@ test('quote calcolate da jar-snapshot, pubblicate e riscosse da tutti', async ()
   const t = (await fetchTaxState(net.rpc, await taxStatePda(mint), { commitment: 'confirmed' })).data;
   assert.equal(t.totalRewardsClaimed, file.total);
   assert.equal(t.rewardsReserved, 0n);
+});
+
+test('verifica indipendente: una radice falsa del publisher viene scoperta (M2-01)', async () => {
+  // Nuove tasse per un secondo periodo.
+  await transfer(alice, dave.address, (await balance(alice.address)) / 4n);
+  await net.send(bob, await collectTaxesIxs(mint, await fetchWithheldAccounts(net.rpc, mint)));
+  await net.timeTravel(HOUR);
+  const end = (await clusterTime(net.rpc)) - 60n;
+  const honest = await prepareEpoch(net.rpc, mint, end, dir);
+  assert.equal(honest.file.epoch, 1n);
+
+  // Il publisher disonesto gonfia il saldo di Alice e pubblica i dati alterati con il loro hash.
+  const input = JSON.parse(readFileSync(honest.dataPath, 'utf8'));
+  const h = input.holders.find((x: { wallet: string }) => x.wallet === alice.address);
+  h.balance.initial = h.balance.initial * 10 + 1;
+  const fakeData = path.join(dir, 'falso-dati.json');
+  const fakeRows = path.join(dir, 'falso.json');
+  writeFileSync(fakeData, JSON.stringify(input, null, 1));
+  execFileSync(SNAPSHOT_BIN, [fakeData, fakeRows], { stdio: 'pipe' });
+  const fake = parseClaimFile(JSON.parse(readFileSync(fakeRows, 'utf8')));
+  await net.send(publisher, await publishRewardEpochIxs(publisher, mint, fake));
+
+  const problems = await verifyEpoch(net.rpc, mint, 1n, readFileSync(fakeData));
+  assert.deepEqual(problems, [`Saldi del wallet ${alice.address} diversi dalla blockchain`]);
+  // Con il file onesto l'hash non corrisponde a quello pubblicato.
+  assert.deepEqual(await verifyEpoch(net.rpc, mint, 1n, readFileSync(honest.dataPath)), [
+    'Il file dei dati non è quello pubblicato: il suo hash è diverso dal data_hash on-chain',
+  ]);
+  assert.deepEqual(await verifyEpoch(net.rpc, mint, 7n, readFileSync(fakeData)), ['Il periodo 7 non è stato pubblicato']);
 });

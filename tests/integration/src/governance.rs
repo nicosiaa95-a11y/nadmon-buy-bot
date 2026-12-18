@@ -1,6 +1,6 @@
 //! Setup e chiamate di jar_governance per i test.
 
-use anchor_lang::prelude::Pubkey;
+use anchor_lang::prelude::{AccountMeta, Pubkey};
 use jar_governance::{accounts as acc, instruction as ins, state::*};
 use litesvm::LiteSVM;
 use solana_keypair::Keypair;
@@ -96,9 +96,35 @@ impl Gov {
         read::<Config>(svm, &config_pda()).next_change_id
     }
 
+    /// Mette in coda; per `AddQuoteAsset` passa il conto del registro (M1-05).
     pub fn queue(&self, svm: &mut LiteSVM, by: &Keypair, change: Change) -> Result<u64, String> {
+        let extra = match &change {
+            Change::AddQuoteAsset { mint, .. } => {
+                vec![AccountMeta::new_readonly(quote_pda(mint), false)]
+            }
+            _ => vec![],
+        };
+        self.queue_with(svm, by, change, extra)
+    }
+
+    pub fn queue_without_accounts(
+        &self,
+        svm: &mut LiteSVM,
+        by: &Keypair,
+        change: Change,
+    ) -> Result<u64, String> {
+        self.queue_with(svm, by, change, vec![])
+    }
+
+    fn queue_with(
+        &self,
+        svm: &mut LiteSVM,
+        by: &Keypair,
+        change: Change,
+        extra: Vec<AccountMeta>,
+    ) -> Result<u64, String> {
         let id = self.next_id(svm);
-        let i = ix(
+        let mut i = ix(
             GOV,
             acc::QueueChange {
                 admin: by.pubkey(),
@@ -108,6 +134,7 @@ impl Gov {
             },
             ins::QueueChange { change },
         );
+        i.accounts.extend(extra);
         send(svm, by, &[i], &[]).map(|_| id)
     }
 
@@ -122,7 +149,7 @@ impl Gov {
             acc::ExecuteChange {
                 config: config_pda(),
                 pending: change_pda(id),
-                rent_receiver: self.admin.pubkey(),
+                rent_receiver: rent_payer(svm, id),
                 pause: pause_module.map(pause_pda),
             },
             ins::ExecuteChange {},
@@ -246,5 +273,20 @@ impl Gov {
 
     pub fn g(&self, i: usize) -> &Keypair {
         &self.guardians[i]
+    }
+}
+
+/// Chi ha pagato la rent della modifica in coda: la riceve indietro all'esecuzione.
+/// Se la modifica non esiste (già eseguita), l'admin iniziale: l'esecuzione fallirà comunque.
+fn rent_payer(svm: &LiteSVM, id: u64) -> Pubkey {
+    match svm.get_account(&change_pda(id)) {
+        Some(a) if a.lamports > 0 => {
+            <PendingChange as anchor_lang::AccountDeserialize>::try_deserialize(
+                &mut a.data.as_slice(),
+            )
+            .map(|p| p.rent_payer)
+            .unwrap_or_default()
+        }
+        _ => Pubkey::default(),
     }
 }

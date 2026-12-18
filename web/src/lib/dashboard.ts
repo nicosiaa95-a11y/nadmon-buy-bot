@@ -16,11 +16,20 @@ import {
   decodePendingChange,
   getExecuteChangeInstructionAsync,
 } from '@/clients/jar_governance/index.ts';
-import { TAX_STATE_DISCRIMINATOR, type TaxState, decodeTaxState } from '@/clients/jar_tax_engine/index.ts';
+import {
+  CLAIM_RECEIPT_DISCRIMINATOR,
+  TAX_STATE_DISCRIMINATOR,
+  type TaxState,
+  decodeClaimReceipt,
+  decodeTaxState,
+  fetchRewardEpoch,
+  getCloseClaimReceiptInstruction,
+  getCloseRewardEpochInstruction,
+} from '@/clients/jar_tax_engine/index.ts';
 import { LOCK_POSITION_DISCRIMINATOR, decodeLockPosition } from '@/clients/jar_vault/index.ts';
 import { type LaunchRow, type PositionRow, clusterTime, fetchLaunches, vested } from './data.ts';
-import { GOVERNANCE, MODULE_LAUNCHPAD, MODULE_TAX, MODULE_VAULT, TAX, TOKEN_2022, VAULT, pausePda } from './jar.ts';
-import { type EpochRow, epochPhase, fetchEpochs } from './rewards.ts';
+import { GOVERNANCE, MODULE_LAUNCHPAD, MODULE_TAX, MODULE_VAULT, TAX, TOKEN_2022, VAULT, pausePda, taxStatePda } from './jar.ts';
+import { EPOCH_ACTIVE, type EpochRow, epochPhase, fetchEpochs } from './rewards.ts';
 
 type AppRpc = Rpc<SolanaRpcApi>;
 
@@ -144,7 +153,52 @@ export async function fetchWallet(rpc: AppRpc, who: Address) {
   for (const m of mints) {
     for (const e of await fetchEpochs(rpc, m)) if (epochPhase(e.epoch, now) === 'aperto') rewards.push({ ...e, launch: byMint.get(m) });
   }
-  return { who, now, holdings, locks, creator, rewards };
+  const receipts = await fetchClosableReceipts(rpc, who, now);
+  return { who, now, holdings, locks, creator, rewards, receipts };
+}
+
+export type ReceiptRow = { address: Address; epoch: Address; mint: Address; number: bigint; rent: bigint; epochActive: boolean };
+
+/**
+ * Ricevute dei claim già fatti dal wallet, nei periodi finiti: la loro rent (circa
+ * 0,0015 SOL l'una) torna al wallet chiudendole (`close_claim_receipt`).
+ */
+export async function fetchClosableReceipts(rpc: AppRpc, who: Address, now: bigint): Promise<ReceiptRow[]> {
+  const found = await rpc
+    .getProgramAccounts(TAX, {
+      commitment: 'confirmed',
+      encoding: 'base64',
+      filters: [
+        { memcmp: { offset: 0n, bytes: disc(CLAIM_RECEIPT_DISCRIMINATOR), encoding: 'base64' } },
+        // epoch (32) + index (8) dopo il discriminatore: il claimant sta all'offset 48.
+        { memcmp: { offset: 48n, bytes: who as never, encoding: 'base58' } },
+      ],
+    })
+    .send();
+  const rows: ReceiptRow[] = [];
+  const epochs = new Map<Address, Awaited<ReturnType<typeof fetchRewardEpoch>>>();
+  for (const a of found) {
+    const r = decodeClaimReceipt(parseBase64RpcAccount(a.pubkey, a.account)).data;
+    if (!epochs.has(r.epoch)) epochs.set(r.epoch, await fetchRewardEpoch(rpc, r.epoch, { commitment: 'confirmed' }));
+    const e = epochs.get(r.epoch)!.data;
+    if (epochPhase(e, now) !== 'chiuso') continue;
+    rows.push({ address: a.pubkey, epoch: r.epoch, mint: e.mint, number: e.epoch, rent: a.account.lamports, epochActive: e.status === EPOCH_ACTIVE });
+  }
+  return rows;
+}
+
+/** Chiude le ricevute; se il periodo non è ancora stato chiuso, lo chiude prima (permissionless). */
+export async function closeReceiptsIxs(rows: ReceiptRow[], claimant: Address): Promise<Instruction[]> {
+  const ixs: Instruction[] = [];
+  const closed = new Set<Address>();
+  for (const r of rows) {
+    if (r.epochActive && !closed.has(r.epoch)) {
+      closed.add(r.epoch);
+      ixs.push(getCloseRewardEpochInstruction({ taxState: await taxStatePda(r.mint), epoch: r.epoch }));
+    }
+    ixs.push(getCloseClaimReceiptInstruction({ epoch: r.epoch, receipt: r.address, claimant }));
+  }
+  return ixs;
 }
 
 function lockAccounts(rpc: AppRpc, offset: bigint, who: Address) {

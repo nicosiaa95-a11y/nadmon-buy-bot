@@ -36,6 +36,9 @@ pub struct Config {
     /// timelock e veto dei guardian, e solo per un token già graduato sul launchpad JAR.
     /// Finché è vuoto la quota JAR si accumula e nessuno la può toccare.
     pub jar_mint: Pubkey,
+    /// Cresce a ogni sostituzione dell'admin (M1-03): le modifiche proposte prima della
+    /// sostituzione non sono più eseguibili.
+    pub admin_epoch: u64,
 }
 
 /// Programma del launchpad JAR e formato del suo `Launch` (verificati da test): serve solo
@@ -188,6 +191,8 @@ pub struct PendingChange {
     pub eta: i64,
     pub rent_payer: Pubkey,
     pub bump: u8,
+    /// `Config::admin_epoch` al momento della proposta (M1-03).
+    pub admin_epoch: u64,
 }
 
 #[account]

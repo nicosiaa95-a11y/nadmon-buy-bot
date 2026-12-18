@@ -89,6 +89,20 @@ pub mod jar_governance {
                 GovError::JarMintAlreadySet
             );
         }
+        // M1-05: un asset già registrato si rifiuta subito, non all'esecuzione.
+        if let Change::AddQuoteAsset { mint, .. } = &change {
+            let q = ctx
+                .remaining_accounts
+                .first()
+                .ok_or(GovError::MissingAccount)?;
+            let expected =
+                Pubkey::find_program_address(&[QUOTE_ASSET_SEED, mint.as_ref()], &crate::ID).0;
+            require_keys_eq!(q.key(), expected, GovError::MissingAccount);
+            require!(
+                q.lamports() == 0 && q.data_is_empty(),
+                GovError::QuoteAssetAlreadyRegistered
+            );
+        }
         let now = Clock::get()?.unix_timestamp;
         let c = &mut ctx.accounts.config;
         let p = &mut ctx.accounts.pending;
@@ -98,6 +112,7 @@ pub mod jar_governance {
         p.eta = now.checked_add(c.timelock_secs).ok_or(GovError::Overflow)?;
         p.rent_payer = ctx.accounts.admin.key();
         p.bump = ctx.bumps.pending;
+        p.admin_epoch = c.admin_epoch;
         c.next_change_id = c.next_change_id.checked_add(1).ok_or(GovError::Overflow)?;
         emit!(ChangeQueued {
             id: p.id,
@@ -112,11 +127,19 @@ pub mod jar_governance {
         let now = Clock::get()?.unix_timestamp;
         let p = &ctx.accounts.pending;
         require!(now >= p.eta, GovError::TimelockNotElapsed);
+        require_eq!(
+            p.admin_epoch,
+            ctx.accounts.config.admin_epoch,
+            GovError::StaleAdminEpoch
+        );
         let change = p.change.clone();
         change.validate()?;
         let c = &mut ctx.accounts.config;
         match &change {
-            Change::SetAdmin { new_admin } => c.admin = *new_admin,
+            Change::SetAdmin { new_admin } => {
+                c.admin = *new_admin;
+                c.admin_epoch = c.admin_epoch.checked_add(1).ok_or(GovError::Overflow)?;
+            }
             Change::SetGuardians {
                 guardians,
                 count,
@@ -168,6 +191,11 @@ pub mod jar_governance {
         let now = Clock::get()?.unix_timestamp;
         let p = &ctx.accounts.pending;
         require!(now >= p.eta, GovError::TimelockNotElapsed);
+        require_eq!(
+            p.admin_epoch,
+            ctx.accounts.config.admin_epoch,
+            GovError::StaleAdminEpoch
+        );
         let Change::AddQuoteAsset { mint, kind } = p.change else {
             return err!(GovError::WrongInstructionForChange);
         };
@@ -200,6 +228,11 @@ pub mod jar_governance {
         let now = Clock::get()?.unix_timestamp;
         let p = &ctx.accounts.pending;
         require!(now >= p.eta, GovError::TimelockNotElapsed);
+        require_eq!(
+            p.admin_epoch,
+            ctx.accounts.config.admin_epoch,
+            GovError::StaleAdminEpoch
+        );
         let Change::RemoveQuoteAsset { mint } = p.change else {
             return err!(GovError::WrongInstructionForChange);
         };

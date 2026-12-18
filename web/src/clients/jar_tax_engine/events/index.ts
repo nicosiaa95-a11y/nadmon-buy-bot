@@ -6,6 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from './claimReceiptClosed';
 export * from './creatorClaimed';
 export * from './feeRefunded';
 export * from './harvested';

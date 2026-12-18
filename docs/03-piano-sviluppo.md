@@ -68,6 +68,7 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 3. ✅ E2E nel browser (`npm run test:e2e`): Playwright contro un validatore locale con un wallet Wallet Standard di prova (chiave usa-e-getta in memoria, iniettato solo dal test). Collegamento, creazione, acquisto, lock, burn, pagine wallet e trasparenza. Devnet: in Fase 5.
 
 ### Fase 5 — Devnet pubblica e preparazione all'audit
+- ✅ Punti aperti degli audit interni chiusi (18/12/2026): M1-03 (modifiche in coda invalidate dal cambio di admin), M1-05 (asset duplicato rifiutato in coda), M1-10 (impronte SHA-256 fissate in CI), M2-04 (`close_claim_receipt` e recupero della rent dal sito), M2-05 e M2-10 (fetcher), M2-06 e M1-08 (campagna 2 sui `.so` SBPFv3 estesa a lock JAR e ricompense), M2-01 (verificatore indipendente `npm run rewards -- verifica`). Restano decisioni del proprietario: tetto per periodo (M2-01), M1-04, M3-01.
 - Deploy su devnet con keypair di sviluppo, keeper di test e documentazione per gli auditor (skill `tob-audit-prep-assistant`), freeze del codice.
 - Controlli compensativi di ADR 0006 (audit interno finale in una sessione nuova, tetti sui depositi, bug bounty).
 - **Stop.** Il mainnet richiede la tua approvazione esplicita, data al momento. Resta consigliato un parere legale.

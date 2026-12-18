@@ -25,6 +25,7 @@ import { TAX, pda } from './jar.ts';
 
 export const MAX_PROOF_LEN = 32;
 export const EPOCH_ACTIVE = 0;
+export const EPOCH_CLOSED = 2;
 
 export type ClaimRow = { index: bigint; wallet: Address; amount: bigint; proof: Uint8Array[] };
 export type ClaimFile = {
@@ -226,6 +227,7 @@ export async function isClaimed(rpc: Rpc<SolanaRpcApi>, epoch: Address, index: b
 export type EpochPhase = 'contestabile' | 'aperto' | 'chiuso' | 'annullato';
 
 export function epochPhase(e: RewardEpoch, now: bigint): EpochPhase {
+  if (e.status === EPOCH_CLOSED) return 'chiuso';
   if (e.status !== EPOCH_ACTIVE) return 'annullato';
   if (now < e.claimStartTs) return 'contestabile';
   if (now < e.claimEndTs) return 'aperto';

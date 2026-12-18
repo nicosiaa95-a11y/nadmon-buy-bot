@@ -15,20 +15,24 @@ export function getPendingChangeDiscriminatorBytes(): ReadonlyUint8Array { retur
 
 export type PendingChange = { discriminator: ReadonlyUint8Array; id: bigint; change: Change; createdAt: bigint; 
 /** Eseguibile da questo istante in poi. */
-eta: bigint; rentPayer: Address; bump: number;  };
+eta: bigint; rentPayer: Address; bump: number; 
+/** `Config::admin_epoch` al momento della proposta (M1-03). */
+adminEpoch: bigint;  };
 
 export type PendingChangeArgs = { id: number | bigint; change: ChangeArgs; createdAt: number | bigint; 
 /** Eseguibile da questo istante in poi. */
-eta: number | bigint; rentPayer: Address | HasAddress; bump: number;  };
+eta: number | bigint; rentPayer: Address | HasAddress; bump: number; 
+/** `Config::admin_epoch` al momento della proposta (M1-03). */
+adminEpoch: number | bigint;  };
 
 /** Gets the encoder for {@link PendingChangeArgs} account data. */
 export function getPendingChangeEncoder(): Encoder<PendingChangeArgs> {
-    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['id', getU64Encoder()], ['change', getChangeEncoder()], ['createdAt', getI64Encoder()], ['eta', getI64Encoder()], ['rentPayer', getAddressEncoder()], ['bump', getU8Encoder()]]), (value) => ({ ...value, discriminator: PENDING_CHANGE_DISCRIMINATOR }));
+    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['id', getU64Encoder()], ['change', getChangeEncoder()], ['createdAt', getI64Encoder()], ['eta', getI64Encoder()], ['rentPayer', getAddressEncoder()], ['bump', getU8Encoder()], ['adminEpoch', getU64Encoder()]]), (value) => ({ ...value, discriminator: PENDING_CHANGE_DISCRIMINATOR }));
 }
 
 /** Gets the decoder for {@link PendingChange} account data. */
 export function getPendingChangeDecoder(): Decoder<PendingChange> {
-    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['id', getU64Decoder()], ['change', getChangeDecoder()], ['createdAt', getI64Decoder()], ['eta', getI64Decoder()], ['rentPayer', getAddressDecoder()], ['bump', getU8Decoder()]]);
+    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['id', getU64Decoder()], ['change', getChangeDecoder()], ['createdAt', getI64Decoder()], ['eta', getI64Decoder()], ['rentPayer', getAddressDecoder()], ['bump', getU8Decoder()], ['adminEpoch', getU64Decoder()]]);
 }
 
 /** Gets the codec for {@link PendingChange} account data. */

@@ -4,8 +4,8 @@ import useSWR from 'swr';
 import { TxStatus, useTx } from '@/components/tx.tsx';
 import { claimCreatorIxs, withdrawIxs } from '@/lib/actions.ts';
 import { explorerAddress } from '@/lib/config.ts';
-import { fetchWallet } from '@/lib/dashboard.ts';
-import { date, short, tokens } from '@/lib/format.ts';
+import { closeReceiptsIxs, fetchWallet } from '@/lib/dashboard.ts';
+import { date, short, sol, tokens } from '@/lib/format.ts';
 import { useApp } from '../providers.tsx';
 
 const Token = ({ mint, symbol }: { mint: string; symbol?: string }) => (
@@ -125,6 +125,22 @@ export default function Portafoglio() {
               </ul>
             )}
           </section>
+          {data.receipts.length > 0 && (
+            <section className="panel quiet" aria-labelledby="rent-title">
+              <h2 id="rent-title">SOL da recuperare</h2>
+              <p>
+                Ogni riscossione di ricompense ha lasciato una piccola ricevuta sulla blockchain, pagata da te. I periodi sono finiti:
+                chiudendo le ricevute ti tornano {sol(data.receipts.reduce((t, r) => t + r.rent, 0n))}.
+              </p>
+              <button
+                className="primary"
+                disabled={tx.busy}
+                onClick={() => tx.run([{ label: 'Recupero', build: (s) => closeReceiptsIxs(data.receipts.slice(0, 8), s.address) }])}
+              >
+                Recupera {data.receipts.length > 8 ? 'le prime 8 ricevute' : data.receipts.length === 1 ? 'la ricevuta' : `${data.receipts.length} ricevute`}
+              </button>
+            </section>
+          )}
         </div>
       )}
       <TxStatus state={tx.state} />
