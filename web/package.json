@@ -1,0 +1,38 @@
+{
+  "name": "jar-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "App JAR: crea e lancia token, curva, lock, burn, ricompense. Dati solo on-chain.",
+  "type": "module",
+  "scripts": {
+    "codegen": "node scripts/generate-clients.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:chain": "node --test --experimental-strip-types tests/chain/*.test.ts"
+  },
+  "dependencies": {
+    "@solana-program/compute-budget": "0.20.0",
+    "@solana-program/system": "0.16.0",
+    "@solana-program/token-2022": "0.20.2",
+    "@solana/kit": "8.6.0",
+    "@solana/kit-plugin-rpc": "0.23.0",
+    "@solana/kit-plugin-wallet": "0.23.0",
+    "@solana/program-client-core": "8.6.0",
+    "@solana/react": "8.6.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "swr": "2.5.1"
+  },
+  "devDependencies": {
+    "@codama/nodes-from-anchor": "1.5.7",
+    "@codama/renderers-js": "2.9.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.19.1",
+    "@types/react": "19.3.3",
+    "codama": "1.11.1",
+    "typescript": "6.0.3"
+  }
+}
