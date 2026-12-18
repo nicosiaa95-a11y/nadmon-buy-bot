@@ -13,6 +13,16 @@ pub const CLAIM_PERIOD_SECS: i64 = 30 * 24 * 3600;
 /// Durata minima di un periodo di ricompensa.
 pub const MIN_EPOCH_SECS: i64 = 24 * 3600;
 
+/// Auto-liquidità: lotto massimo per esecuzione, in bps della riserva di token del pool.
+/// Con lotti così piccoli un sandwich costa all'attaccante più di quanto rende (commissione
+/// del pool 0,25% e tassa del token ≥ 1% su entrambe le gambe; ADR 0010).
+pub const MAX_LOT_BPS: u64 = 20;
+/// Intervallo minimo tra due esecuzioni per lo stesso token (impedisce di sommare lotti
+/// nello stesso blocco).
+pub const MIN_LIQUIDITY_INTERVAL_SECS: i64 = 15 * 60;
+/// Tolleranza dello swap rispetto alla quotazione calcolata on-chain (bps).
+pub const SWAP_TOLERANCE_BPS: u64 = 200;
+
 pub const EPOCH_ACTIVE: u8 = 0;
 pub const EPOCH_CANCELLED: u8 = 1;
 pub const EPOCH_CLOSED: u8 = 2;
@@ -68,6 +78,17 @@ pub struct TaxState {
     /// Fine della finestra di contestazione dell'ultimo periodo pubblicato.
     pub last_claim_start_ts: i64,
     pub total_rewards_claimed: u64,
+
+    /// Auto-liquidità (ADR 0010): ultima esecuzione, token del secchio usati, LP bruciati.
+    pub last_liquidity_ts: i64,
+    pub total_liquidity_added: u64,
+    pub total_lp_burned: u64,
+
+    /// Buyback & burn JAR (ADR 0010): ultima esecuzione, token del secchio JAR venduti,
+    /// JAR comprati e bruciati (per il token JAR stesso: bruciati direttamente).
+    pub last_buyback_ts: i64,
+    pub total_jar_sold: u64,
+    pub total_jar_burned: u64,
 }
 
 impl TaxState {

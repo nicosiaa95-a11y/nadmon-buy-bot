@@ -55,6 +55,7 @@ docs/      architettura, sicurezza, ADR, report di audit interni
 ### Fase 3 — Launchpad (≈3 settimane)
 1. ✅ F3-1 (ADR 0009) `jar_launchpad`: curva fissa come pump.fun (niente scadenza né rimborsi), creazione del lancio, buy e sell con la tassa del token e commissione dell'1%, pausa solo sugli acquisti. Test: I7, I10, T9.
 1b. ✅ F3-2 (ADR 0009): graduation atomica e permissionless su Raydium CPMM con **LP bruciati al 100%**, commissione dell'1,5%, pool a indirizzo PDA, valvola di sicurezza a 7 giorni. Test sul programma reale di Raydium: I7, I13, T14. Da fare: smoke test su fork Surfpool/devnet (Fase 5).
+1c. ✅ F3-3 (ADR 0010): buyback & burn JAR e auto-liquidità permissionless, a lotti ≤ 0,2% del pool e ogni 15 minuti, LP e JAR bruciati nella stessa istruzione; token JAR fissato una sola volta dalla governance.
 2. Campagna Trident 2 (multi-programma) + audit interno M3.
 
 ### Fase 4 — Prodotto (≈3 settimane, in parallelo dalla Fase 2)

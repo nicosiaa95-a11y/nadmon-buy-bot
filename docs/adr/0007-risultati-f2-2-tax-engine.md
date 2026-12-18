@@ -33,6 +33,9 @@ Prova di mutazione (5 mutanti, tutti rilevati): niente harvest preventivo nel lo
 Campagna Trident su `jar_vault` ripetuta dopo la modifica (10 000 × 80, exit 0), con I1 esteso a `jar_owed`.
 
 ## Cosa NON è ancora operativo (dichiarato, non simulato)
+
+> **Aggiornamento (ADR 0008, 0010):** ricompense, liquidità e quota JAR ora hanno le loro uscite. La sezione sotto descrive lo stato al momento di F2-2.
+
 Le quote **JAR, ricompense e liquidità** si accumulano in `engine_vault` in contatori pubblici, ma **oggi non esiste alcuna istruzione che le faccia uscire**:
 - JAR: lo swap verso JAR e il suo burn richiedono il pool di JAR (Fase 3);
 - ricompense: arrivano con le ricompense a snapshot (F2-3);

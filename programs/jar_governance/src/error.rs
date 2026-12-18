@@ -48,4 +48,8 @@ pub enum GovError {
     WrongRentReceiver,
     #[msg("Overflow aritmetico")]
     Overflow,
+    #[msg("Il token JAR è già stato fissato e non si può cambiare")]
+    JarMintAlreadySet,
+    #[msg("Il token JAR deve essere già graduato sul launchpad JAR")]
+    JarNotGraduated,
 }

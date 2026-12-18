@@ -44,4 +44,22 @@ pub enum TaxError {
     ChallengeWindowOver,
     #[msg("Periodo di claim non ancora terminato")]
     ClaimPeriodNotOver,
+    #[msg("Il token non ha ancora un pool: graduation non avvenuta")]
+    NotGraduated,
+    #[msg("Account del pool Raydium non valido")]
+    InvalidPoolAccount,
+    #[msg("Pool Raydium con depositi o scambi disattivati")]
+    PoolDisabled,
+    #[msg("Esecuzione troppo ravvicinata: attendere l'intervallo minimo")]
+    TooSoon,
+    #[msg("Quota troppo piccola per aggiungere liquidità")]
+    NothingToAdd,
+    #[msg("Token JAR non ancora fissato nella governance: la quota JAR resta accumulata")]
+    JarNotSet,
+    #[msg("Per il token JAR stesso la quota si brucia con burn_jar_share")]
+    UseBurnJarShare,
+    #[msg("Questo non è il token JAR")]
+    NotJarToken,
+    #[msg("Nessuna quota JAR da usare")]
+    NothingToBuyBack,
 }

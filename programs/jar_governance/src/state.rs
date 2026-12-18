@@ -32,7 +32,18 @@ pub struct Config {
     /// Conto che riceve le commissioni in SOL del launchpad (ADR 0009). Riceve soltanto:
     /// nessuna istruzione gli dà poteri. Si cambia solo con timelock e veto dei guardian.
     pub fee_receiver: Pubkey,
+    /// Token JAR, oggetto del buyback & burn (ADR 0010). Si fissa **una sola volta**, con
+    /// timelock e veto dei guardian, e solo per un token già graduato sul launchpad JAR.
+    /// Finché è vuoto la quota JAR si accumula e nessuno la può toccare.
+    pub jar_mint: Pubkey,
 }
+
+/// Programma del launchpad JAR e formato del suo `Launch` (verificati da test): serve solo
+/// a controllare che il token JAR sia graduato prima di fissarlo.
+pub const LAUNCHPAD_ID: Pubkey = pubkey!("3dx7iC77ve7tF1FCditjbH2yCXhaocP6kLz673kC2bpq");
+pub const LAUNCH_SEED: &[u8] = b"launch";
+pub const LAUNCH_STATUS_OFFSET: usize = 104;
+pub const LAUNCH_STATUS_GRADUATED: u8 = 2;
 
 impl Config {
     pub fn set_guardians(&mut self, list: &[Pubkey], threshold: u8) {
@@ -118,6 +129,10 @@ pub enum Change {
     SetFeeReceiver {
         receiver: Pubkey,
     },
+    /// Una sola volta: richiede in esecuzione il `Launch` graduato del token.
+    SetJarMint {
+        mint: Pubkey,
+    },
 }
 
 impl Change {
@@ -148,6 +163,9 @@ impl Change {
             Change::RemoveQuoteAsset { .. } => {}
             Change::SetFeeReceiver { receiver } => {
                 require!(*receiver != Pubkey::default(), GovError::InvalidFeeReceiver)
+            }
+            Change::SetJarMint { mint } => {
+                require!(*mint != Pubkey::default(), GovError::WrongMint)
             }
             Change::SetRewardPublisher { publisher } => {
                 require!(

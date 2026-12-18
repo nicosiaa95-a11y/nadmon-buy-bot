@@ -82,6 +82,13 @@ pub mod jar_governance {
     /// L'admin mette in coda una modifica. Diventa eseguibile a `now + timelock`.
     pub fn queue_change(ctx: Context<QueueChange>, change: Change) -> Result<()> {
         change.validate()?;
+        if matches!(change, Change::SetJarMint { .. }) {
+            require_keys_eq!(
+                ctx.accounts.config.jar_mint,
+                Pubkey::default(),
+                GovError::JarMintAlreadySet
+            );
+        }
         let now = Clock::get()?.unix_timestamp;
         let c = &mut ctx.accounts.config;
         let p = &mut ctx.accounts.pending;
@@ -121,6 +128,23 @@ pub mod jar_governance {
             Change::SetTimelock { secs } => c.timelock_secs = *secs,
             Change::SetRewardPublisher { publisher } => c.reward_publisher = *publisher,
             Change::SetFeeReceiver { receiver } => c.fee_receiver = *receiver,
+            Change::SetJarMint { mint } => {
+                require_keys_eq!(c.jar_mint, Pubkey::default(), GovError::JarMintAlreadySet);
+                let launch = ctx
+                    .remaining_accounts
+                    .first()
+                    .ok_or(GovError::MissingAccount)?;
+                let expected =
+                    Pubkey::find_program_address(&[LAUNCH_SEED, mint.as_ref()], &LAUNCHPAD_ID).0;
+                require_keys_eq!(launch.key(), expected, GovError::JarNotGraduated);
+                require_keys_eq!(*launch.owner, LAUNCHPAD_ID, GovError::JarNotGraduated);
+                let data = launch.try_borrow_data()?;
+                require!(
+                    data.get(LAUNCH_STATUS_OFFSET) == Some(&LAUNCH_STATUS_GRADUATED),
+                    GovError::JarNotGraduated
+                );
+                c.jar_mint = *mint;
+            }
             Change::ResetPauseCounter { module } => {
                 let pause = ctx
                     .accounts

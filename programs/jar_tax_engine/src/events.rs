@@ -84,3 +84,36 @@ pub struct RewardEpochClosed {
     pub claimed: u64,
     pub returned: u64,
 }
+
+#[event]
+pub struct LiquidityAdded {
+    pub mint: Pubkey,
+    pub pool: Pubkey,
+    /// Token del secchio liquidità usati (lordi: comprendono la tassa del token).
+    pub tokens_used: u64,
+    /// Token venduti per SOL nello swap.
+    pub tokens_swapped: u64,
+    /// SOL ricevuti dallo swap e depositati.
+    pub sol_deposited: u64,
+    /// LP ricevuti e bruciati nella stessa istruzione.
+    pub lp_burned: u64,
+}
+
+#[event]
+pub struct JarBuybackBurned {
+    pub mint: Pubkey,
+    pub jar_mint: Pubkey,
+    /// Token del secchio JAR venduti (lordi).
+    pub tokens_sold: u64,
+    /// SOL ottenuti e usati per comprare JAR.
+    pub sol: u64,
+    /// JAR comprati e bruciati.
+    pub jar_burned: u64,
+}
+
+/// Quota JAR del token JAR stesso, bruciata direttamente.
+#[event]
+pub struct JarShareBurned {
+    pub jar_mint: Pubkey,
+    pub amount: u64,
+}
