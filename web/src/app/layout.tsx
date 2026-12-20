@@ -11,7 +11,7 @@ const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-disp
 const body = IBM_Plex_Sans({ subsets: ['latin'], variable: '--font-body', weight: ['400', '500', '600'] });
 
 export const metadata: Metadata = {
-  title: 'JAR — token sotto vetro',
+  title: 'The Last Degen — launchpad su Solana',
   description: 'Launchpad su Solana: curva uguale per tutti, lock senza tassa, commissioni e autorità verificabili on-chain.',
 };
 
@@ -21,8 +21,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Providers>
           <header className="site-header">
-            <Link href="/" className="wordmark" aria-label="JAR, pagina iniziale">
-              jar
+            <Link href="/" className="wordmark" aria-label="The Last Degen, pagina iniziale">
+              the last degen
             </Link>
             <nav aria-label="Principale">
               <Link href="/">Lanci</Link>
@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main>{children}</main>
           <footer className="site-footer">
             <p>
-              Ogni numero di questa pagina viene dalla blockchain. Nessuno, nemmeno chi gestisce JAR, può spostare i
+              Ogni numero di questa pagina viene dalla blockchain. Nessuno, nemmeno chi gestisce The Last Degen, può spostare i
               fondi depositati dagli utenti.
             </p>
           </footer>

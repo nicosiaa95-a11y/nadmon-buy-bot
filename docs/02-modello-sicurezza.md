@@ -1,4 +1,4 @@
-# JAR — Modello di sicurezza
+# The Last Degen — Modello di sicurezza
 
 > Stato: proposta v0.1 (17/12/2026). Owner: Security Engineer. Revisione: Smart Contract Auditor. Ogni minaccia elencata deve avere un test di attacco in `tests/attacks/` che **fallisce in modo atteso** prima che il modulo sia dichiarato operativo.
 

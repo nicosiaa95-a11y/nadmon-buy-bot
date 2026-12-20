@@ -1,4 +1,4 @@
-# JAR — Piano di sviluppo
+# The Last Degen — Piano di sviluppo
 
 > Stato: proposta v0.1 (17/12/2026). Ambienti: **solo localnet (LiteSVM, Surfpool) e devnet**. Nessun mainnet senza un audit indipendente e la tua approvazione esplicita.
 

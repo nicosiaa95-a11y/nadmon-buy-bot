@@ -21,7 +21,7 @@ export default function Portafoglio() {
   return (
     <>
       <h1>Il mio wallet</h1>
-      <p className="lead">I tuoi token JAR, i lock, le quote da creatore e le ricompense da riscuotere, letti dalla blockchain.</p>
+      <p className="lead">I tuoi token lanciati su The Last Degen, i lock, le quote da creatore e le ricompense da riscuotere, letti dalla blockchain.</p>
       {!who && <p>Collega un wallet per vedere i tuoi dati.</p>}
       {error && <p className="warn">Impossibile leggere i dati: {String(error.message ?? error)}</p>}
       {who && !data && !error && <p className="muted">Lettura dalla blockchain…</p>}
@@ -30,7 +30,7 @@ export default function Portafoglio() {
           <section className="panel quiet" aria-labelledby="hold-title">
             <h2 id="hold-title">Token</h2>
             {data.holdings.length === 0 ? (
-              <p>Nessun token lanciato su JAR in questo wallet.</p>
+              <p>Nessun token lanciato su The Last Degen in questo wallet.</p>
             ) : (
               <dl className="facts">
                 {data.holdings.map((h) => (

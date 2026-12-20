@@ -1,4 +1,4 @@
-# Rapporto: skill, plugin e strumenti installati per JAR
+# Rapporto: skill, plugin e strumenti installati per The Last Degen (codice: JAR)
 
 > Data: 17/12/2026. Ambiente: container cloud Linux x86_64, glibc 2.39, Rust 1.97.0, Node 22.
 

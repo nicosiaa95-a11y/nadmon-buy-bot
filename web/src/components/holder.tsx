@@ -53,7 +53,7 @@ export function LockPanel({ t }: { t: TokenView }) {
     <section className="panel quiet" aria-labelledby="lock-title">
       <h2 id="lock-title">Blocca token</h2>
       <p className="muted">
-        I token restano nel vault fino allo sblocco e nessuno, nemmeno JAR, può toglierli prima. Chi li riceve allo
+        I token restano nel vault fino allo sblocco e nessuno, nemmeno chi gestisce The Last Degen, può toglierli prima. Chi li riceve allo
         sblocco continua a prendere le ricompense dei detentori. Sul lock non paghi la tassa del token: il vault trattiene
         solo l&apos;1% per il buyback di JAR.
       </p>

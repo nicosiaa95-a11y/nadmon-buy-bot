@@ -1,4 +1,4 @@
-# JAR — Architettura del protocollo
+# The Last Degen — Architettura del protocollo
 
 > Stato: **proposta v0.1 da approvare** (17/12/2026). Nessun codice on-chain è ancora scritto. Le affermazioni marcate **[DA VERIFICARE]** vanno confermate con test su devnet nella Fase 0 prima di diventare requisiti.
 

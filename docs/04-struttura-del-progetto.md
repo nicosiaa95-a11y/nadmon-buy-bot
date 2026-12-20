@@ -1,4 +1,9 @@
-# Come è fatto JAR, spiegato semplice
+# Come è fatto The Last Degen, spiegato semplice
+
+> **Nomi.** Il progetto si chiama **The Last Degen**. "JAR" è il nome provvisorio del token del
+> protocollo (quello ricomprato e bruciato con le commissioni): cambierà quando avrai scelto il nome.
+> Nei documenti tecnici e nel codice compare ancora "JAR" (per esempio `jar_vault`): sono nomi
+> interni che l'utente non vede e che non conviene cambiare.
 
 Questa guida spiega che cosa fa ogni parte del progetto e come le parti si collegano. Serve per
 decidere le modifiche. I dettagli tecnici sono negli altri documenti di `docs/`.

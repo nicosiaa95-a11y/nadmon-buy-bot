@@ -38,7 +38,7 @@ export default function Trasparenza() {
     <>
       <h1>Trasparenza</h1>
       <p className="lead">
-        Chi governa JAR, cosa può fare e cosa non potrà mai fare. Tutti i dati sono letti dalla blockchain in questo
+        Chi governa The Last Degen, cosa può fare e cosa non potrà mai fare. Tutti i dati sono letti dalla blockchain in questo
         momento.
       </p>
 

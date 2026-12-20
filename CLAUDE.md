@@ -1,4 +1,6 @@
-# JAR — istruzioni per Claude
+# The Last Degen — istruzioni per Claude
+
+> Nome del progetto: **The Last Degen**. "JAR" resta il nome provvisorio del token del protocollo (buyback & burn) e il prefisso interno del codice (`jar_*`), che l'utente non vede.
 
 - Rispondi in italiano. Codice, identificatori e commit seguono le convenzioni del repo.
 - Documenti di riferimento: `docs/00-rapporto-skill-e-strumenti.md`, `docs/01-architettura.md`, `docs/02-modello-sicurezza.md`, `docs/03-piano-sviluppo.md`.

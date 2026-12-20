@@ -1,4 +1,4 @@
-/* JAR — "sotto vetro": fondo come vetro chiaro, inchiostro verde-blu, miele per ciò che si
+/* The Last Degen — "sotto vetro": fondo come vetro chiaro, inchiostro verde-blu, miele per ciò che si
    riempie, mattone per gli avvisi. Un solo elemento decorativo: il barattolo. */
 :root {
   --glass: #eef3f2;
@@ -45,7 +45,8 @@ code, .addr { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
   border-bottom: 2px solid var(--ink);
 }
 .wordmark {
-  font-family: var(--font-display); font-weight: 800; font-size: 2rem; letter-spacing: -0.04em;
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(1.35rem, 4vw, 2rem); letter-spacing: -0.04em;
+  white-space: nowrap;
   text-decoration: none; line-height: 1;
 }
 .site-header nav { display: flex; gap: 1.25rem; flex: 1; flex-wrap: wrap; }

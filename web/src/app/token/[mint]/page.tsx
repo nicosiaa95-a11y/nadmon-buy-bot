@@ -29,7 +29,7 @@ function TokenLoader({ mint }: { mint: string }) {
     );
   if (!data) return <p className="muted">Lettura del token dalla blockchain…</p>;
   if (!data.launch)
-    return <p className="warn">Questo token esiste ma non è stato lanciato sul launchpad JAR.</p>;
+    return <p className="warn">Questo token esiste ma non è stato lanciato su The Last Degen.</p>;
   return <Token t={data} />;
 }
 
