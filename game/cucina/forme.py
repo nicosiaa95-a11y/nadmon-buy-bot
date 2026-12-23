@@ -350,4 +350,4 @@ class Pacco:
         s.j[nome] = dict(o=[round(float(x), 5) for x in c], q=q, r=round(float(np.linalg.norm(P - c, axis=1).max()), 4), h=[round(float(x), 4) for x in np.r_[lo, hi]], l=L, **extra); return s
     def dati(s, nome, a, **extra): s.j[nome] = dict(t=a.dtype.str[1:], d=list(a.shape), b=s._met(a), **extra); return s
     def scrivi(s, f):
-        j = json.dumps(s.j, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); raw = b'NC02' + struct.pack('<I', len(j)) + j + b''.join(s.b); z = gzip.compress(raw, 9, mtime=0); open(f, 'wb').write(z); return dict(file=f.split('/')[-1], mesh=sum('l' in v for v in s.j.values()), tri=sum(v['l'][0]['k'] // 3 for v in s.j.values() if 'l' in v), MB=round(len(raw) / 1e6, 2), zip=round(len(z) / 1e6, 2))
+        import pacco; b = b''.join(s.b); z = pacco.scrivi(f, s.j, b); return dict(file=f.split('/')[-1], mesh=sum('l' in v for v in s.j.values()), tri=sum(v['l'][0]['k'] // 3 for v in s.j.values() if 'l' in v), MB=round(len(b) / 1e6, 2), zip=round(z / 1e6, 2))

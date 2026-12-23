@@ -75,4 +75,4 @@ def mappe(I, terreno, extra=(), n=1024):
 if __name__ == '__main__':
     d = sys.argv[1]; I = tutto(); print({k: len(v) for k, v in I.items()}, sum(len(v) for v in I.values())); P = Pacco()
     for n, a in I.items(): P.dati('i_' + n, a)
-    print(P.scrivi(d + '/semina.bin')); m, _ = Te.tutto(); mappe(I, m, corpo_edifici()).save(d + '/mappe.webp', quality=88, method=6)
+    print(P.scrivi(d + '/semina.txt')); m, _ = Te.tutto(); mappe(I, m, corpo_edifici()).save(d + '/mappe.webp', quality=88, method=6)

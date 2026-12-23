@@ -1,4 +1,4 @@
-# I gatti del Rift: corpo, orecchie, code, mantelli e vestiti. Uso: python gatti.py ../data/gatti.bin [pezzi]
+# I gatti del Rift: corpo, orecchie, code, mantelli e vestiti. Uso: python gatti.py ../data/gatti.txt [pezzi]
 # Tutti i pezzi stanno sullo stesso reticolo, così il gioco li fonde in una sola mesh per personaggio.
 # Tinte: 1 pelo oppure primo colore, 2 macchie oppure secondo colore, 3 luce, 4 interno orecchie e polpastrelli, 5 naso.
 import numpy as np, math, sys

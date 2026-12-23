@@ -4,8 +4,7 @@ import json, sys, math, gzip, struct, numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point
 from shapely.ops import unary_union
 import pianta as W
-def leggi(f):
-    b = open(f, 'rb').read(); b = gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b; n = struct.unpack('<I', b[4:8])[0]; return json.loads(b[8:8 + n]), b, 8 + n
+from pacco import leggi
 def maglia(pk, nome, l=0):
     j, b, o = pk; d = j[nome]; a = d['l'][min(l, len(d['l']) - 1)]; p = np.frombuffer(b, 'i2', a['n'] * 4, o + a['p']).reshape(-1, 4)[:, :3] * d['q'] + np.array(d['o']); t = np.frombuffer(b, 'u2' if a['n'] < 65536 else 'u4', a['k'], o + a['i']).reshape(-1, 3); return p, t
 def taglia(q, y, su):
@@ -84,7 +83,7 @@ def fiume(pk):
     for d in np.arange(0, W.FIUME.length + .01, 1.5): c = W.FIUME.interpolate(d); q = p[np.argsort(np.hypot(p[:, 0] - c.x, p[:, 2] - c.y))[:4]]; o.append([round(c.x, 2), round(c.y, 2), round(float(q[:, 1].mean()), 2)])
     return o
 if __name__ == '__main__':
-    ca = leggi('../data/case.bin'); ve = leggi('../data/verde.bin'); M = {}
+    ca = leggi('../data/case.txt'); ve = leggi('../data/verde.txt'); M = {}
     for n in ('casa0', 'casa1', 'casa2', 'sartoria', 'emporio'): M[n] = solidi(ca, n, .30, 1.15, sempl=.07)
     for n in ('lampione', 'paletto', 'panchina', 'staccionata', 'bacheca', 'cartello', 'posta', 'stendardo', 'cassa', 'barile'): M[n] = solidi(ca, n, .12, .9)
     for n in ('guglia1', 'guglia2'): M[n] = solidi(ca, n, 1.5, 4.5, sempl=.12)
@@ -103,4 +102,4 @@ if __name__ == '__main__':
     for n in ve[0]:
         if n[:4] in ('albe', 'abet'): p, t = maglia(ve, n); q = p[(p[:, 1] > .25) & (p[:, 1] < .7)]; r = np.hypot(*(q[:, [0, 2]] - 0).T); T[n] = [round(float(np.percentile(r, 40 if n[0] == 'a' and 'abete' not in n else 30)), 2), 3.]
     T.update(abete1=[.74, 3.], abete2=[.60, 3.], cespuglio1=[.62, .8], cespuglio2=[.74, .9], cristalli1=[.42, 1.5], cristalli2=[.30, .6], cristalli3=[.62, 2.1], sasso1=[.40, .3], sasso3=[.66, .5], fungo2=[.13, .7])
-    N, A = rete(); import terra as Te; o = dict(modelli=M, fiume=fiume(leggi('../data/terra.bin')), quote=W.H, tronchi=T, scale=[[round(v, 3) for v in s] for s in Te.SC], nodi=N, archi=A); json.dump(o, open(sys.argv[1], 'w'), separators=(',', ':')); print(T); [print(k, len(v.get('s', [])), 'segmenti', len(v.get('c', [])), 'cerchi', [x[:3] for x in v.get('c', [])][:4]) for k, v in M.items()]
+    N, A = rete(); import terra as Te; o = dict(modelli=M, fiume=fiume(leggi('../data/terra.txt')), quote=W.H, tronchi=T, scale=[[round(v, 3) for v in s] for s in Te.SC], nodi=N, archi=A); json.dump(o, open(sys.argv[1], 'w'), separators=(',', ':')); print(T); [print(k, len(v.get('s', [])), 'segmenti', len(v.get('c', [])), 'cerchi', [x[:3] for x in v.get('c', [])][:4]) for k, v in M.items()]

@@ -1,9 +1,21 @@
-// Legge i pacchi di modelli (.bin compressi) e ne fa geometrie. Le posizioni restano a 16 bit: metà memoria sulla scheda video.
+// Legge i pacchi di modelli (testo base64 di un gzip) e ne fa geometrie. Le posizioni restano a 16 bit: metà memoria sulla scheda video.
 import * as T from '../../vendor/three.js';
+const LARGO = { i1: 1, u1: 1, i2: 2, u2: 2, i4: 4, u4: 4, f4: 4 }, COL = { p: ['i2', 4], m: ['i1', 4], c: ['u1', 4], e: ['u1', 4], u: ['i2', 2], s: ['u1', 1], j: ['u1', 4], w: ['u1', 4] };
+/** le colonne arrivano come differenze e per piani di byte (vedi cucina/pacco.py): qui tornano com'erano */
+function ricomponi(J, B, o) {
+  const fai = (p, t, s, n) => {
+    const w = LARGO[t]; p += o; const x = B.slice(p, p + n * s * w), P = s * w;
+    for (let c = 0; c < s; c++) {
+      const k = c * w * n; let v = 0; if (w === 1) for (let i = 0, q = p + c; i < n; i++, q += P) { const z = x[k + i]; B[q] = v = v + (z & 1 ? -(z + 1 >> 1) : z >> 1) & 255; }
+      else if (w === 2) for (let i = 0, q = p + c * 2; i < n; i++, q += P) { const z = x[k + i] | x[k + n + i] << 8; v = v + (z & 1 ? -(z + 1 >> 1) : z >> 1) & 65535; B[q] = v & 255; B[q + 1] = v >> 8; }
+      else for (let i = 0, q = p + c * 4; i < n; i++, q += P) { let z = (x[k + i] | x[k + n + i] << 8 | x[k + 2 * n + i] << 16 | x[k + 3 * n + i] << 24) >>> 0; if (t !== 'f4') z = v = v + (z & 1 ? -Math.floor((z + 1) / 2) : z / 2) >>> 0; B[q] = z & 255; B[q + 1] = z >>> 8 & 255; B[q + 2] = z >>> 16 & 255; B[q + 3] = z >>> 24; }
+    }
+  };
+  for (const n in J) { const d = J[n]; for (const a of d.l || []) { for (const k in COL) if (a[k] !== undefined) fai(a[k], ...COL[k], a.n); fai(a.i, a.n < 65536 ? 'u2' : 'u4', 1, a.k); } if (d.t) { const N = d.d.reduce((a, x) => a * x, 1), u = d.d[d.d.length - 1], s = d.d.length > 1 && u <= 16 ? u : 1; fai(d.b, d.t, s, N / s); } }
+}
 export async function apri(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error('Non trovo ' + url); let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2);
-  if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const n = new DataView(b).getUint32(4, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))); return new Pacco(j, b, 8 + n);
+  const r = await fetch(url); if (!r.ok) throw new Error('Non trovo ' + url); const t = await r.text(); let u; if (Uint8Array.fromBase64) u = Uint8Array.fromBase64(t); else { const s = atob(t); u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); }
+  const b = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(4, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))); ricomponi(j, new Uint8Array(b), 8 + n); return new Pacco(j, b, 8 + n);
 }
 const TIPI = { f4: Float32Array, u1: Uint8Array, u2: Uint16Array, u4: Uint32Array, i2: Int16Array, i1: Int8Array };
 export class Pacco {

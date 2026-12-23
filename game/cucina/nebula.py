@@ -1,5 +1,5 @@
 # Nebula, la mascotte: versione 3D PROPOSTA a partire dalle illustrazioni ufficiali (in attesa di approvazione).
-# Uso: python nebula.py ../data/nebula.bin
+# Uso: python nebula.py ../data/nebula.txt
 import numpy as np, math, sys
 from forme import *
 RET = ((0, .7, -.05), .85 / 32767)

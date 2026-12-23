@@ -17,7 +17,7 @@ export const LAGO = a => -.7 + 2.1 * a; // andamento 0…1 → quota del lago
 export class Villaggio {
   constructor(canvas, livello, base = 'data/') { this.R = new Rend(canvas, livello); this.base = base; this.t = 0; this.ora = 10; this.acqua = .8; this.aurora = .4; this.pianeta = 1; this.extra = []; this.gatti = []; this.lagoY = 9; }
   async carica(av = () => { }) {
-    const R = this.R, W = this.W = new Mondo(R, this.base); let a = 0, b = 0; const p = () => av(a * .8 + b * .2); const [J, sg, sn] = await Promise.all([fetch(this.base + 'fisica.json').then(r => r.json()), apri(this.base + 'gatti.bin').then(x => (b += .5, p(), x)), apri(this.base + 'nebula.bin').then(x => (b += .5, p(), x)), W.carica(x => { a = x; p(); })]);
+    const R = this.R, W = this.W = new Mondo(R, this.base); let a = 0, b = 0; const p = () => av(a * .8 + b * .2); const [J, sg, sn] = await Promise.all([fetch(this.base + 'fisica.json').then(r => r.json()), apri(this.base + 'gatti.txt').then(x => (b += .5, p(), x)), apri(this.base + 'nebula.txt').then(x => (b += .5, p(), x)), W.carica(x => { a = x; p(); })]);
     this.S = new Sartoria(sg); this.N = new SartaNebula(sn); new Ombrine(R); this.F = new Fisica(W, J); this.fx = new Effetti(R); this.occ = new Occhio(R.cam);
     R.prima = () => { UA.uHaRif.value = R.rR && R.specchio !== null ? 1 : 0; if (R.rR) UA.uRifl.value = R.rR.texture; UA.uPx.value.set(1 / R.rS.width, 1 / R.rS.height); }; R.r.setClearColor(0, 0); this.lago(this.acqua); return this;
   }

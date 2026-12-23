@@ -13,7 +13,7 @@ const p2 = (x, z, dx, dz, f, l) => [x + dx * l + dz * f, z + dz * l - dx * f], D
 export class Mondo {
   constructor(R, base) { this.R = R; this.base = base; this.pk = {}; this.gruppi = []; this.luci = []; this.oggetti = []; this.posti = {}; }
   async carica(avanza = () => { }) {
-    const b = this.base; let n = 0; const p = q => q.then(x => (avanza(++n / 9), x)); const [mat, terra, verde, semina, mappe, rumo, casa, luoghi, altri] = await Promise.all([p(strati(b, 16, this.R.q.mat < 1)), p(apri(b + 'terra.bin')), p(apri(b + 'verde.bin')), p(apri(b + 'semina.bin')), p(immagine(b + 'mappe.webp')), p(tela(b + 'acqua.webp', { rip: true })), p(apri(b + 'case.bin')), p(fetch(b + 'luoghi.json').then(r => r.json())), p(Promise.all((this.extra || []).map(x => apri(b + x + '.bin'))))]);
+    const b = this.base; let n = 0; const p = q => q.then(x => (avanza(++n / 9), x)); const [mat, terra, verde, semina, mappe, rumo, casa, luoghi, altri] = await Promise.all([p(strati(b, 16, this.R.q.mat < 1)), p(apri(b + 'terra.txt')), p(apri(b + 'verde.txt')), p(apri(b + 'semina.txt')), p(immagine(b + 'mappe.webp')), p(tela(b + 'acqua.webp', { rip: true })), p(apri(b + 'case.txt')), p(fetch(b + 'luoghi.json').then(r => r.json())), p(Promise.all((this.extra || []).map(x => apri(b + x + '.txt'))))]);
     U.uMat.value = mat; UA.uRumo.value = rumo; this.pk = { terra, verde, semina, casa }; (this.extra || []).forEach((x, i) => this.pk[x] = altri[i]); this._suolo(mappe); this._letto(terra); this._terra(terra); this._acqua(terra); this._semina(semina, verde); this._edifici(luoghi, casa); this.lampade(); this.cielo = creaCielo(); this.R.scena.add(this.cielo); return this;
   }
   /** quattro mappe grigie in una texture a quattro canali */
