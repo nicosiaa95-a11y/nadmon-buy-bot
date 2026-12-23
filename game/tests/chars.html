@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+import * as T from '../vendor/three.js';import {Gfx,U} from '../js/core/gfx.js';import {Avatar} from '../js/actors/avatar.js';import {Nebula} from '../js/actors/nebula.js';import {DEFAULT,SLOTS,randomOutfit} from '../js/data/wardrobe.js';import {rng} from '../js/core/util.js';
+const g=new Gfx(c,'media');g.auto=false;U.uShK.value=0;U.uFogD.value=0;const S=new T.Scene();S.background=new T.Color(0x241a4a);window.S=S;window.T=T;let list=[];
+window.setup=(outs,opt={})=>{list.forEach(a=>a.dispose());list=outs.map((o,i)=>{const a=new Avatar({...DEFAULT,...o});a.group.position.set((i-(outs.length-1)/2)*(opt.gap??.95),0,0);a.group.rotation.y=opt.yaw??0;S.add(a.group);return a});};
+window.pose=(s,t,emo)=>{for(const a of list){if(emo)a.play(emo);for(let i=0;i<t*60;i++)a.update(1/60,s)}};
+window.snap=(cam,look,t=3)=>{U.uTime.value=t;g.cam.position.set(...cam);g.cam.lookAt(...look);g.render(S);return g.stats};
+window.nebs=(ps,yaw,gap=1.1)=>{list.forEach(a=>a.dispose());list=[];window.NB?.forEach(n=>n.group.removeFromParent());window.NB=ps.map((q,i)=>{const n=new Nebula();n.group.position.set((i-(ps.length-1)/2)*gap,0,0);n.group.rotation.y=Array.isArray(yaw)?yaw[i]:yaw;S.add(n.group);for(let k=0;k<90;k++)n.update(1/60,q);return n})};
+window.rand=(n,seed)=>{const R=rng(seed);return Array.from({length:n},()=>randomOutfit(R))};window.SLOTS=SLOTS;window.ready=1</script>

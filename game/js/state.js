@@ -1,0 +1,54 @@
+// Stato del gioco e salvataggio. G.s è l'unica parte che si salva: dati semplici, con numero di versione e copia di riserva.
+import { emit, clamp, hash } from './core/util.js';
+import { SLOTS, DEFAULT, clean } from './data/wardrobe.js';
+import { MOBILI, MISURE, FINITURE } from './data/furniture.js';
+
+export const VERSION = 2, KEY = 'nebula-rift', BAK = 'nebula-rift-bak';
+export const G = { s: null, t: 0, dt: 0, scena: 'titolo', world: null, home: null, pl: null, rig: null, neb: null, net: null, audio: null, ui: null, gfx: null, q: null, test: false };
+
+export const fresh = () => ({
+  version: VERSION, id: Math.random().toString(36).slice(2, 12), nome: '', nato: Date.now(), agg: 0, tempo: 0,
+  look: { ...DEFAULT }, abiti: [], guardaroba: [], gemme: 30, semi: 0,
+  tappa: 'inizio', fatti: {}, stelle: {}, salutati: 0, ricordi: [], gara: 0, side: {},
+  casa: { misura: 0, muro: 0, pav: 0, est: [0, 4, 10, 0], mobili: [], pub: 1 }, inv: { cuccia: 0, tappeto: 1, lampada: 1 },
+  opz: { q: 'auto', musica: .7, suoni: .8, sens: 1, inv: 0, moto: 1, testo: 1, voci: 1 }, pos: null, visti: ['approdo'],
+});
+// Migrazioni: ognuna porta dalla versione n alla n+1. Non si cancellano mai.
+const MIG = { 1: d => { d.casa.pub ??= 1; d.guardaroba ??= []; return d; } };
+const num = (v, a, b, d) => Number.isFinite(v) ? clamp(v, a, b) : d;
+export const cleanHome = h => { const c = { misura: 0, muro: 0, pav: 0, est: [0, 4, 10, 0], mobili: [], pub: 1, ...(h && typeof h === 'object' ? h : {}) }; c.misura = Math.round(num(c.misura, 0, MISURE.length - 1, 0)); c.muro = Math.round(num(c.muro, 0, FINITURE.muro.length - 1, 0)); c.pav = Math.round(num(c.pav, 0, FINITURE.pav.length - 1, 0)); c.est = [0, 1, 2, 3].map((i) => Math.round(num(c.est?.[i], 0, i ? 15 : 2, [0, 4, 10, 0][i]))); c.pub = c.pub ? 1 : 0;
+  c.mobili = (Array.isArray(c.mobili) ? c.mobili : []).filter(m => Array.isArray(m) && MOBILI[m[0]]).slice(0, 70).map(m => [m[0], num(m[1], -6, 6, 0), num(m[2], -6, 6, 0), Math.round(num(m[3], 0, 7, 0)), Math.round(num(m[4], 0, 15, 0))]); return c; };
+export function validate(d) {
+  const f = fresh(), o = { ...f, ...d }; o.version = VERSION; o.nome = String(o.nome || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16); o.look = clean(o.look || {}); o.gemme = Math.round(num(o.gemme, 0, 999999, 0)); o.semi = Math.round(num(o.semi, 0, 99999, 0)); o.salutati = Math.round(num(o.salutati, 0, 999, 0)); o.tempo = num(o.tempo, 0, 1e9, 0); o.gara = num(o.gara, 0, 9999, 0);
+  for (const k of ['abiti', 'ricordi', 'visti', 'guardaroba']) o[k] = Array.isArray(o[k]) ? [...new Set(o[k].filter(x => typeof x === 'string' && x.length < 80))] : f[k];
+  for (const k of ['fatti', 'stelle', 'side', 'inv']) o[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; for (const k in o.inv) { const n = Math.round(num(o.inv[k], 0, 99, 0)); if (n && MOBILI[k]) o.inv[k] = n; else delete o.inv[k]; } o.casa = cleanHome(o.casa); o.opz = { ...f.opz, ...(o.opz || {}) }; for (const k of ['musica', 'suoni', 'moto']) o.opz[k] = num(o.opz[k], 0, 1, f.opz[k]); o.opz.sens = num(o.opz.sens, .3, 2.5, 1); o.opz.testo = num(o.opz.testo, .85, 1.4, 1); if (!STEPS.includes(o.tappa)) o.tappa = 'inizio'; if (!Array.isArray(o.pos) || o.pos.some(v => !Number.isFinite(v))) o.pos = null; return o;
+}
+export const STEPS = ['inizio', 'trova', 'colonia', 'casa', 'cuccia', 'marea', 'stelle', 'porta', 'fine'];
+export function parse(txt) {
+  let d; try { d = JSON.parse(txt); } catch { return { err: 'corrotto' }; } if (!d || typeof d !== 'object' || !Number.isInteger(d.version)) return { err: 'corrotto' };
+  if (d.version > VERSION) return { err: 'nuovo' }; while (d.version < VERSION) { const v = d.version; if (!MIG[v]) return { err: 'corrotto' }; d = MIG[v](d); d.version = v + 1; } return { s: validate(d) };
+}
+let mem = {}; const ls = { get(k) { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { mem[k] = v; return false; } }, del(k) { try { localStorage.removeItem(k); } catch { } delete mem[k]; } };
+export function load() { // → {s, nota}: la copia di riserva copre un salvataggio illeggibile
+  const a = ls.get(KEY), b = ls.get(BAK), A = a ? parse(a) : null, B = b ? parse(b) : null; if (A?.s) return { s: A.s }; if (A?.err === 'nuovo') { G.ro = true; return { s: fresh(), nota: 'nuovo' }; } if (B?.s) return { s: B.s, nota: 'riserva' }; return { s: fresh(), nota: a ? 'corrotto' : 'vuoto' };
+}
+let last = 0; export let salvato = true;
+export function save(force) { // al massimo uno ogni 4 secondi, salvo richiesta esplicita
+  if (!G.s || G.ro || G.scena === 'titolo') return false; const n = performance.now(); if (!force && n - last < 4000) return false; last = n; G.s.agg = Date.now(); const txt = JSON.stringify(G.s); const old = ls.get(KEY); if (old && old !== txt && parse(old).s) ls.set(BAK, old); salvato = ls.set(KEY, txt); emit('saved', G.s); return salvato;
+}
+export const wipe = () => { ls.del(KEY); ls.del(BAK); };
+export const exportSave = () => btoa(unescape(encodeURIComponent(JSON.stringify(G.s))));
+export const importSave = t => { try { return parse(decodeURIComponent(escape(atob(String(t).trim())))); } catch { return { err: 'corrotto' }; } };
+
+// ---- possesso ed economia ---------------------------------------------------------------------
+export const owns = (k, i) => { const it = SLOTS[k].items?.[i]; return !it || (!it.p && !it.q) || G.s.abiti.includes(k + ':' + i); };
+export function give(k, i, quiet) { if (owns(k, i)) return false; G.s.abiti.push(k + ':' + i); if (!quiet) emit('toast', { t: SLOTS[k].items[i].n, s: 'Nuovo capo nel vestiario', ic: 'shirt' }); return true; }
+export function earn(n, from) { G.s.gemme += n; emit('gemme', { n, from }); }
+export function spend(n) { if (G.s.gemme < n) return false; G.s.gemme -= n; emit('gemme', { n: -n }); return true; }
+export function giveItem(id, n = 1, quiet) { G.s.inv[id] = (G.s.inv[id] || 0) + n; if (!quiet) emit('toast', { t: MOBILI[id].n + (n > 1 ? ' ×' + n : ''), s: 'Nuovo arredo per la casa', ic: 'sofa' }); emit('inv'); }
+export const fatto = k => !!G.s.fatti[k];
+export const segna = (k, v = 1) => { G.s.fatti[k] = v; };
+// Gradi con i nomi dei badge del sito, qui guadagnati giocando
+export const GRADI = [['NCAT', 0], ['Kitten', 3], ['Moon Cat', 8], ['Diamond Paws', 14], ['Galaxy Holder', 21], ['Nebula Legend', 30]];
+export const punti = s => STEPS.indexOf(s.tappa) + Object.keys(s.stelle).length * 2 + s.ricordi.length + Object.values(s.side).filter(v => v === 'ok').length * 2 + (s.gara ? 1 : 0);
+export const grado = s => { const p = punti(s); let r = 0; GRADI.forEach(([, m], i) => { if (p >= m) r = i; }); return { i: r, n: GRADI[r][0], p, next: GRADI[r + 1] }; };
