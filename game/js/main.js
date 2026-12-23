@@ -51,7 +51,7 @@ function passo(dt) {
   pollInput(dt, ui); const look = takeLook(); trend.update(dt); const v = trend.view; V.lago(P.has('lago') ? +P.get('lago') : v.water); V.aurora = P.has('aurora') ? +P.get('aurora') : v.aurora; V.pianeta = P.has('pianeta') ? +P.get('pianeta') : v.planet; V.pl.leggero = v.gravity; V.ora = P.has('ora') ? +P.get('ora') : G.scena === 'titolo' ? 18.9 : ((oreRift() % 24) + 24) % 24;
   regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
 }
-function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo') { partita.az.mostra(); partita.gente.mostra(); } ui.tagsEnd(); }
+function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo') { partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); } ui.tagsEnd(); }
 function ciclo() {
   let u = 0, cop = 0, tF = 0; const tic = t => {
     requestAnimationFrame(tic); const ms = t - u; if (ri.limite && ri.hz > 75 && ms < 1000 / 66) return; u = t; if (!ui.copre()) ri.passo(ms); const dt = Math.min(.05, ms / 1000), a = performance.now(); passo(dt); if (ui.copre() && (cop += ms) < 170) return; cop = 0; disegna(dt); ri.lavoro(performance.now() - a);

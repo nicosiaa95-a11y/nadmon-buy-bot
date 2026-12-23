@@ -15,7 +15,7 @@ export const PHASE = {
 export const SERIE = [
   { k: 'liquidity', n: 'Lago', d: 'liquidità', c: '#0fa8b0', t: 'Più liquidità, più acqua nel lago.', f: fmtMoney },
   { k: 'volume', n: 'Aurore', d: 'scambi in 24 ore', c: '#c44fe6', t: 'Sopra i mille dollari il cielo si accende.', f: fmtMoney },
-  { k: 'holders', n: 'Esploratori', d: 'chi tiene NCAT', c: '#c98a1a', t: 'Uno in piazza per ogni persona.', f: v => String(Math.round(v)) },
+  { k: 'holders', n: 'Esploratori', d: 'chi tiene NCAT', c: '#c98a1a', t: 'Più persone tengono NCAT, più esploratori arrivano.', f: v => String(Math.round(v)) },
   { k: 'top', n: 'Pianeta', d: 'quota dei primi 10', c: '#6f86ff', t: 'Più pesano loro, più il pianeta è vicino e tu leggero.', f: v => Math.round(v) + '%' },
 ];
 export function simulate(ms) {

@@ -20,7 +20,7 @@ export class Villaggio {
   constructor(canvas, livello, base = 'data/') { this.R = new Rend(canvas, livello); this.base = base; this.t = 0; this.ora = 10; this.acqua = .8; this.aurora = .4; this.pianeta = 1; this.extra = []; this.gente = []; this.gatti = []; this.lagoY = 9; }
   async carica(av = () => { }) {
     const R = this.R, W = this.W = new Mondo(R, this.base); let a = 0, b = 0; const p = () => av(a * .8 + b * .2); const [J, sg, sn] = await Promise.all([fetch(this.base + 'fisica.json').then(r => r.json()), apri(this.base + 'gatti.txt').then(x => (b += .5, p(), x)), apri(this.base + 'nebula.txt').then(x => (b += .5, p(), x)), W.carica(x => { a = x; p(); })]);
-    this.vestiti = apri(this.base + 'vestiti.txt').then(v => { sg.unisci(v); for (const m of R.scena.children) { const g = m.userData.gatto; if (g?.vesti) g.vesti(g.look); } return true; }, e => (console.warn('Vestiti non arrivati', e), false)); // il guardaroba arriva mentre si è sul titolo
+    this.vestiti = apri(this.base + 'vestiti.txt').then(v => { sg.unisci(v); for (const m of R.scena.children) { const g = m.userData.gatto; if (g?.vesti) g.vesti(g.look); } this.vestitiQui = true; return true; }, e => (console.warn('Vestiti non arrivati', e), false)); // il guardaroba arriva mentre si è sul titolo
     this.S = new Sartoria(sg); this.N = new SartaNebula(sn); new Ombrine(R); this.F = new Fisica(W, J); this.cammini = new Cammini(this.F); this.fx = new Effetti(R); this.occ = new Occhio(R.cam);
     R.prima = () => { UA.uHaRif.value = R.rR && R.specchio !== null ? 1 : 0; if (R.rR) UA.uRifl.value = R.rR.texture; UA.uPx.value.set(1 / R.rS.width, 1 / R.rS.height); }; R.r.setClearColor(0, 0); this.lago(this.acqua); return this;
   }

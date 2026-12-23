@@ -78,11 +78,11 @@ def erba():
     return c, np.clip(.5 - q * 14, 0, 1)
 def lastre(m=17, seme=2, gap=.0075, var=.10, tondo=.034, cal=.10):
     """pavimentazione a lastre tonde: ogni pietra ha il suo tono, bordo arrotondato, fuga chiara"""
-    P = rilassa(m, 14, seme); d, i = voronoi(P, S, 0, 0); wob = .006 * std(fbm(9, seme + 5, 3)); d = d + wob * .55; r = np.random.default_rng(seme + 1); t = r.normal(0, 1, m); h = 1 - np.clip(1 - (d - gap) / tondo, 0, 1) ** 2; dentro = sm(gap - .003, gap + .003, d); g = .5 + var * .5 * np.clip(t[i], -1.6, 1.6) + .035 * std(fbm(7, seme + 9, 4)) + .02 * std(fbm(40, seme + 17, 3)); L = luci(blur(h, 2.2), .9); a = g + np.clip(L, -.085, .085); a = a * dentro + (1 - dentro) * .585; ww = np.clip(r.normal(0, 1, m), -1.5, 1.5)[i] * dentro; c = tinta(a); c[..., 0] *= 1 + cal * .35 * ww; c[..., 1] *= 1 - cal * .12 * ww; c[..., 2] *= 1 - cal * .5 * ww; return c, np.clip(h * dentro, 0, 1)
+    P = rilassa(m, 14, seme); d, i = voronoi(P, S, 0, 0); wob = .006 * std(fbm(9, seme + 5, 3)); d = d + wob * .55; r = np.random.default_rng(seme + 1); t = r.normal(0, 1, m); h = 1 - np.clip(1 - (d - gap) / tondo, 0, 1) ** 2; dentro = sm(gap - .003, gap + .003, d); g = .5 + var * .5 * np.clip(t[i], -1.6, 1.6) + .013 * std(fbm(7, seme + 9, 4)) + .010 * std(fbm(40, seme + 17, 3)); L = luci(blur(h, 2.2), .9); a = g + np.clip(L, -.085, .085); a = a * dentro + (1 - dentro) * .585; ww = np.clip(r.normal(0, 1, m), -1.5, 1.5)[i] * dentro; c = tinta(a); c[..., 0] *= 1 + cal * .35 * ww; c[..., 1] *= 1 - cal * .12 * ww; c[..., 2] *= 1 - cal * .5 * ww; return c, np.clip(h * dentro, 0, 1)
 def terra(gr=1.):
-    a = .5 + .05 * std(fbm(4, 21, 5)) + .022 * std(fbm(60, 22, 2)); r = np.random.default_rng(3); m = 420; A = a.copy()
+    a = .5 + .017 * std(fbm(4, 21, 4)) + .011 * std(fbm(60, 22, 2)); r = np.random.default_rng(3); m = 260; A = a.copy()
     for k in range(m):
-        x, y, z, v = r.integers(0, S), r.integers(0, S), 1.5 + 3.8 * r.random() ** 2, r.normal(0, .07); j, i = np.mgrid[-8:9, -8:9]; q = np.clip(1.3 - np.hypot(i, j * 1.25) / z, 0, 1); f = np.minimum(q * 2, 1) * .8; yy, xx = (y + j) % S, (x + i) % S; A[yy, xx] = A[yy, xx] * (1 - f) + f * (.5 + v - j / z * .045)
+        x, y, z, v = r.integers(0, S), r.integers(0, S), 1.5 + 3.8 * r.random() ** 2, r.normal(0, .045); j, i = np.mgrid[-8:9, -8:9]; q = np.clip(1.3 - np.hypot(i, j * 1.25) / z, 0, 1); f = np.minimum(q * 2, 1) * .8; yy, xx = (y + j) % S, (x + i) % S; A[yy, xx] = A[yy, xx] * (1 - f) + f * (.5 + v - j / z * .045)
     return tinta(A, .04), np.clip(.5 + (A - .5) * 2, 0, 1)
 def roccia():
     # pietra morbida: grandi scaglie appena accennate, ognuna con la sua sfumatura; niente righe
@@ -102,7 +102,7 @@ def foglia():
 def metallo(): a = .5 + .018 * std(fbm(3, 86, 4, (1, 10))) + .012 * std(fbm(40, 87, 2)); return tinta(a), np.clip(a, 0, 1)
 def tegole(): a = .5 + .016 * std(fbm(3, 88, 3, (3, 1))) + .009 * std(fbm(30, 89, 2)); return tinta(a, .01), np.clip(a, 0, 1)
 def sabbia():
-    Y, X = np.mgrid[0:S, 0:S] / S; a = .5 + .03 * std(fbm(5, 90, 5)) + .03 * std(rum(170, 91)) + .02 * np.sin((Y * 11 + .35 * fbm(3, 92, 3) * 4) * 2 * math.pi); r = np.random.default_rng(6); m = 150; s = np.zeros((S, S)); s[r.integers(0, S, m), r.integers(0, S, m)] = 1; a = a + .5 * blur(s, .8); return tinta(a, .03), np.clip(a, 0, 1)
+    Y, X = np.mgrid[0:S, 0:S] / S; a = .5 + .011 * std(fbm(4, 90, 3)) + .013 * std(blur(rum(200, 91), .6)) + .009 * np.sin((Y * 11 + .35 * fbm(3, 92, 3) * 4) * 2 * math.pi); r = np.random.default_rng(6); m = 110; s = np.zeros((S, S)); s[r.integers(0, S, m), r.integers(0, S, m)] = 1; a = a + .42 * blur(s, .8); return tinta(a, .03), np.clip(a, 0, 1)
 def pelo():
     r = np.random.default_rng(12); m = 15000; A = pennella(.5 + .02 * std(fbm(5, 93, 3)), r.integers(0, S, m).astype('f8'), r.integers(0, S, m).astype('f8'), math.pi / 2 + r.normal(0, .35, m), 7 + 6 * r.random(m), 1.2 + 1.2 * r.random(m), .5 + r.normal(0, .05, m), np.full(m, .5)); return tinta(A), np.clip(A, 0, 1)
 def carta(): a = .5 + .012 * std(fbm(6, 94, 4)); return tinta(a), np.clip(a, 0, 1)

@@ -34,7 +34,7 @@ export const MOBILI = {
   specchio: A('Specchio', 'f', .5, .5, 1.7, 18, { c: 10, uso: 'vesti', cat: 'contenitori' }),
   tiragraffi: A('Tiragraffi', 'f', 1, 1, 1.7, 26, { c: 0, uso: 'neb2', cat: 'riposo' }),
   chitarra: A('Chitarra su cavalletto', 'f', .5, .5, 1.1, 0, { q: 'Suona con Eco', c: 8, uso: 'suona', cat: 'speciali' }),
-  coppa: A('Coppa del lago', 's', .3, .3, .45, 0, { q: 'Vinci il Giro del lago', c: 10, cat: 'speciali' }),
+  coppa: A('Coppa della spiaggia', 's', .3, .3, .45, 0, { q: 'Vinci la corsa sulla spiaggia', c: 10, cat: 'speciali' }),
   casco: A('Elmetto in teca', 's', .5, .5, .5, 0, { q: 'Aiuta Ruggine', c: 10, cat: 'speciali' }),
   zuppa: A('Pentolone fumante', 's', .5, .5, .4, 0, { q: 'Aiuta Nonna Cometa', c: 8, cat: 'tavoli' }),
   coperta: A('Coperta nera piegata', 's', .5, .5, .2, 0, { q: 'Apri la porta sotto il ponte', c: 3, cat: 'riposo' }),

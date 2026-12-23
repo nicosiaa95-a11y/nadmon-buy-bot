@@ -10,9 +10,11 @@ import { Azioni } from './azioni.js';
 import { Tabellone } from './tabellone.js';
 import { Abitanti } from './abitanti.js';
 import { sedute } from './sedute.js';
+import { porta } from './passante.js';
 import { Dialogo } from './dialogo.js';
 import { Cose } from './cose.js';
 import { Gara } from './gara.js';
+import { Esploratori } from './esploratori.js';
 import { RICHIESTE, aperte, pronta, noti } from './richieste.js';
 import { PEOPLE, IDP } from '../data/people.js';
 import { T_ } from '../motore/effetti.js';
@@ -25,7 +27,8 @@ export class Partita {
     { const o = W.posti.fontana; A.aggiungi({ id: 'fontana', x: o.p[0], y: o.p[1], z: o.p[2], r: 2.9, h: 2.1, peso: 1.2, t: 'Esprimi un desiderio', ic: 'spark', fn: () => { pl.g.fai('prende', .9); V.fx.stelle(o.p[0], o.p[1] + 1.1, o.p[2], 14); V.fx.tuffo(o.p[0], o.p[1] + .55, o.p[2], .25); emit('desiderio'); neb.g.fai('gioia', 1.2); ui.sub('', ['La fontana brilla un momento.', 'Un pesce di luce fa un giro e sparisce.', 'Nebula ha espresso un desiderio anche lei. Non dirà quale.'][Math.floor(Math.random() * 3)]); } }); }
     { const o = W.posti.palco; if (o) A.aggiungi({ id: 'palco', x: o.p[0], y: o.p[1] + .4, z: o.p[2], r: 1.9, h: 1.9, t: 'Balla', ic: 'music', fn: () => { pl.g.fai('balla', 9); neb.g.fai('gioia', 2); this.note = 9; } }); }
     A.aggiungi({ id: 'nebula', pos: () => neb.p, r: 1.35, h: .95, peso: .55, t: 'Accarezza Nebula', ic: 'heart', se: () => !neb.balzo && neb.vel < .4 && !neb.posto && neb.coc <= 0, fn: () => { const d = Math.atan2(neb.p.x - pl.p.x, neb.p.z - pl.p.z); pl.yaw = d; pl.g.fai('prende', 2.6); neb.coccola(3.2); emit('coccola'); } });
-    this.gente = new Abitanti(V, this); V.extra.push(this.gente); this.dialogo = new Dialogo(V, this, this.gente); V.extra.push(this.dialogo); this.cose = new Cose(V, this); V.extra.push(this.cose); this.gara = new Gara(V, this); V.extra.push(this.gara); G.segni = () => this.gente.segni(); this.gente.segno = id => this.segno(id);
+    { const q = porta(W.posti.casa1); A.aggiungi({ id: 'casa', x: q.fuori.x, y: W.posti.casa1.p[1], z: q.fuori.z, r: 1.3, h: 1.8, peso: -.2, t: 'La tua casa', ic: 'home', fn: () => this.casa() }); }
+    this.gente = new Abitanti(V, this); V.extra.push(this.gente); this.dialogo = new Dialogo(V, this, this.gente); V.extra.push(this.dialogo); this.cose = new Cose(V, this); V.extra.push(this.cose); this.gara = new Gara(V, this); V.extra.push(this.gara); this.espl = new Esploratori(V, this); V.extra.push(this.espl); G.segni = () => [...this.espl.segni(), ...this.gente.segni()]; this.gente.segno = id => this.segno(id);
     this.via = [on('emote', i => this.gesto(i)), on('guida', l => this.guida(l)), on('nebula-arrivata', () => { this.meta = null; })];
   }
   /** ogni giorno del Rift riporta oggetti, pacchi e saluti */
@@ -38,6 +41,7 @@ export class Partita {
   segno(id) { const s = G.s, o = s.oggi, q = s.side[id]; if (o.dest === id) return 'gift'; if (q === 'corso' && pronta(id)) return 'check'; if (id === 'bullone' && !q && s.fatti.pacco) return 'check'; if (id === 'pixel' && q !== 'ok' && s.fatti.battuta) return 'check'; if (!s.amici.orione) return id === 'orione' ? 'chat' : null; if (!s.amici[id]) return s.side.orione === 'corso' ? 'hand' : null; return null; }
   /** panchina o molo: Nebula prende il posto accanto, se è libero */
   siedi(q) { const { pl, neb } = this.V; q.chi = 'io'; pl.siediti({ x: q.x, y: q.y, z: q.z, yaw: q.yaw, tipo: 1, ux: q.ux, uz: q.uz }); this.seduta = q; if (!q.altro || !q.altro.chi) { if (q.altro) q.altro.chi = 'nebula'; neb.resta(q.nebula); } }
+  casa() { this.V.pl.g.fai('prende', .6); emit('bussa', null); ui.sub('', 'È casa tua. Dentro stanno ancora montando i mobili: apre tra poco.'); }
   gesto(i) { const g = GESTI[i], pl = this.V.pl; if (!g || I.lock && G.scena !== 'mondo') return; const id = g[0]; if (id === 'siedi') { if (pl.seduto) pl.alzati(); else if (!pl.aria && !pl.nuota) pl.siediti({ x: pl.p.x, y: pl.y, z: pl.p.z, yaw: pl.yaw, tipo: 2 }); } else if (id === 'dorme') { if (!pl.seduto && !pl.nuota) pl.siediti({ x: pl.p.x, y: pl.y, z: pl.p.z, yaw: pl.yaw, tipo: 2 }); pl.g.fai('dorme', 60); } else if (UMORI.has(id)) { pl.g.umore = id; this.tU = id === 'calmo' ? 0 : 12; } else pl.g.fai(id, id === 'balla' ? 8 : 2.6); if (id === 'balla') this.note = 8; emit('gesto', id); }
   guida(l) { if (!l) return; const V = this.V, y = V.F.quota(l.x, l.z, 90); this.meta = { ...l, y, guida: 1 }; if (V.pl.seduto) V.pl.alzati(); V.neb.resta(null); V.neb.guida({ x: l.x, y, z: l.z }); ui.toast({ t: 'Segui Nebula', s: 'Ti porta fino a: ' + l.n, ic: 'paw' }); }
   /** traguardo in alto a sinistra: dove ti porta Nebula, oppure il prossimo luogo da scoprire */

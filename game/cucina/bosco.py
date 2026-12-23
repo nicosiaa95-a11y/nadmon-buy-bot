@@ -46,7 +46,11 @@ def tutto(seme=7):
         if all((a - c) ** 2 + (b - e) ** 2 > (.26 + q) ** 2 for c, e, q in occ): occ.append((a, b, .26)); q = rumore(a * 1.5, b * 1.5, 4); metti(F[int(q * 3.99)], a, b, int(k), sc=r.uniform(.85, 1.2), tinta=int(rumore(a * 2.3, b * 2.3, 1) * 3.99))
     x = r.uniform(-66, 66, 9000); z = r.uniform(-62, 62, 9000); ok, lv = libero(x, z, .1, sent=.02, bordo=.4, luoghi=.8)
     for a, b, k in np.c_[x, z, lv][ok & (r.random(9000) < .20) & (lv < 5)]: metti(f'ciuffo{r.integers(1, 4)}', a, b, int(k), sc=r.uniform(.8, 1.3))
-    return {k: np.array(v, 'f4') for k, v in I.items()}
+    # davanti al palco si balla: niente cespugli, fiori alti o sassi in platea
+    platea = lambda x, z: math.hypot((x - 37.9) / 6.4, (z + 15.2) / 4.8) < 1
+    for n in list(I):
+        if not n.startswith('ciuffo'): I[n] = [v for v in I[n] if not platea(v[0], v[2])]
+    return {k: np.array(v, 'f4') for k, v in I.items() if v}
 def corpo_ombra(I, extra=None):
     """tutto ciò che fa ombra ambientale sul prato, in un'unica mesh leggera"""
     P = Pi.kit(Pacco(), solo=2); G = []
