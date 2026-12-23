@@ -1,19 +1,20 @@
-# Verde e cristalli del Rift: alberi a foglie di stella, abeti a balze, siepi, fiori, ciuffi, funghi, cristalli, sassi.
+# Verde e cristalli del Rift: alberi a ciuffi tondi, abeti a balze, siepi, fiori, ciuffi, funghi, cristalli, sassi.
 # I colori delle chiome sono "a sfumatura": slot 10 = mescola tinta scura/tinta chiara, così lo stesso albero esiste in più colori.
 from forme import *
 TRONCO0, TRONCO1 = '#6d4c5e', '#b0877f'
-def foglia_stella(L=1., ricca=True):
-    """foglia a cinque punte, base in (0,0), punta in y=L; torna punti 2D (primo = centro)"""
-    a = [(90, .60), (57, .27), (24, .50), (-10, .25), (-47, .42), (-90, .15), (-133, .42), (-170, .25), (156, .50), (123, .27)] if ricca else [(90, .60), (20, .46), (-50, .36), (-130, .36), (160, .46)]
-    P = [(0, .42)] + [(r * math.cos(math.radians(g)), .42 + r * math.sin(math.radians(g))) for g, r in a]; return np.array(P) * L
+def foglia_tonda(L=1., ricca=True):
+    """ciuffetto tondo a cinque gobbe morbide, base in (0,0), punta in y=L; torna punti 2D (primo = centro)"""
+    n = 10 if ricca else 6; P = [(0, .47)]
+    for i in range(n): g = math.pi / 2 + 2 * math.pi * i / n; r = (.53 if i % 2 == 0 else .455) if ricca else .52; P.append((r * math.cos(g) * 1.02, .47 + r * math.sin(g)))
+    return np.array(P) * L
 def fogliame(pos, nor, dim, seme=1, ricca=True, alza=24, giro=28, piega=.34, tono=None, dir0=None):
     """tante foglie appoggiate a una chioma: pendono verso il basso e sporgono in punta, come tegole"""
-    rng = np.random.default_rng(seme); F = foglia_stella(1., ricca); k = len(F); n = len(pos); g = np.array([0, -1., 0]); d = g - nor * (nor @ g)[:, None]; ld = np.linalg.norm(d, axis=1); r = rng.normal(size=(n, 3)); r = r - nor * np.sum(r * nor, 1)[:, None]; d = np.where(ld[:, None] < .25, norm(norm(r) + d * 2), norm(d)) if dir0 is None else dir0
+    rng = np.random.default_rng(seme); F = foglia_tonda(1., ricca); k = len(F); n = len(pos); g = np.array([0, -1., 0]); d = g - nor * (nor @ g)[:, None]; ld = np.linalg.norm(d, axis=1); r = rng.normal(size=(n, 3)); r = r - nor * np.sum(r * nor, 1)[:, None]; d = np.where(ld[:, None] < .25, norm(norm(r) + d * 2), norm(d)) if dir0 is None else dir0
     a = np.radians(rng.normal(0, giro, n)); s = np.cross(nor, d); d = d * np.cos(a)[:, None] + s * np.sin(a)[:, None]; s = np.cross(d, nor); e = np.radians(alza + rng.normal(0, 7, n)); y = d * np.cos(e)[:, None] + nor * np.sin(e)[:, None]; z = np.cross(s, y) * 1.; z = np.where((np.sum(z * nor, 1) < 0)[:, None], -z, z); D = np.broadcast_to(dim, (n,)) * (1 + rng.normal(0, .10, n))
     q = F - [0, .42]; rr = np.hypot(q[:, 0], q[:, 1]); h = -piega * rr ** 1.7 + .05 * (np.arange(k) == 0); P = pos[:, None] + (s[:, None] * F[None, :, :1] + y[:, None] * (F[None, :, 1:] - .45) + z[:, None] * h[None, :, None]) * D[:, None, None]
-    nf = z[:, None] + (s[:, None] * q[None, :, :1] + y[:, None] * q[None, :, 1:]) * piega * 1.1; N = norm(norm(nf) * .55 + nor[:, None] * .62); i = np.arange(1, k); T = np.stack([np.zeros(k - 1, int), i, np.r_[i[1:], 1]], 1); T = (T[None] + (np.arange(n) * k)[:, None, None]).reshape(-1, 3); m = M(P.reshape(-1, 3), T, N.reshape(-1, 3), np.tile(F, (n, 1)) * .5); v = m.p[m.t]; f = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]); sb = np.sum(f * m.n[m.t[:, 0]], 1) < 0; m.t[sb] = m.t[sb][:, ::-1]
+    nf = z[:, None] + (s[:, None] * q[None, :, :1] + y[:, None] * q[None, :, 1:]) * piega * 1.1; N = norm(norm(nf) * .42 + nor[:, None] * .80); i = np.arange(1, k); T = np.stack([np.zeros(k - 1, int), i, np.r_[i[1:], 1]], 1); T = (T[None] + (np.arange(n) * k)[:, None, None]).reshape(-1, 3); m = M(P.reshape(-1, 3), T, N.reshape(-1, 3), np.tile(F, (n, 1)) * .5); v = m.p[m.t]; f = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]); sb = np.sum(f * m.n[m.t[:, 0]], 1) < 0; m.t[sb] = m.t[sb][:, ::-1]
     # tono 0..1: base scura, punte chiare, ogni foglia un po' diversa
-    t = .27 + .43 * np.clip((F[:, 1]) / 1.02, 0, 1) + .22 * (rr / rr.max()) ** 1.5; t[0] -= .04; tt = t[None] * 1. + rng.normal(0, .055, n)[:, None] + (0 if tono is None else tono[:, None]); m.c = np.repeat(np.clip(tt, 0, 1).reshape(-1, 1), 3, 1); m.s[:] = 10; m.mat(FOGLIA); return m
+    t = .30 + .36 * np.clip((F[:, 1]) / 1.02, 0, 1) + .12 * (rr / rr.max()) ** 1.5; t[0] -= .02; tt = t[None] * 1. + rng.normal(0, .055, n)[:, None] + (0 if tono is None else tono[:, None]); m.c = np.repeat(np.clip(tt, 0, 1).reshape(-1, 1), 3, 1); m.s[:] = 10; m.mat(FOGLIA); return m
 def chioma(R, c, n, dim, seme, gobbe=6, amp=.16, giu=-.78, ricca=True, alza=24, **k):
     """palla irregolare di foglie; R=(rx,ry,rz)"""
     rng = np.random.default_rng(seme); i = np.arange(n) + .5; y = 1 - i / n * (1 - giu); a = i * math.pi * (3 - 5 ** .5) + rng.normal(0, .12, n); r = np.sqrt(np.maximum(1 - y * y, 0)); d = norm(np.stack([r * np.cos(a), y, r * np.sin(a)], 1) + rng.normal(0, .035, (n, 3))); G = norm(np.array([[math.cos(q * 2.4 + seme), .15 + .5 * math.sin(q * 1.7 + seme), math.sin(q * 2.4 + seme)] for q in range(gobbe)])); f = lambda d: 1 + amp * (np.exp(7 * (d @ G.T - 1))).max(1) - amp * .35
@@ -61,7 +62,7 @@ def abete(seme=3, H=5.0, balze=8, R=1.32):
     ao(L[0], 1.6, 56, passo=.01, mxs=3, forza=1.05); from scipy.spatial import cKDTree; q = cKDTree(np.c_[L[0].p, L[0].n * .25])
     for m in L[1:]: d, i = q.query(np.c_[m.p, m.n * .25], k=8); m.a = L[0].a[i].mean(1)
     return L
-def cespuglio(seme=5, R=(.62, .50, .62), n=(132, 48), dim=(.40, .66), sq=False):
+def cespuglio(seme=5, R=(.64, .52, .64), n=(170, 56), dim=(.36, .62), sq=False):
     L = []
     for l in range(2): m = chioma(R, (0, R[1] * .72, 0), n[l], dim[l], seme, 5, .14, giu=-.55, ricca=l < 1, alza=20); sway(m, .1, 1.1, .3); L.append(m)
     ao(L[0], 1.4, 56, passo=.005, mxs=3); from scipy.spatial import cKDTree; q = cKDTree(np.c_[L[0].p, L[0].n * .2]); d, i = q.query(np.c_[L[1].p, L[1].n * .2], k=8); L[1].a = L[0].a[i].mean(1); return L
@@ -80,19 +81,19 @@ def corolla(np_, L, W, inc, punte=0, c0='#ffffff', c1='#ffffff', giri=1, slot=1,
     m = unisci(P); m.n = norm(m.n * .5 + norm(m.p + [0, L * .9, 0]) * .6); return m
 def stelo(h, dx, dz, r=.012, c='#3f9a6b'): P = curva([(0, 0, 0), (dx * .3, h * .55, dz * .3), (dx, h, dz)], 3); return tubo(P, [r * 1.2, r], 5, False).col('#2f7f5e', c).mat(FOGLIA)
 def fogliolina(L, W, inc, giro, c0='#2f8a5c', c1='#6fd08a'): m = petalo(L, W, .8, 3, .3); m.col(lambda p, n: misto(c0, c1, np.clip(p[:, 2] / L, 0, 1))); m.rot('x', -inc).rot('y', giro); return m.mat(FOGLIA)
-def fiore(tipo, seme=1):
+def fiore(tipo, seme=1, l=0):
     """gruppetto di tre corolle"""
-    rng = np.random.default_rng(seme); P = []
+    rng = np.random.default_rng(seme); P = []; nn = (4, 2, 1)[l]
     for k in range(3):
         a = k * 2.094 + .5; r = .15 + .03 * rng.random(); h = .34 + .09 * rng.random(); x, z = r * math.cos(a), r * math.sin(a); dx, dz = x * .55, z * .55; P.append(stelo(h, dx, dz).tr(x * .45, 0, z * .45)); q = []
-        if tipo == 'stella': q.append(corolla(6, .165, .082, 14, .85, giri=1)); q.append(sfera(.032, 9, .022).col('#ffd25e').tr(0, .012, 0))
-        elif tipo == 'galassia': q.append(corolla(5, .150, .150, 20, .0)); q.append(corolla(5, .085, .085, 24, .0, slot=2)); q.append(sfera(.026, 8, .02).col('#ffe28a').tr(0, .016, 0))
+        if tipo == 'stella': q.append(corolla(6, .165, .082, 14, .85, giri=1, n=nn)); q.append(sfera(.032, 9 - 2 * l, .022).col('#ffd25e').tr(0, .012, 0))
+        elif tipo == 'galassia': q.append(corolla(5, .150, .150, 20, .0, n=nn)); q.append(corolla(5, .085, .085, 24, .0, slot=2, n=nn)) if l < 2 else 0; q.append(sfera(.026, 8 - 2 * l, .02).col('#ffe28a').tr(0, .016, 0))
         elif tipo == 'luna': m = tornio([(.012, .10), (.055, .085), (.074, .03), (.070, -.035), (.088, -.075), (.080, -.072), (.060, -.03), (.055, .03), (.01, .07)], 10, 60); m.c = np.repeat((.42 + .14 * ss(.1, -.08, m.p[:, 1]))[:, None], 3, 1); m.s[:] = 1; m.luce(lambda p: .55 * ss(.06, -.08, p[:, 1])); q.append(m)
         elif tipo == 'coppa': 
-            for g in range(5): m = petalo(.15, .115, .15, 4, .5); m.c = np.repeat((.38 + .18 * m.p[:, 2] / .15)[:, None], 3, 1); m.s[:] = 1; m.rot('x', -66).rot('y', g * 72); q.append(m)
+            for g in range(5): m = petalo(.15, .115, .15, nn, .5); m.c = np.repeat((.38 + .18 * m.p[:, 2] / .15)[:, None], 3, 1); m.s[:] = 1; m.rot('x', -66).rot('y', g * 72); q.append(m)
         c = unisci(q); c.rot('x', 26 + 8 * rng.random()).rot('y', math.degrees(math.atan2(x, z))).rot('x', 14); c.tr(x * .45 + dx, h, z * .45 + dz); P.append(c.mat(PELO)); 
-        for j in range(2): P.append(fogliolina(.21, .085, 34 + 14 * rng.random(), math.degrees(a) * -1 + 90 + 70 * (j * 2 - 1)).tr(x * .4, .03, z * .4))
-    m = unisci(P); q = m.copia(); q.t = q.t[:, ::-1]; q.n = -q.n; m = unisci([m, q]) if tipo in ('stella', 'galassia', 'coppa') else m; ao(m, .35, 40, passo=.002, mxs=2, su=.004); m.a = np.where(m.e[:, 0] == PELO, np.maximum(m.a, .80), np.maximum(m.a, .5)); m.sc(1.32); return sway(m, .06, .62, .42)
+        for j in range(2 if l < 2 else 1): P.append(fogliolina(.21, .085, 34 + 14 * rng.random(), math.degrees(a) * -1 + 90 + 70 * (j * 2 - 1)).tr(x * .4, .03, z * .4))
+    m = unisci(P); q = m.copia(); q.t = q.t[:, ::-1]; q.n = -q.n; m = unisci([m, q]) if tipo in ('stella', 'galassia', 'coppa') and l == 0 else m; ao(m, .35, 40, passo=.002, mxs=2, su=.004); m.a = np.where(m.e[:, 0] == PELO, np.maximum(m.a, .80), np.maximum(m.a, .5)); m.sc(1.32); return sway(m, .06, .62, .42)
 def ciuffo(seme=1, n=7, h=.24, r=.10, c0='#2f9a6a', c1='#8fe59a'):
     rng = np.random.default_rng(seme); P = []
     for k in range(n):
@@ -131,8 +132,8 @@ def fungo(seme=1, h=.42, R=.26, c0='#ff7ab8', c1='#ffd0e6', luce=.55):
 def modelli():
     A = lambda *a, **k: (lambda: albero(*a, **k)); O = {}
     O['albero1'] = A(1); O['albero2'] = A(4, 3.75, (1.30, 1.42, 1.30), (330, 190, 84), gobbe=7, amp=.2); O['alberello'] = A(9, 2.05, (.92, .86, .92), (190, 110, 54), (.47, .62, .84), 5, .16)
-    O['abete1'] = lambda: abete(3); O['abete2'] = lambda: abete(6, 3.6, 6, 1.05); O['cespuglio1'] = lambda: cespuglio(5); O['cespuglio2'] = lambda: cespuglio(8, (.82, .58, .66), (160, 58))
-    for t in ('stella', 'galassia', 'luna', 'coppa'): O['fiore_' + t] = lambda t=t: [fiore(t, 3)]
+    O['abete1'] = lambda: abete(3); O['abete2'] = lambda: abete(6, 3.6, 6, 1.05); O['cespuglio1'] = lambda: cespuglio(5); O['cespuglio2'] = lambda: cespuglio(8, (.84, .60, .68), (200, 66))
+    for t in ('stella', 'galassia', 'luna', 'coppa'): O['fiore_' + t] = lambda t=t: [fiore(t, 3, l) for l in range(3)]
     for k in range(3): O[f'ciuffo{k+1}'] = lambda k=k: [ciuffo(k + 1, 7 + k, .20 + .05 * k)]
     O['cristalli1'] = lambda: [cristalli(1, 7, 1.5)]; O['cristalli2'] = lambda: [cristalli(2, 5, .8, '#8a2be8', '#ff9af0', '#8df6ff')]; O['cristalli3'] = lambda: [cristalli(3, 9, 2.4, '#3b46e0', '#86f7ff', '#c08aff')]
     for k, (r, s) in enumerate(((.55, .78), (.34, .72), (.85, .82))): O[f'sasso{k+1}'] = lambda k=k, r=r, s=s: sasso(k + 1, r, s)
@@ -140,7 +141,14 @@ def modelli():
 def kit(P, solo=None):
     """tutti i modelli nel pacco; con solo=l torna invece {nome: mesh} al livello di dettaglio l (per le ombre del suolo)"""
     if solo is not None: return {n: (lambda L: L[min(solo, len(L) - 1)])(f()) for n, f in modelli().items() if not n.startswith(('fiore', 'ciuffo'))}
-    for n, f in modelli().items(): P.mesh(n, *f())
+    for n, f in modelli().items():
+        L = f(); m = L[0]
+        if n.startswith(('cristalli', 'fungo')) or n == 'fiore_luna': L = [m, m.copia().semplifica(.26, .10, .12), m.copia().semplifica(.09, .30, .04), m.copia().grezzo(120)]
+        elif n.startswith('fiore'): L.append(L[2])
+        elif n.startswith('cespuglio'): L.append(m.copia().grezzo(140))
+        elif n.startswith('sasso'): L.append(m.copia().semplifica(.07, .35, .04))
+        elif n.startswith(('alb', 'abe')): L.append(m.copia().grezzo(230) if n.startswith('abe') else L[2].copia().grezzo(260))
+        print(n, [len(x.t) for x in L], flush=True); P.mesh(n, *L, **(dict(om=len(L) - 1) if len(L) > 1 else {}))
     return P
 if __name__ == '__main__':
     import sys, time; t = time.time(); print(kit(Pacco()).scrivi(sys.argv[1]), round(time.time() - t, 1))

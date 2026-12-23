@@ -101,6 +101,9 @@ class M:
         s.t = T
     def semplifica(s, quota, err=.02, peso=.4, bordo=True):
         I = np.ascontiguousarray(s.t.ravel(), 'u4'); A = np.c_[s.n, s.c]; k = max(12, int(len(s.t) * quota)) * 3; s.t = _semp(I, s.p, A, [peso] * 3 + [peso] * 3, k, err, (1 if bordo else 0) | 4).astype('i8'); return s.pulisci()
+    def grezzo(s, n, err=.25):
+        """sagoma grossolana con circa n triangoli: basta per le ombre"""
+        d = np.zeros(s.t.size, 'u4'); k = mo.simplify_sloppy(d, np.ascontiguousarray(s.t.ravel(), 'u4'), np.ascontiguousarray(s.p, 'f4'), target_index_count=n * 3, target_error=err); s.t = d[:k].reshape(-1, 3).astype('i8'); return s.pulisci()
     def pulisci(s):
         T = s.t; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; d = np.zeros(T.size, 'u4'); mo.optimize_vertex_cache(d, np.ascontiguousarray(T.ravel(), 'u4'), T.size, len(s.p)); u, f = np.unique(d, return_index=True); o = u[np.argsort(f)]; r = np.zeros(len(s.p), 'i8'); r[o] = np.arange(len(o))
         for a in s.CAMPI + (('j', 'w') if s.j is not None else ()): setattr(s, a, getattr(s, a)[o])

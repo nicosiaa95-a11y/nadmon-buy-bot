@@ -15,7 +15,7 @@ void main(){ vec3 V=normalize(uCam-vW); float t=uT;
 #ifdef LAGO
  vec2 p=vW.xz; vec4 a=texture(uRumo,p*.11+vec2(t*.012,t*.017)),b=texture(uRumo,p*.27+vec2(-t*.021,t*.013)),c=texture(uRumo,p*.047-vec2(t*.006,0.)); float lon=exp(-distance(p,uCam.xz)*.018); vec2 g=((a.rg-.5)*.40+(b.rg-.5)*.34+(c.rg-.5)*.26)*(.25+.75*lon); vec2 q=(p+70.)/140.; float in1=step(max(abs(q.x-.5),abs(q.y-.5)),.4985); float fondo=mix(-2.6,texture(uLetto,q).r,in1); float dp=vW.y-fondo; float corr=0.;
 #else
- vec2 p=vec2(vU.x,vU.y-t*1.1); vec4 a=texture(uRumo,p*vec2(.22,.10)),b=texture(uRumo,p*vec2(.45,.22)+.37); vec2 g=(a.rg-.5)*1.1+(b.rg-.5)*.8; float dp=.62+vC.r*.2; float corr=vC.r;
+ vec2 p=vec2(vU.x,vU.y-t*1.1); vec4 a=texture(uRumo,p*vec2(.22,.10)),b=texture(uRumo,p*vec2(.45,.22)+.37); vec2 g=(a.rg-.5)*1.1+(b.rg-.5)*.8; vec2 q=(vW.xz+70.)/140.; float dp=vW.y-texture(uLetto,q).r; float corr=vC.r; float orlo=smoothstep(.0,.05,dp)*smoothstep(-.015,.05,vW.y-uLago.x); if(orlo<.01)discard; dp=max(dp,.06); float alto_=smoothstep(.0,.16,vW.y-uLago.x);
 #endif
  float giorno=1.-uNotte; vec3 N=normalize(vec3(-g.x*.55,1.,-g.y*.55)); float k=s01(dp/2.6); vec3 lume=uSoleC*.75*(.35+.65*ombra(vW,vec3(0.,1.,0.),1.))+uCie*.95;
  vec3 basso=lin(vec3(.56,.93,.88)),medio=lin(vec3(.28,.76,.84)),fondoC=lin(vec3(.21,.56,.82)); vec3 col=mix(mix(basso,medio,smoothstep(0.,.36,k)),fondoC,smoothstep(.30,1.,k)); col=mix(col,col*vec3(.62,.58,.95),uNotte*.6); vec3 cc=col*lume; float alfa=mix(.42,.93,smoothstep(.0,.55,k));
@@ -26,13 +26,17 @@ void main(){ vec3 V=normalize(uCam-vW); float t=uT;
 #ifdef LAGO
  float on=dp+.05*sin(t*.9+n*7.)+(.5-n)*.16; float riga=smoothstep(.075,.035,on)*step(-.05,dp); float e2=fract(t*.10+n*.25); float seconda=smoothstep(.030,.0,abs(on-.10-e2*.30))*(1.-e2)*.65; float sch=max(riga,seconda)*in1;
 #else
- float sch=smoothstep(.62-corr*.30,.82-corr*.22,b.b*.6+a.b*.5)*(.16+.80*corr); sch=max(sch,smoothstep(.60,.78,texture(uRumo,p*vec2(.40,.045)).b)*(.20+.3*corr));
+ float sch=smoothstep(.62-corr*.30,.82-corr*.22,b.b*.6+a.b*.5)*(.16+.80*corr); sch=max(sch,smoothstep(.60,.78,texture(uRumo,p*vec2(.40,.045)).b)*(.20+.3*corr)); sch=max(sch,smoothstep(.16,.05,dp+(b.b-.5)*.10)*.8); sch*=.4+.6*alto_;
 #endif
  vec3 bianco=(uSoleC*.55+uCie*.62)*1.15; cc=mix(cc,bianco,sch*.92); alfa=max(alfa,sch*.95);
  // scintille: piccoli lampi sulle creste rivolte alla luce
- vec3 Hh=normalize(uSole+V); vec2 g2=(texture(uRumo,vW.xz*.33+t*.031).rg-.5)*1.7+(texture(uRumo,vW.xz*.29-t*.027).rg-.5)*1.7; float sc=pow(s01(dot(normalize(vec3(-g2.x*.5,1.,-g2.y*.5)),Hh)),420.); float lampo=smoothstep(.35,.8,sc); cc+=uSoleC*lampo*(.9+uNotte*1.4);
+ vec3 Hh=normalize(uSole+V); vec2 g2=(texture(uRumo,vW.xz*.33+t*.031).rg-.5)*1.7+(texture(uRumo,vW.xz*.29-t*.027).rg-.5)*1.7; float sc=pow(s01(dot(normalize(vec3(-g2.x*.5,1.,-g2.y*.5)),Hh)),520.); float lampo=smoothstep(.55,.95,sc)*.8; cc+=uSoleC*lampo*(.9+uNotte*1.4);
  cc+=col*(lampioni(vW+vec3(0.,.6,0.),vec3(0.,1.,0.))+punti(vW,vec3(0.,1.,0.)))*.9;
- cc=nebbia(cc,vW); o=vec4(gam(tono(cc))*alfa,alfa); }`;
+ cc=nebbia(cc,vW);
+#ifndef LAGO
+ alfa*=orlo;
+#endif
+ o=vec4(gam(tono(cc))*alfa,alfa); }`;
 const F_CASC = `${COMUNE}${LUCE} uniform highp sampler2D uRumo; in vec3 vW; in vec4 vC; in vec2 vU; out vec4 o;
 void main(){ float t=uT,s=vU.y,x=vU.x; float v=1.+vC.r*1.6; vec2 p=vec2(x*.23,s*.075-t*.42); float a=texture(uRumo,p).b,b=texture(uRumo,p*vec2(2.3,1.4)+vec2(.3,-t*.16)).b,c=texture(uRumo,vec2(x*.6+.2,s*.02-t*.35)).b; float r=a*.45+b*.30+c*.25; float bordo=vC.g; float filo=smoothstep(.48,.62,r);
  vec3 lume=uSoleC*(.45+.35*ombra(vW,vec3(0.,.3,.95),.6))+uCie*.9; vec3 base=mix(lin(vec3(.40,.80,.90)),lin(vec3(.62,.93,.97)),r); vec3 cc=mix(base,vec3(.98),filo*.75+smoothstep(.72,1.,vC.b)*.6)*lume; cc=mix(cc,cc*vec3(.75,.78,1.15),uNotte*.5); float al=smoothstep(.0,.16,bordo+(r-.5)*.30)*mix(.80,.97,filo); cc=nebbia(cc,vW); o=vec4(gam(tono(cc))*al,al*(1.)); }`;

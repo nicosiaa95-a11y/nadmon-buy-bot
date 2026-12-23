@@ -2,13 +2,14 @@
 import * as T from '../../vendor/three.js';
 import { U } from './base.js';
 import { apri, strati, tingi, immagine, tela } from './pacco.js';
-import { materia } from './materia.js';
+import { materia, materiaOmbra } from './materia.js';
 import { matAcqua, creaCielo, orizzonte, UA } from './acqua.js';
 export const CHIOME = [[0x1f7468, 0x46b483, 0xb0f0b2], [0x2c8a78, 0x63cfa0, 0xc9f7c4], [0x4d3fa6, 0x8c6fe0, 0xd6bcff], [0xa5488f, 0xec8ac2, 0xffd3e6], [0x1f74a6, 0x4bb7d2, 0xbdf6f0], [0xc07a34, 0xf2b552, 0xffe8a4]];
 export const PINI = [[0x1d566a, 0x32958a, 0x97e4be], [0x40378f, 0x6a62c4, 0xb9b2ff]];
 export const FIORI = [[0xfff4fb, 0xffd95e], [0xffa9d6, 0xfff0a0], [0xb79bff, 0x4a2f9e], [0x8ff0ff, 0x2f6fd0]];
 const V3 = T.Vector3, SFERA = new T.Sphere(), FR = new T.Frustum(), MM = new T.Matrix4();
 export const LATO = 140;
+const p2 = (x, z, dx, dz, f, l) => [x + dx * l + dz * f, z + dz * l - dx * f], DIR = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]);
 export class Mondo {
   constructor(R, base) { this.R = R; this.base = base; this.pk = {}; this.gruppi = []; this.luci = []; this.oggetti = []; this.posti = {}; }
   async carica(avanza = () => { }) {
@@ -23,8 +24,16 @@ export class Mondo {
     const a = t.dati('letto'), lv = t.dati('livelli'), n = a.dim[0], o = new Uint16Array(n * n); this.letto = a; this.livelli = lv; this.n = n; for (let i = 0; i < n * n; i++) o[i] = T.DataUtils.toHalfFloat(lv[i] ? 2 : a[i] / 1000); const x = new T.DataTexture(o, n, n, T.RedFormat, T.HalfFloatType); x.magFilter = x.minFilter = T.LinearFilter; x.needsUpdate = true; UA.uLetto.value = x;
   }
   _pezzo(g, m, op) { const o = new T.Mesh(g, m); o.matrixAutoUpdate = false; o.matrix.copy(g.userData.Q); o.matrixWorld.copy(o.matrix); o.userData.c = new V3(...g.userData.o); o.userData.r = g.userData.r; return this.R.metti(o, op); }
-  _terra(t) { const m = materia({ SUOLO: 1 }), mr = materia({ SUOLO: 1, RIFL: 1 }); this.zolle = t.nomi.filter(x => /^t\d\d$/.test(x)).map(x => { const o = this._pezzo(t.geo(x), m, {}); o.userData.matR = mr; return o; }); }
-  _acqua(t) { const A = this.R.acque, f = (n, tipo, y = 0) => { const g = t.geo(n), o = new T.Mesh(g, matAcqua(tipo)); o.matrixAutoUpdate = false; o.matrix.copy(g.userData.Q); o.matrix.elements[13] += y; o.matrixWorld.copy(o.matrix); o.frustumCulled = false; A.add(o); return o; }; this.lago = f('lago', 'lago'); this.fiume = f('fiume', 'fiume'); this.cascate = [f('cascata1', 'cascata'), f('cascata2', 'cascata')]; this.quotaLago(1.0); }
+  _terra(t) {
+    const m = materia({ SUOLO: 1 }), mr = materia({ SUOLO: 1, RIFL: 1 }), mb = materia({ SUOLO: 1, BUCO: 1 }); this.zolle = t.nomi.filter(x => /^t\d\d$/.test(x)).map(x => { const g = t.geo(x), [cx, , cz] = g.userData.o; let acq = 0; for (let v = -17; v <= 17; v += 2) for (let u = -17; u <= 17; u += 2) if (this._bagnato(cx + u, cz + v)) acq++; const o = this._pezzo(g, m, { om: false, rif: acq > 4, matR: mr }); o.renderOrder = 10; o.userData.mat = [m, mb]; return o; });
+    // sipario: le pareti delle terrazze ridotte a rettangoli bastano a fare ombra
+    const M = t.dati('muri'), S = t.dati('scale'), P = [], I = [], q = (x0, z0, a0, x1, z1, a1, b0, b1) => { const k = P.length / 3; P.push(x0, a0, z0, x1, a1, z1, x1, b1, z1, x0, b0, z0); I.push(k, k + 1, k + 2, k, k + 2, k + 3); }; for (let i = 0; i < M.length; i += 6) { const [x0, z0, x1, z1, su, giu] = M.subarray(i, i + 6), l = Math.hypot(x1 - x0, z1 - z0) || 1; let nx = (z1 - z0) / l, nz = -(x1 - x0) / l; const lv = (x, z) => this.livelli[Math.min(this.n - 1, Math.max(0, Math.floor((z + LATO / 2) * 4))) * this.n + Math.min(this.n - 1, Math.max(0, Math.floor((x + LATO / 2) * 4)))], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (lv(cx + nx * .4, cz + nz * .4) < lv(cx - nx * .4, cz - nz * .4)) { nx = -nx; nz = -nz; } const d = .07; q(x0 + nx * d, z0 + nz * d, su - .05, x1 + nx * d, z1 + nz * d, su - .05, giu - .6, giu - .6); }
+    for (let i = 0; i < S.length; i += 5) { const [x, z, g, w, k] = S.subarray(i, i + 5), a = g * Math.PI / 180, dx = Math.sin(a), dz = Math.cos(a), h = [0, 2, 4.6, 7.2, 9.8, 15.5][k]; for (const s of [-1, 1]) { const f = s * (w / 2 + .21), p = l => [x + dx * l + dz * f, z + dz * l - dx * f], A = p(-.5), B = p(0), C = p(5.3); q(...A, h + .22, ...B, h + .22, h - 1, h - 1); q(...B, h + .22, ...C, h - 2.4, h - 2.8, h - 2.8); } const A = p2(x, z, dx, dz, -w / 2, 0), B = p2(x, z, dx, dz, w / 2, 0), C = p2(x, z, dx, dz, w / 2, 5), D = p2(x, z, dx, dz, -w / 2, 5), n = P.length / 3; P.push(A[0], h - .18, A[1], B[0], h - .18, B[1], C[0], h - 2.78, C[1], D[0], h - 2.78, D[1]); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); const o = this.sipario = new T.Mesh(g, materiaOmbra({})); o.frustumCulled = false; o.matrixAutoUpdate = false; this.R.ombre.add(o);
+  }
+  /** c'è acqua (lago o fiume) in quel punto? */
+  _bagnato(x, z) { const n = this.n, u = Math.floor((x + LATO / 2) * 4), v = Math.floor((z + LATO / 2) * 4); if (u < 0 || v < 0 || u >= n || v >= n) return false; const i = v * n + u; return !this.livelli[i] && this.letto[i] < 1250; }
+  _acqua(t) { const A = this.R.acque, f = (n, tipo, y = 0) => { const g = t.geo(n), o = new T.Mesh(g, matAcqua(tipo)); o.matrixAutoUpdate = false; o.matrix.copy(g.userData.Q); o.matrix.elements[13] += y; o.matrixWorld.copy(o.matrix); o.frustumCulled = false; A.add(o); return o; }; this.lago = f('lago', 'lago'); this.fiume = f('fiume', 'fiume'); this.cascate = [f('cascata1', 'cascata'), f('cascata2', 'cascata')]; this.specchi = []; for (let z = -8; z < 74; z += 4) for (let x = -72; x < 74; x += 4) if (this._bagnato(x, z) || z > 69) this.specchi.push(new V3(x, 0, z)); this.quotaLago(1.0); }
   quotaLago(y) { this.yLago = y; const g = this.lago.geometry.userData.Q.elements[13]; this.lago.matrix.elements[13] = g + y; this.lago.matrixWorld.copy(this.lago.matrix); U.uLago.value.x = y; }
   _semina(s, v) {
     const q = new T.Quaternion(), Y = new V3(0, 1, 0), S = new V3(), P = new V3(); for (const nome of s.nomi) {
@@ -35,10 +44,10 @@ export class Mondo {
   /** edifici e arredi da luoghi.json: stesso modello e stessi colori = un solo gruppo */
   _edifici(J, pk) {
     const per = new Map(), q = new T.Quaternion(), Y = new V3(0, 1, 0), P = new V3(), S = new V3(); for (const o of J.oggetti) { o.c = o.c?.map(x => parseInt(x, 16)); if (o.id) this.posti[o.id] = o; this.oggetti.push(o); const k = o.m + '|' + (o.c || ''); if (!per.has(k)) per.set(k, []); per.get(k).push(o); }
-    for (const L of per.values()) { const n = L[0].m, M = L.map(o => ({ p: new V3(...o.p), m: new T.Matrix4().compose(P.set(...o.p), q.setFromAxisAngle(Y, o.r * Math.PI / 180), S.setScalar(o.k || 1)), s: o.k || 1, o })), picc = pk.j[n].r < 2.2; const G = this.gruppo(pk, n, M, 0, { cols: L[0].c, d: picc ? [16, 1e9] : [34, 1e9], max: picc ? 70 : 1e9, nome: L[0].id }); for (const o of L) o.g = G; }
+    for (const L of per.values()) { const n = L[0].m, M = L.map(o => ({ p: new V3(...o.p), m: new T.Matrix4().compose(P.set(...o.p), q.setFromAxisAngle(Y, o.r * Math.PI / 180), S.setScalar(o.k || 1)), s: o.k || 1, o })), picc = pk.j[n].r < 2.2; const G = this.gruppo(pk, n, M, 0, { cols: L[0].c, d: picc ? [12, 26] : [21, 46], max: picc ? 60 : 1e9, nome: L[0].id }); for (const o of L) o.g = G; }
   }
   /** colora di nuovo un edificio (per esempio la casa del giocatore) */
-  ricolora(id, cols) { const o = this.posti[id], G = o?.g; if (!G) return; G.l.forEach((m, l) => { const g = tingi(this.pk.casa.geo(o.m, l), cols), k = conTinta(g, G.M.length); m.geometry = k; const e = this.R.gemelle.get(m); if (e) e.geometry = k; }); o.c = cols; }
+  ricolora(id, cols) { const o = this.posti[id], G = o?.g; if (!G) return; for (const m of [...G.l, G.b, G.s]) if (m) m.geometry = conTinta(tingi(this.pk.casa.geo(o.m, m.geometry.userData.l), cols), G.M.length); o.c = cols; }
   /** mappa delle luci notturne vista dall'alto: colore (radice) e quota di ogni pozza di luce */
   lampade(extra = []) {
     const n = 512, F = new Float32Array(n * n * 4), li = this.pk.casa.dati('luci'), nomi = li.info.nomi, W = li.dim[1], tutte = [...extra]; const per = {}; for (let i = 0; i < li.dim[0]; i++) (per[nomi[li[i * W]]] ||= []).push(Array.from(li.subarray(i * W + 1, i * W + W)));
@@ -48,22 +57,42 @@ export class Mondo {
     // la quota si allarga oltre il bordo della pozza, per non lasciare aloni
     const t = new T.DataTexture(D, n, n, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; U.uLamp.value?.dispose?.(); U.uLamp.value = t;
   }
-  /** gruppo di istanze uguali: i pezzi visibili vengono scelti di continuo in base alla telecamera */
+  /** gruppo di istanze uguali: i pezzi visibili vengono scelti di continuo in base alla telecamera. L'ultimo livello (om) è una sagoma per le ombre */
   gruppo(pk, n, M, t = 0, op = {}) {
-    const tinta = op.cols || (/^alber|^cesp/.test(n) ? CHIOME[t] : /^abete/.test(n) ? PINI[t] : /^fiore/.test(n) ? FIORI[t] : null), L = pk.lod(n), pic = /^(fiore|ciuffo|fungo)/.test(n), G = { n, M, l: [], pic, max: op.max || (pic ? 34 : 1e9), d: op.d || (/^alber|^abete/.test(n) ? [27, 50] : [20, 1e9]) };
-    for (let l = 0; l < L; l++) { let g = pk.geo(n, l); if (tinta) g = tingi(g, tinta); const Q = g.userData.Q, m = new T.InstancedMesh(g, materia({ IST: 1, VENTO: 1 }), M.length); m.geometry = conTinta(g, M.length); m.count = 0; m.userData.Q = Q; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.matrixAutoUpdate = false; this.R.metti(m, { om: !/^ciuffo/.test(n) && l < 2, rif: !pic }); G.l.push(m); }
-    G.r = pk.geo(n).userData.r * 1.25 + .3; this.gruppi.push(G); return G;
+    const tinta = op.cols || (/^alber|^cesp/.test(n) ? CHIOME[t] : /^abete/.test(n) ? PINI[t] : /^fiore/.test(n) ? FIORI[t] : null), io = pk.j[n].om || 0, L = io || 1, pic = /^(fiore|ciuffo|fungo)/.test(n), alb = /^alber|^abete/.test(n), G = { n, M, l: [], pic, max: op.max || (pic ? 32 : 1e9), d: op.d || (alb ? [15, 30] : /^fiore|^fungo/.test(n) ? [9, 17] : [12, 26]), alto: 0 }, geo = l => { let g = pk.geo(n, l); if (tinta) g = tingi(g, tinta); return conTinta(g, M.length); }, v = { IST: 1, VENTO: 1 };
+    const fai = (l, mat, dove, k = M.length) => { const g = geo(l), m = new T.InstancedMesh(g, mat, k); m.count = 0; m.visible = false; m.userData.Q = g.userData.Q; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.matrixAutoUpdate = false; m.frustumCulled = false; dove.add(m); return m; };
+    for (let l = 0; l < L; l++) G.l.push(fai(l, materia(v), this.R.scena)); if (!/^ciuffo/.test(n)) G.o = fai(io, materiaOmbra(op.d ? { ...v, RETRO: 1 } : v), this.R.ombre); const h = pk.geo(n).userData.h, r = pk.geo(n).userData.r; for (const i of M) { i.a = false; if (!pic) for (const [c, s] of DIR) for (const q of [2.5, 6, 10]) if (!i.a && this._bagnato(i.p.x + c * (q + r * .4), i.p.z + s * (q + r * .4))) i.a = true; } if (M.some(i => i.a)) G.s = fai(r > 3 && !alb ? io : L - 1, materia(v), this.R.rifl);
+    if (h[4] > 2.3) { G.alto = h[4]; G.lar = alb ? Math.min(1.75, r * .62) : Math.min(h[3], h[5], -h[0], -h[2]) * .95; G.b = fai(Math.min(1, L - 1), materia({ ...v, BUCO: 1 }), this.R.scena, Math.min(8, M.length)); }
+    G.r = r * 1.25 + .3; this.gruppi.push(G); return G;
   }
-  /** sceglie cosa disegnare: cono visivo (con il mondo curvo), distanza, livello di dettaglio */
-  scegli(cam, fuoco) {
-    const c = cam.position, K = U.uCur.value, D = U.uCurD.value, R = this.R.q; cam.updateMatrixWorld(); FR.setFromProjectionMatrix(MM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lon = R.lontano; orizzonte(cam);
-    const vis = (p, r, mar) => { const d = Math.max((p.x - K.x) * D.x + (p.z - K.y) * D.y - K.w, 0); SFERA.center.set(p.x, p.y - d * d * K.z, p.z); SFERA.radius = r + mar; return FR.intersectsSphere(SFERA); }, om = this.R.q.raggio + 3;
-    for (const z of this.zolle) { const p = z.userData.c, v = vis(p, z.userData.r, 0); z.visible = true; z.userData.fuori = !v; z.visible = v || Math.hypot(p.x - fuoco.x, p.z - fuoco.z) < z.userData.r + om * .6; }
-    for (const G of this.gruppi) { const cnt = G.l.map(() => 0); for (const i of G.M) { const dx = i.p.x - c.x, dz = i.p.z - c.z, d = Math.hypot(dx, i.p.y - c.y, dz); if (d > (G.pic ? G.max * (.6 + .4 * R.verde) : Math.min(G.max, lon * 1.25 + G.r))) continue; if (!vis(i.p, G.r * i.s, G.pic ? .2 : 5)) continue; let l = d - G.r * .5 < G.d[0] * (.7 + .3 * R.verde) ? 0 : d < G.d[1] ? 1 : 2; l = Math.min(l, G.l.length - 1); const m = G.l[l]; MM.multiplyMatrices(i.m, m.userData.Q).toArray(m.instanceMatrix.array, cnt[l]++ * 16); } G.l.forEach((m, l) => { m.count = cnt[l]; m.visible = cnt[l] > 0; if (cnt[l]) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, cnt[l] * 16); m.instanceMatrix.needsUpdate = true; } }); }
+  /** sceglie cosa disegnare: cono visivo (con il mondo curvo), distanza, livello di dettaglio; a parte, chi fa ombra e chi si specchia. occhio = testa di chi gioca: ciò che la copre passa al materiale con il foro */
+  scegli(cam, fuoco, occhio = null) {
+    const c = cam.position, K = U.uCur.value, D = U.uCurD.value, q = this.R.q, S = U.uSole.value; cam.updateMatrixWorld(); FR.setFromProjectionMatrix(MM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lon = q.lontano, det = q.det; orizzonte(cam);
+    const vis = (x, y, z, r) => { const d = Math.max((x - K.x) * D.x + (z - K.y) * D.y - K.w, 0); SFERA.center.set(x, y - d * d * K.z, z); SFERA.radius = r; return FR.intersectsSphere(SFERA); };
+    // assi della luce: fa ombra solo chi cade nella mappa
+    const su = Math.abs(S.y) > .97, l1 = Math.hypot(su ? S.y : S.z, su ? S.x : S.x) || 1, ax = su ? S.y / l1 * -1 : S.z / l1, ay = su ? S.x / l1 : 0, az = su ? 0 : -S.x / l1, bx = S.y * az - S.z * ay, by = S.z * ax - S.x * az, bz = S.x * ay - S.y * ax, Ro = q.raggio;
+    const ombra = (x, y, z, r) => { x -= fuoco.x; y -= fuoco.y; z -= fuoco.z; return Math.abs(x * ax + y * ay + z * az) < Ro + r && Math.abs(x * bx + y * by + z * bz) < Ro + r; };
+    let sp = false; if (this.R.rR) for (const p of this.specchi) if (vis(p.x, this.yLago, p.z, 2.6) && Math.hypot(p.x - c.x, p.z - c.z) < 70) { sp = true; break; } this.lagoVisto = sp;
+    // chi copre chi gioca?
+    let cop = false; const ex = occhio ? occhio.x - c.x : 0, ey = occhio ? occhio.y - c.y : 0, ez = occhio ? occhio.z - c.z : 0, e2 = ex * ex + ez * ez || 1, copre = (p, s, G) => { const qx = p.x - c.x, qz = p.z - c.z, lr = G.lar * s; if (qx * qx + qz * qz < (lr + 5.4) ** 2 && c.y < p.y + G.alto * s + 5.2 && ((qx * ex + qz * ez) / Math.sqrt(e2) > -lr)) return true; const t = ((p.x - c.x) * ex + (p.z - c.z) * ez) / e2; if (t < .02 || t > .97) return false; const dx = c.x + ex * t - p.x, dz = c.z + ez * t - p.z, y = c.y + ey * t; return dx * dx + dz * dz < (G.lar * s) ** 2 && y < p.y + G.alto * s && y > p.y - .5; };
+    for (const z of this.zolle) z.userData.b = 0; if (occhio) for (let t = .97; t > .1; t -= .035) { const x = c.x + ex * t, z = c.z + ez * t; if (this.suolo(x, z) < 90 && this.suolo(x, z) > c.y + ey * t + .05) { cop = true; for (const o of this.zolle) { const p = o.userData.c; if (Math.abs(p.x - x) < 21 && Math.abs(p.z - z) < 21) o.userData.b = 1; } } }
+    for (const z of this.zolle) { const p = z.userData.c; z.visible = vis(p.x, p.y, p.z, z.userData.r); z.material = z.userData.mat[z.userData.b]; }
+    for (const G of this.gruppi) {
+      const L = G.l, nl = L.length; CNT.fill(0); let no = 0, ns = 0, nb = 0; const picM = G.max * (.6 + .4 * q.verde), maxM = Math.min(G.max, lon * 1.25 + G.r);
+      for (const i of G.M) {
+        const x = i.p.x, y = i.p.y, z = i.p.z, d = Math.hypot(x - c.x, y - c.y, z - c.z), r = G.r * i.s; if (d > (G.pic ? picM : maxM)) continue;
+        if (G.o && ombra(x, y, z, r) && (!G.pic || d < 24)) MM.multiplyMatrices(i.m, G.o.userData.Q).toArray(G.o.instanceMatrix.array, no++ * 16);
+        if (sp && i.a && G.s && d < 64 && vis(x, 2 * this.yLago - y, z, r)) MM.multiplyMatrices(i.m, G.s.userData.Q).toArray(G.s.instanceMatrix.array, ns++ * 16);
+        if (!vis(x, y, z, r)) continue; if (occhio && G.b && nb < 8 && copre(i.p, i.s, G)) { cop = true; MM.multiplyMatrices(i.m, G.b.userData.Q).toArray(G.b.instanceMatrix.array, nb++ * 16); continue; }
+        const e = d - r * .4; let l = e < G.d[0] * det ? 0 : e < G.d[1] * det ? 1 : 2; if (l >= nl) l = nl - 1; const m = L[l]; MM.multiplyMatrices(i.m, m.userData.Q).toArray(m.instanceMatrix.array, CNT[l]++ * 16);
+      }
+      for (let l = 0; l < nl; l++) manda(L[l], CNT[l]); if (G.o) manda(G.o, no); if (G.s) manda(G.s, ns); if (G.b) manda(G.b, nb);
+    } this.coperto = cop;
   }
   /** quota del suolo (senza ponti e scale: quelli li aggiunge la fisica) */
   suolo(x, z) { const n = this.n, u = Math.floor((x + LATO / 2) * 4), v = Math.floor((z + LATO / 2) * 4); if (u < 0 || v < 0 || u >= n || v >= n) return 99; const l = this.livelli[v * n + u]; return l ? [0, 2, 4.6, 7.2, 9.8, 15.5][l] : this.letto[v * n + u] / 1000; }
 }
+const CNT = new Uint16Array(4), manda = (m, n) => { m.count = n; m.visible = n > 0; if (n) { const a = m.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; } };
 const UNO = new Map();
 /** ogni istanza porta una tinta: per ora bianca, condivisa */
 function conTinta(g, n) { const o = new T.BufferGeometry(); for (const a in g.attributes) o.setAttribute(a, g.attributes[a]); o.setIndex(g.index); o.boundingSphere = g.boundingSphere; o.userData = g.userData; let w = UNO.get(n); if (!w) { w = new T.InstancedBufferAttribute(new Uint8Array(n * 4).fill(255), 4, true); UNO.set(n, w); } o.setAttribute('aTinta', w); return o; }

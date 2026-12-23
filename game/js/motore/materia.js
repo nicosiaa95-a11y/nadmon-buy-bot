@@ -24,7 +24,14 @@ uniform sampler2DArray uMat; uniform highp sampler2D uRumo; in vec3 vW; in vec3 
 #ifdef OGG
 uniform vec4 uOgg; // tinta sovrapposta (rgb) e quanto
 #endif
+#ifdef BUCO
+uniform vec4 uBuco; // centro e raggio in pixel, profondità di chi gioca
+const mat4 BAY=mat4(.5,12.5,3.5,15.5,8.5,4.5,11.5,7.5,2.5,14.5,1.5,13.5,10.5,6.5,9.5,5.5);
+#endif
 void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,ao=vC.a; vec4 t; vec3 g;
+#ifdef BUCO
+ {vec2 bq=(gl_FragCoord.xy-uBuco.xy)/max(uBuco.z,1.); float bd=dot(bq,bq),via=smoothstep(6.2,3.4,1./gl_FragCoord.w); if(bd<1.&&gl_FragCoord.z<uBuco.w)via=max(via,1.-smoothstep(.30,1.,bd)); if(via>.01){ivec2 bi=ivec2(gl_FragCoord.xy)&3; if(via*17.>BAY[bi.x][bi.y])discard;}}
+#endif
 #ifdef RIFL
  if(vW.y<uSpec.y-.01)discard;
 #endif
@@ -65,15 +72,16 @@ const cache = new Map(), tutti = new Set();
 /** var: {IST,OSSA,VENTO,SUOLO,OGG,lato}. LUCE_G = quanta luce propria resta di giorno */
 export function materia(v = {}) {
   const k = JSON.stringify(v), h = cache.get(k); if (h && !v.OGG) return h;
-  const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL']) if (v[n]) def[n] = 1;
+  const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL', 'BUCO']) if (v[n]) def[n] = 1;
   const un = { ...U }; if (v.SUOLO) un.uRumo = UA0.uRumo; if (v.OGG) un.uOgg = { value: new T.Vector4(0, 0, 0, 0) };
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: def, uniforms: un, side: v.lato === 2 ? T.DoubleSide : T.FrontSide }); m.userData.v = v; tutti.add(m); if (!v.OGG) cache.set(k, m); return m;
 }
 const oc = new Map(); export const UO = { uOmM2: { value: new T.Matrix4() } };
+/** RETRO: solo le facce interne fanno ombra (edifici chiusi): niente righe sulle pareti al sole */
 export function materiaOmbra(v = {}) {
-  const k = [v.IST, v.OSSA, v.VENTO, v.SUOLO, v.lato].map(x => +(x || 0)).join(), h = oc.get(k); if (h) return h; const def = {}; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO']) if (v[n]) def[n] = 1;
+  const k = [v.IST, v.OSSA, v.VENTO, v.SUOLO, v.lato, v.RETRO].map(x => +(x || 0)).join(), h = oc.get(k); if (h) return h; const def = {}; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO']) if (v[n]) def[n] = 1;
   const un = { ...U, ...UO };
-  const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: OVS, fragmentShader: OFS, defines: def, uniforms: un, side: T.DoubleSide, colorWrite: false }); oc.set(k, m); return m;
+  const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: OVS, fragmentShader: OFS, defines: def, uniforms: un, side: v.RETRO ? T.BackSide : T.DoubleSide, colorWrite: false }); oc.set(k, m); return m;
 }
 export function qualitaOmbre(n) { OPZ.OMBRE = n; for (const m of tutti) if (m.defines.OMBRE !== n) { m.defines.OMBRE = n; m.needsUpdate = true; } }
 export const registra = m => { tutti.add(m); return m; };

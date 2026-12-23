@@ -319,13 +319,16 @@ def stendardo_palo(): P = [tornio(raccorda([(.13, 0), (.13, .10), (.06, .18), (.
 def tutti():
     return dict(casa0=lambda: casa(0), casa1=lambda: casa(1), casa2=lambda: casa(2), cupola=cupola, osservatorio=osservatorio, sartoria=lambda: bottega(0), emporio=lambda: bottega(1), lampione=lampione, paletto=paletto_luce, panchina=panchina, staccionata=staccionata, ponte=ponte_corda, ponte_pietra=ponte_pietra, molo=molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=fontana, bacheca=bacheca, palco=palco, soglia=soglia, capsula=capsula, cartello=cartello, posta=cassetta_posta, stendardo=stendardo_palo, cassa=lambda: ao(cassa(), .6, 32), barile=lambda: ao(barile(), .6, 32))
 GRANDI = ('casa0', 'casa1', 'casa2', 'cupola', 'osservatorio', 'sartoria', 'emporio', 'arco', 'ponte', 'ponte_pietra', 'molo', 'palco', 'soglia', 'capsula')
+def dentro(m, d=.045): m.p = m.p - m.n * d; return m # la sagoma d'ombra sta appena sotto la superficie vera
 def kit(P, solo=None):
     import time
     for n, f in tutti().items():
         if solo and n not in solo: continue
         t = time.time(); m = f(); L = [m]; 
-        if len(m.t) > 700: b = m.copia().semplifica(.30, .035, .25); L.append(b)
-        P.mesh(n, *L); print(f'{n:14s} {len(m.t):6d} {len(L[-1].t):6d}  {time.time() - t:.1f}s', flush=True)
+        if len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
+        elif len(m.t) > 180: L += [m.copia().semplifica(.35, .10, .10), m.copia().grezzo(70)]
+        # l'ultimo livello serve solo per le ombre
+        P.mesh(n, *L, om=len(L) - 1); print(f'{n:14s} {[len(x.t) for x in L]}  {time.time() - t:.1f}s', flush=True)
     return P
 if __name__ == '__main__':
     import sys
