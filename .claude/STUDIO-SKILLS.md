@@ -43,3 +43,14 @@ Supporting files:
 - `visual-qa-master/scripts/shoot.mjs`: screenshots at 1920/1440/768/390/360 plus a JSON report. Needs Node and Playwright.
 - `character-mascot-system/references/character-sheet-template.md`
 - `elite-asset-research/references/sources.md`
+
+## Game development skills (Apache 2.0)
+
+Source: [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills), commit `2edd54a2af7234030770e862b155057df79988be`, copied unmodified.
+82 skills plus `router`, which picks the right one. License and notice: `skills/LICENSE-awesome-gamedev-agent-skills`, `skills/NOTICE-awesome-gamedev-agent-skills`.
+
+- `/router`: start here for any game task
+- `/game-loop`: builds a complete playable game and refines it through playtests
+- Web games: `threejs-scene-setup`, `threejs-gltf-loading`, `threejs-materials-lighting`, `phaser-core`, `phaser-arcade-physics`, `pixijs-rendering`, `web-game-playtest`
+
+`scripts/install-studio-skills.sh` does not copy these to user level.
