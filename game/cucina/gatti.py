@@ -179,6 +179,7 @@ def fiamma(k=0):
     m = unisci(P); return pesi_coda(m, np.clip(.45 + (m.p[:, 1] - .50) * 1.1, .4, 1))
 def busto(n): # corpo senza vestiti: si vede sotto maglie e tuniche corte
     f = lambda p: smin(d_busto(p), d_gambe(p), .045); m = rid(scol(f, (-.22, .055, -.19), (.22, .74, .19), .011), n); m = tieni(m, lambda p: .066 - p[:, 1]); pelo(m); g = ss(.31, .25, m.p[:, 1]) > .5; t = np.clip((.33 - m.p[:, 1]) / .25, 0, 1); m.u = np.where(g[:, None], carta_fascia('gamb', t), carta_busto(m.p)) * 16; m.c *= 1 + .07 * ss(.1, -.0, np.abs(m.p[:, 0]))[:, None] * (m.p[:, 2] > 0)[:, None] * (m.p[:, 1] > .3)[:, None]; ombre(m); return pesi(m, 'bg')
+def gambe(k): return tieni(busto((760, 320, 140)[k]), lambda p: np.maximum(p[:, 1] - .235, .100 - p[:, 1])) # solo le gambe, sotto i pantaloni corti
 def braccia(n):
     m = rid(scol(lambda p: d_braccia(p), (.05, .30, -.09), (.40, .68, .10), .009), n); m = tieni(m, lambda p: (p - B2) @ AB - .004); pelo(m); L = np.linalg.norm(B2 - B0); m.u = carta_fascia('brac', np.clip((m.p - B0) @ norm(B2 - B0) / L * .72, 0, .72)) * 16; m = unisci([m, m.specchio()]); ombre(m); return pesi(m, 'bm')
 def mani(n, k=0):
@@ -213,7 +214,7 @@ def appoggia(m, f, x, y, giu=.001, z0=.4):
     z = davanti(x, y, f, z0, -.02); c = np.array([x, y, z]); n = gradn(f, c[None], .004)[0]; r = norm(np.cross([0, 1., 0], n)); u = np.cross(n, r); B = np.stack([r, u, n], 1); m.p = m.p @ B.T + c - n * giu; m.n = m.n @ B.T; return m
 # ---- tuta da esploratore --------------------------------------------------------------------------------------------------------
 def f_tuta(p, o=.012):
-    q = ax(p); s = (q - B0) @ norm(B1 - B0); d = smin(d_busto(p) - o * .9, d_gambe(p, o + .004), .045); b = d_braccia(p, o + .003); return smin(d, b, .035)
+    q = ax(p); s = (q - B0) @ norm(B1 - B0); d = smin(d_busto(p) - o * .9, d_gambe(p, o + .004 - .011 * ss(.215, .190, p[:, 1])), .045); b = d_braccia(p, o + .003); return smin(d, b, .035)
 def f_vita(p, o=.012): return smin(d_busto(p) - o * .9, d_gambe(p, o + .004), .045)
 def abito(f, n, vx=.0105, y0=.10, polso=-.012, collo=.690, lo=(-.40, .06, -.21), hi=(.40, .74, .21)):
     m = rid(scol(f, lo, hi, vx), n); m = tieni(m, lambda p: np.maximum(np.maximum(y0 - p[:, 1], p[:, 1] - collo), np.where(np.abs(p[:, 0]) > .22, (ax(p) - B2) @ AB - polso, -1.))); m.col('#808080').tinta(1).mat(STOFFA); return m
@@ -250,21 +251,21 @@ def zaino(k):
         for _ in range(8): Q = Q - gradn(g, Q, .003) * g(Q)[:, None] * .8
         q = tubo(Q, .0215, (6, 5, 4)[k], False, schiaccia=.45).col('#808080').tinta(1).mat(STOFFA).lum(.80); B.append(pesi(q, 'b'))
     return unisci([m] + B)
-PEZZI = {}
-def pz(nome, f): PEZZI[nome] = f
+PEZZI = {}; EXTRA = {}; ABITI = set()
+def pz(nome, f, **extra): PEZZI[nome] = f; EXTRA[nome] = extra
 pz('testa', lambda: [testa(n) for n in (1300, 560, 230)]); pz('naso', lambda: [naso(k) for k in range(3)]); pz('baffi', lambda: [baffi()]); pz('ciuffo', lambda: [ciuffo(k) for k in range(3)])
 for i in range(4): pz(f'or{i}', lambda i=i: [orecchie(i, k) for k in range(3)])
 for i in range(5): pz(f'coda{i}', lambda i=i: [coda(i, k) for k in range(3)])
-pz('busto', lambda: [busto(n) for n in (760, 320, 140)]); pz('braccia', lambda: [braccia(n) for n in (170, 80, 40)]); pz('mani', lambda: [mani(n, k) for k, n in enumerate((260, 120, 56))]); pz('zampe', lambda: [zampe(n) for n in (330, 150, 70)])
-pz('top0', lambda: [tuta(k) for k in range(3)]); pz('feet0', lambda: [stivali(k) for k in range(3)]); pz('back1', lambda: [zaino(k) for k in range(3)])
-def kit(P, solo=None):
-    P.dati('ossa', OSSA.astype('f4'), padre=PADRE, nomi=NOMI); P.dati('mantelli', mantelli(), n=NM)
-    for n, f in PEZZI.items():
-        if solo and n not in solo: continue
-        L = f(); P.mesh(n, *L, reticolo=RET); print(n, [len(m.t) for m in L], end='  ')
-    print(); return P
-if __name__ == '__main__':
-    import time; t0 = time.time()
-    try: import vestiti
-    except ImportError as e: print('senza vestiti:', e)
-    P = kit(Pacco(), sys.argv[2:] or None); print(P.scrivi(sys.argv[1]), round(time.time() - t0, 1), 's')
+pz('busto', lambda: [busto(n) for n in (760, 320, 140)]); pz('gambe', lambda: [gambe(k) for k in range(3)]); pz('braccia', lambda: [braccia(n) for n in (170, 80, 40)]); pz('mani', lambda: [mani(n, k) for k, n in enumerate((260, 120, 56))]); pz('zampe', lambda: [zampe(n) for n in (330, 150, 70)])
+pz('top0', lambda: [tuta(k) for k in range(3)], gambe=2); pz('feet0', lambda: [stivali(k) for k in range(3)], alti=1); pz('back1', lambda: [zaino(k) for k in range(3)])
+def _fai(n): return n, PEZZI[n]()
+def kit(solo=None, operai=4):
+    """modella i pezzi (in parallelo): restituisce il pacco dei gatti (corpo e abiti di base) e quello del guardaroba"""
+    import multiprocessing as mp
+    A, V = Pacco(), Pacco(); A.dati('ossa', OSSA.astype('f4'), padre=PADRE, nomi=NOMI); A.dati('mantelli', mantelli(), n=NM); corpo(); N = [n for n in PEZZI if not solo or n in solo]
+    with mp.get_context('fork').Pool(operai) as q: R = dict(q.imap_unordered(_fai, N, 1))
+    for n in N: (V if n in ABITI and not solo else A).mesh(n, *R[n], reticolo=RET, **EXTRA[n]); print(n, [len(m.t) for m in R[n]], end='  ')
+    print(); return A, V
+if __name__ == '__main__': # gatti.py ../data/gatti.txt → scrive anche vestiti.txt lì accanto; con dei nomi di pezzi scrive solo quelli
+    import time; t0 = time.time(); import gatti, vestiti # importato per nome: i vestiti aggiungono i loro pezzi allo stesso elenco
+    A, V = gatti.kit(sys.argv[2:] or None); print(A.scrivi(sys.argv[1]), V.scrivi(sys.argv[1].replace('gatti', 'vestiti')) if V.j else '', round(time.time() - t0, 1), 's')

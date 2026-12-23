@@ -123,7 +123,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.7rem;height:1.7rem;paddin
 @keyframes giu{to{transform:rotate(180deg) translateY(-.3rem)}}
 
 /* ---- schermate ------------------------------------------------------------------------------------- */
-#screens{pointer-events:none;z-index:30}
+#screens{pointer-events:none;z-index:45}
 .velo{position:absolute;inset:0;background:rgba(26,16,64,.5);opacity:0;transition:opacity .2s;pointer-events:auto}
 .in>.velo{opacity:1}
 .scr{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:calc(var(--st) + .8rem) calc(var(--sr) + .8rem) calc(var(--sb) + .8rem) calc(var(--sl) + .8rem)}

@@ -20,11 +20,13 @@ export async function apri(url) {
 const TIPI = { f4: Float32Array, u1: Uint8Array, u2: Uint16Array, u4: Uint32Array, i2: Int16Array, i1: Int8Array };
 export class Pacco {
   constructor(j, b, o) { this.j = j; this.b = b; this.o = o; this.g = new Map(); }
+  /** aggiunge i modelli di un altro pacco (i vestiti arrivano dopo i gatti) */
+  unisci(p) { this.di ??= new Map(); for (const n in p.j) { this.j[n] = p.j[n]; this.di.set(n, p); } return this; }
   ha(n) { return n in this.j; } get nomi() { return Object.keys(this.j); }
   dati(n) { const d = this.j[n], C = TIPI[d.t], c = d.d.reduce((a, x) => a * x, 1); return Object.assign(new C(this.b, this.o + d.b, c), { dim: d.d, info: d }); }
   /** geometria del livello di dettaglio l; la scala vera sta in geo.userData.Q (matrice da applicare all'oggetto) */
   geo(n, l = 0) {
-    const k = n + '|' + l, h = this.g.get(k); if (h) return h; const d = this.j[n]; if (!d) throw new Error('Manca il modello ' + n); const a = d.l[Math.min(l, d.l.length - 1)], g = new T.BufferGeometry(), A = (C, o, s) => new C(this.b, this.o + o, a.n * s);
+    const altro = this.di?.get(n); if (altro) return altro.geo(n, l); const k = n + '|' + l, h = this.g.get(k); if (h) return h; const d = this.j[n]; if (!d) throw new Error('Manca il modello ' + n); const a = d.l[Math.min(l, d.l.length - 1)], g = new T.BufferGeometry(), A = (C, o, s) => new C(this.b, this.o + o, a.n * s);
     g.setAttribute('position', new T.BufferAttribute(A(Int16Array, a.p, 4), 4)); g.setAttribute('normal', new T.BufferAttribute(A(Int8Array, a.m, 4), 4, true)); g.setAttribute('color', new T.BufferAttribute(A(Uint8Array, a.c, 4), 4, true)); g.setAttribute('extra', new T.BufferAttribute(A(Uint8Array, a.e, 4), 4)); g.setAttribute('uv', new T.BufferAttribute(A(Int16Array, a.u, 2), 2));
     if (a.j !== undefined) { g.setAttribute('skinIndex', new T.BufferAttribute(A(Uint8Array, a.j, 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(A(Uint8Array, a.w, 4), 4, true)); }
     g.setIndex(new T.BufferAttribute(a.n < 65536 ? new Uint16Array(this.b, this.o + a.i, a.k) : new Uint32Array(this.b, this.o + a.i, a.k), 1)); g.boundingSphere = new T.Sphere(new T.Vector3(), d.r / d.q); g.boundingBox = null;

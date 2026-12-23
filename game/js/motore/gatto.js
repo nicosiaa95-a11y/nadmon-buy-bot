@@ -68,9 +68,10 @@ export class Sartoria {
   /** elenco dei pezzi per un aspetto: [nome, tinta1, tinta2, tinta3] */
   pezzi(L) {
     const P = i => h2(PELO[i][1]), K = i => h2(TINTE[i]), pelo = P(L.fur), mac = P(L.mark), int = mix(mix(pelo, 0xff8fa8, .62), 0xffffff, .12), naso = lum(pelo) < 95 ? 0xe88aa6 : L.fur === 6 || L.fur === 9 ? 0x5a6fd0 : 0xf0788e, luce = K(L.luce), o = [], c = [pelo, mac, luce, int, naso], A = (n, ...t) => { if (this.pk.ha(n)) o.push([n, t.length ? [...t, luce, int, naso] : c]); return this.pk.ha(n); };
-    A('testa'); A('naso'); A('baffi'); A('or' + L.ears); A('coda' + L.tail); if (!L.hat) A('ciuffo'); A('mani');
-    const info = this.pk.ha('top' + L.top) ? this.pk.j['top' + L.top] : {}; if (info.gambe !== undefined ? info.gambe : L.top) A('busto'); if (info.braccia !== undefined ? info.braccia : false) A('braccia'); A('top' + L.top, K(L.topC), K(L.topD));
-    if (L.feet === 1 || !this.pk.ha('feet' + L.feet)) A('zampe'); else A('feet' + L.feet, K(L.feetC), mix(K(L.feetC), 0xffffff, .5)); if (L.back) A('back' + L.back, K(L.backC), mix(K(L.backC), 0x120d2c, .35)); if (L.hat) A('hat' + L.hat, K(L.hatC), mix(K(L.hatC), 0xffffff, .55)); if (L.face) A('face' + L.face, K(L.faceC), mix(K(L.faceC), 0x120d2c, .4)); if (L.neck) A('neck' + L.neck, K(L.neckC), mix(K(L.neckC), 0xffffff, .5)); return o;
+    const inf = n => this.pk.ha(n) ? this.pk.j[n] : {}, iT = inf('top' + L.top), iH = inf('hat' + L.hat), iF = inf('feet' + L.feet), nudo = L.feet === 1 || !this.pk.ha('feet' + L.feet);
+    A('testa'); A('naso'); A('baffi'); if (iH.orecchie !== 0) A('or' + L.ears); A('coda' + L.tail); if (!L.hat || iH.ciuffo) A('ciuffo'); A('mani');
+    if (iT.gambe === 2) { if (nudo || !iF.alti) A('gambe'); } else if (iT.gambe ?? L.top) A('busto'); if (iT.braccia) A('braccia'); A('top' + L.top, K(L.topC), K(L.topD)); if (nudo || iF.zampe) A('zampe'); if (!nudo) A('feet' + L.feet, K(L.feetC), mix(K(L.feetC), 0xffffff, .5));
+    if (L.back) A('back' + L.back, K(L.backC), mix(K(L.backC), 0x120d2c, .35)); if (L.hat) A('hat' + L.hat, K(L.hatC), mix(K(L.hatC), 0xffffff, .55)); if (L.face) A('face' + L.face, K(L.faceC), mix(K(L.faceC), 0x120d2c, .4)); if (L.neck) A('neck' + L.neck, K(L.neckC), mix(K(L.neckC), 0xffffff, .5)); return o;
   }
   geo(L, l) {
     const pz = this.pezzi(L), k = l + JSON.stringify(pz), h = this.cache.get(k); if (h) { h.userData.usi++; return h; } const G = []; let n = 0, m = 0; for (const [nome, t] of pz) { const j = this.pk.j[nome]; if (l && j.l.length === 1) continue; const g = this.pk.geo(nome, l); G.push([g, t]); n += g.attributes.position.count; m += g.index.count; }
