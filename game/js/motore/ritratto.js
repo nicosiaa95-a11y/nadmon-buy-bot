@@ -6,7 +6,7 @@ import { Gatto } from './gatto.js';
 import { encode } from '../data/wardrobe.js';
 const RAD = Math.PI / 180, Q = 900; // sta lassù, fuori dalle ombre del villaggio
 // vista: [altezza del punto guardato, distanza, giro, inclinazione]
-const VISTE = { viso: [.93, 3.3, 20, 3], tutto: [.66, 5.0, 24, 8], coda: [.42, 3.2, 212, 12], schiena: [.62, 4.2, 200, 8], busto: [.52, 3.4, 18, 6], piedi: [.20, 2.5, 26, 14], testa: [1.05, 3.5, 22, 4] };
+const VISTE = { viso: [.93, 3.3, 20, 3], tutto: [.66, 5.0, 24, 8], coda: [.42, 3.2, 212, 12], schiena: [.62, 4.2, 200, 8], busto: [.52, 3.4, 18, 6], piedi: [.20, 2.5, 26, 14], testa: [1.05, 3.5, 22, 4], v_testa: [1.06, 3.05, 22, 4], v_viso: [.84, 2.55, 20, 3], v_collo: [.62, 2.25, 18, 6], v_corpo: [.47, 2.55, 18, 6], v_schiena: [.58, 3.0, 200, 8], v_piedi: [.20, 1.95, 28, 14], v_tutto: [.74, 4.35, 24, 8] };
 export class Ritratti {
   constructor(R, S, n = 160) {
     this.R = R; this.n = n; this.sc = new T.Scene(); this.sc.matrixWorldAutoUpdate = false; this.cam = new T.PerspectiveCamera(24, 1, .2, 40); this.rt = new T.WebGLRenderTarget(n, n, { samples: 4, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false }); this.buf = new Uint8Array(n * n * 4); this.coda = []; this.fatti = new Map(); this.S = S; this.g = null;

@@ -8,6 +8,7 @@ import { ui, h, icon, fascia } from './ui/ui.js';
 import './ui/pannelli.js';
 import './ui/mappa.js';
 import './ui/gatto.js';
+import './ui/vestiario.js';
 import './ui/diario.js';
 import { G, load, save, fresh, wipe } from './state.js';
 import { trend } from './world/trend.js';
@@ -30,7 +31,14 @@ const oreRift = () => Date.now() / 60000 + G.s.sfas; const oraDi = h0 => ((h0 - 
 const POSA = { x: -1.2, z: 31.04, y: 1.795, yaw: Math.PI };
 function regiaTitolo() { let t = 0; V.pl.siediti({ x: POSA.x, y: POSA.y, z: POSA.z, yaw: POSA.yaw, tipo: 1 }); V.pl.yaw = POSA.yaw; V.neb.metti(POSA.x + .92, POSA.z + .06, 2.02, POSA.yaw); V.neb.resta({ x: POSA.x + .92, y: 2.025, z: POSA.z + .06, yaw: POSA.yaw, modo: 'siede' }); V.occ.k = 1; return dt => { t += dt; const v = innerWidth < innerHeight; V.occ.scarto = v ? [0, -.24] : [-.17, -.09]; V.occ.gira({ c: [POSA.x + .45, 2.72, POSA.z - .3], giro: 8 + Math.sin(t * .06) * 9, alto: 7.5 + Math.sin(t * .045) * 2, dist: v ? 9.2 : 7.6, fov: v ? 46 : 38 }); }; }
 /** primo piano sul gatto mentre lo si crea; si può girargli attorno trascinando */
-function regiaGatto() { let g = 24, z = 0; V.occ.k = 1; const Q = { viso: [.98, 3.5, 5], tutto: [.68, 5.6, 9], coda: [.66, 4.6, 10] }, a = [.68, 5.6, 9]; let era = ''; return (dt, look) => { const m = G.primoPiano || 'tutto', q = Q[m], b = document.querySelector('.scr.lato .sheet')?.getBoundingClientRect(); if (m !== era) { if (m === 'coda') g = 200; else if (era === 'coda') g = 24; era = m; } g -= look[0] / RAD; z = Math.max(-1, Math.min(1.6, z + look[2] * .5)); for (let i = 0; i < 3; i++) a[i] = damp(a[i], q[i], 5, dt); const basso = b && b.width > innerWidth * .9; V.occ.scarto = b ? basso ? [0, b.height / innerHeight / 2] : [b.width / innerWidth / 2, 0] : [0, 0]; const p = V.pl.p; V.occ.gira({ c: [p.x, V.pl.y + a[0], p.z], giro: V.pl.yaw / RAD + g, alto: a[2], dist: Math.max(2.6, a[1] + z + (basso ? .6 : 0)), fov: 30 }); }; }
+function regiaGatto(max = 99, ferma = null) { let g = 24, z = 0; if (max > 90) V.occ.k = 1; const Q = { viso: [.98, 3.5, 5], tutto: [.68, 5.6, 9], coda: [.66, 4.6, 10], schiena: [.68, 4.6, 10], busto: [.74, 3.9, 7], piedi: [.34, 3.7, 13] }, dietro = m => m === 'coda' || m === 'schiena', a = [.68, 5.6, 9]; let era = ''; return (dt, look) => { const m = G.primoPiano || 'tutto', q = Q[m], b = document.querySelector('.scr.lato .sheet')?.getBoundingClientRect(); if (m !== era) { if (dietro(m) && !dietro(era)) g = 200; else if (!dietro(m) && dietro(era)) g = 24; era = m; } g -= look[0] / RAD; z = Math.max(-1, Math.min(1.6, z + look[2] * .5)); for (let i = 0; i < 3; i++) a[i] = damp(a[i], q[i], 5, dt); const basso = b && b.width > innerWidth * .9; V.occ.scarto = b ? basso ? [0, b.height / innerHeight / 2] : [b.width / innerWidth / 2, 0] : [0, 0]; const p = V.pl.p; if (ferma !== null) V.pl.yaw = (ferma - g) * RAD; V.occ.gira({ c: [p.x, V.pl.y + a[0], p.z], giro: ferma ?? V.pl.yaw / RAD + g, alto: a[2], dist: Math.min(max, Math.max(2.6, a[1] + z + (basso ? .6 : 0))), fov: 30, vede: max < 90 }); }; }
+/** guardaroba aperto nel villaggio: la vista scende dalla parte più libera e resta lì, a girarsi è il gatto; Nebula si siede di lato a guardare */
+function regiaSpecchio() {
+  const { pl, neb, occ, F } = V, p = pl.p, c = [p.x, pl.y + .8, p.z]; let b = occ.g, bl = 6.4, bc = 1e9; if (!pl.seduto) { for (const k of [0, 25, -25, 50, -50, 80, -80, 115, -115, 150, -150, 180]) { const g = occ.g + k * RAD, l = partita.dialogo._libera(c, g, 8 * RAD, 6.2), q = (6.4 - l) * 1.6 + Math.abs(k) / 60; if (q < bc) { bc = q; b = g; bl = l; } } pl.vx = pl.vz = 0;
+    for (const k of [78, -78, 112, -112, 50, -50]) { const a = b + k * RAD, x = p.x + Math.sin(a) * 1.15, z = p.z + Math.cos(a) * 1.15; if (F.terreno(x, z) > 90) continue; const y = F.quota(x, z, pl.y + .6), o = { x, y, z }; if (Math.abs(y - pl.y) > .4 || F.acqua(x, z) > y + .05) continue; F.spingi(o, .24, .7, .5, true); if (Math.hypot(o.x - x, o.z - z) > .1) continue; neb.resta({ x, y, z, yaw: b - k * RAD * .35, modo: 'siede' }); break; } neb.sguardo = { x: p.x, y: pl.y + .9, z: p.z }; }
+  const r = regiaGatto(Math.max(2.8, bl - .3), pl.seduto ? null : b / RAD); r.mondo = pl.seduto ? 2 : 1; return r;
+}
+function specchio() { if (G.scena !== 'mondo') return; if (G.primoPiano && !regia) regia = regiaSpecchio(); else if (!G.primoPiano && regia?.mondo) { if (regia.mondo === 1) { V.neb.resta(null); V.neb.ozio = .5; } V.neb.sguardo = null; regia = null; V.occ.gira(null); V.occ.scarto = [0, 0]; } }
 
 // ---- titolo ---------------------------------------------------------------------------------------------
 function orme() { const el = document.querySelector('#load .orme'); if (el) el.replaceChildren(...Array.from({ length: 9 }, () => icon('paw', 32))); return x => { const L = el?.children || [], n = Math.round(x * L.length); for (let i = 0; i < L.length; i++) L[i].classList.toggle('su', i < n); }; }
@@ -49,9 +57,9 @@ async function nuova() {
 // ---- fotogramma --------------------------------------------------------------------------------------------
 function passo(dt) {
   pollInput(dt, ui); const look = takeLook(); trend.update(dt); const v = trend.view; V.lago(P.has('lago') ? +P.get('lago') : v.water); V.aurora = P.has('aurora') ? +P.get('aurora') : v.aurora; V.pianeta = P.has('pianeta') ? +P.get('pianeta') : v.planet; V.pl.leggero = v.gravity; V.ora = P.has('ora') ? +P.get('ora') : G.scena === 'titolo' ? 18.9 : ((oreRift() % 24) + 24) % 24;
-  regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
+  specchio(); regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
 }
-function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo') { partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); } ui.tagsEnd(); }
+function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo' && !G.primoPiano) { partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); } ui.tagsEnd(); }
 function ciclo() {
   let u = 0, cop = 0, tF = 0; const tic = t => {
     requestAnimationFrame(tic); const ms = t - u; if (ri.limite && ri.hz > 75 && ms < 1000 / 66) return; u = t; if (!ui.copre()) ri.passo(ms); const dt = Math.min(.05, ms / 1000), a = performance.now(); passo(dt); if (ui.copre() && (cop += ms) < 170) return; cop = 0; disegna(dt); ri.lavoro(performance.now() - a);

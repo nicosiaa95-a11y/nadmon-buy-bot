@@ -44,7 +44,7 @@ export class Dialogo {
   /** di tre quarti, dalla parte più libera e più vicina alla vista di adesso */
   _inquadra() {
     const { V, a, d, P } = this, occ = V.occ, v = V.R.L < V.R.A, y = (a.y + (a.sede ? -.1 : 0) + V.pl.y) / 2 + .80, c = [a.p.x * .52 + P.x * .48, y, a.p.z * .52 + P.z * .48], dist = v ? 6.3 : 4.7, alto = 9; let b = null, bc = 1e9; for (const s of [1, -1]) for (const [k, e] of [[50, 0], [62, .2], [36, .3], [78, .5], [100, 1.1]]) { const g = d + s * k * RAD, l = this._libera(c, g, alto * RAD, dist), q = (dist - Math.min(l, dist)) * 2.2 + e + Math.abs(wrap(g - occ.g)) * .3; if (q < bc) { bc = q; b = { g, l, s }; } }
-    this.lato = b.s; occ.gira({ c, giro: b.g / RAD, alto, dist: Math.max(3.2, Math.min(dist, b.l - .3)), fov: 32, vede: 1 }); occ.scarto = v ? [0, .15] : [0, .11];
+    this.lato = b.s; occ.gira({ c, giro: b.g / RAD, alto, dist: Math.max(3.2, Math.min(dist, b.l - .3)), fov: 32, vede: 1, chi: a.g }); occ.scarto = v ? [0, .15] : [0, .11];
   }
   /** Nebula ascolta seduta dove la si vede bene: nello spazio fra i due, altrimenti di lato */
   _nebula() {

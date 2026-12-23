@@ -28,6 +28,12 @@ export const SLOTS = {
   feetC: { nome: 'Colore', di: 'feet', tipo: 'tinta' },
   luce: { nome: 'Luce della tuta', gruppo: 'piedi', tipo: 'tinta', items: TINTE.map((_, i) => I(TINTE_NOMI[i])) },
 };
+// Completi già pensati: si provano con un tocco dalla scheda Completi
+export const IDEE = [
+  ['In officina', { hat: 11, hatC: 8, top: 7, topC: 14, topD: 10, feet: 0, feetC: 2, luce: 10 }], ['Pioggia sul lago', { top: 10, topC: 10, topD: 2, back: 6, backC: 10, feet: 0, feetC: 10, luce: 10 }], ['Primo freddo', { hat: 2, hatC: 8, neck: 1, neckC: 8, top: 1, topC: 2, topD: 8, back: 1, backC: 8, feet: 3, feetC: 0 }],
+  ['Tè dalla Nonna', { hat: 4, hatC: 8, face: 1, faceC: 10, top: 8, topC: 7, topD: 8, feet: 4, feetC: 8 }], ['Sotto il palco', { hat: 3, hatC: 6, face: 3, faceC: 3, top: 3, topC: 3, topD: 6, feet: 0, feetC: 6, luce: 6 }], ['Gran serata', { face: 4, faceC: 10, neck: 2, neckC: 8, top: 11, topC: 3, topD: 8, feet: 0, feetC: 3, luce: 8 }],
+  ['Aspirante Nebula', { hat: 13, hatC: 0, top: 6, topC: 5, topD: 4, feet: 3, feetC: 0, luce: 6 }], ['Notte di stelle', { hat: 5, hatC: 15, top: 4, topC: 15, topD: 10, back: 2, backC: 15, feet: 0, feetC: 10, luce: 10 }], ['Chi comanda', { hat: 12, hatC: 10, top: 5, topC: 13, topD: 4, back: 5, backC: 5, feet: 5, feetC: 13, luce: 13 }],
+];
 export const ORDER = Object.keys(SLOTS);
 const len = k => SLOTS[k].items?.length ?? TINTE.length;
 export const DEFAULT = { fur: 3, pat: 1, mark: 5, eyeC: 0, eyeS: 0, ears: 0, tail: 0, hat: 0, hatC: 0, face: 0, faceC: 13, neck: 0, neckC: 8, top: 0, topC: 0, topD: 4, back: 1, backC: 4, feet: 0, feetC: 4, luce: 13 };
