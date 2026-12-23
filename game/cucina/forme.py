@@ -285,6 +285,27 @@ def dcap(p, a, b, r0, r1=None):
     a = np.asarray(a, 'f8'); b = np.asarray(b, 'f8'); r1 = r0 if r1 is None else r1; d = b - a; t = np.clip((p - a) @ d / (d @ d), 0, 1); return np.linalg.norm(p - a - t[:, None] * d, axis=1) - (r0 + (r1 - r0) * t)
 def dbox(p, c, h, r=0): q = np.abs(p - np.asarray(c, 'f8')) - (np.asarray(h, 'f8') - r); return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - r
 
+# ---- colori con bordo netto: la mesh viene tagliata lungo f=0 -----------------------------------------------------------------
+def taglia(m, f, it=4):
+    """taglia i triangoli lungo f(p)=0; restituisce la mesh e quali triangoli stanno dove f<0"""
+    v = np.asarray(f(m.p), 'f8'); v = np.where(np.abs(v) < 1e-7, 1e-7, v); T = m.t; neg = v < 0; k = neg[T].sum(1); mix = (k == 1) | (k == 2)
+    if not mix.any(): o = m.copia(); return o, k == 3
+    t = T[mix]; solo = np.where((k[mix] == 1)[:, None], neg[t], ~neg[t]); r = np.argmax(solo, 1); i = np.arange(len(t)); a, b, c = t[i, r], t[i, (r + 1) % 3], t[i, (r + 2) % 3]
+    E = np.sort(np.concatenate([np.c_[a, b], np.c_[a, c]]), 1); ue, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(-1); A, B = ue[:, 0], ue[:, 1]; lo = np.zeros(len(ue)); hi = np.ones(len(ue)); fa, fb = v[A].copy(), v[B].copy(); s = fa / (fa - fb)
+    for _ in range(it): P = m.p[A] + (m.p[B] - m.p[A]) * s[:, None]; fs = np.asarray(f(P), 'f8'); g = np.sign(fs) == np.sign(fa); lo = np.where(g, s, lo); fa = np.where(g, fs, fa); hi = np.where(g, hi, s); fb = np.where(g, fb, fs); d = fa - fb; s = np.clip(np.where(np.abs(d) > 1e-12, lo + (hi - lo) * fa / np.where(np.abs(d) > 1e-12, d, 1), (lo + hi) / 2), lo, hi)
+    n0 = len(m.p); L = lambda x: x[A] + (x[B] - x[A]) * (s[:, None] if x.ndim > 1 else s); o = m.copia()
+    for q in ('p', 'c', 'u', 'a'): setattr(o, q, np.concatenate([getattr(m, q), L(getattr(m, q))]))
+    o.n = np.concatenate([m.n, norm(L(m.n))]); e = L(m.e); e[:, 0] = m.e[A, 0]; o.e = np.concatenate([m.e, e]); o.s = np.concatenate([m.s, m.s[A]])
+    if m.j is not None: q = s < .5; o.j = np.concatenate([m.j, np.where(q[:, None], m.j[A], m.j[B])]); o.w = np.concatenate([m.w, np.where(q[:, None], m.w[A], m.w[B])])
+    ab, ac = n0 + inv[:len(t)], n0 + inv[len(t):]; o.t = np.concatenate([T[~mix], np.c_[a, ab, ac], np.c_[ab, b, c], np.c_[ab, c, ac]]); u = k[mix] == 1; side = np.concatenate([k[~mix] == 3, u, ~u, ~u]); return o, side
+def pezzo(m, sel): o = m.copia(); o.t = m.t[sel]; return o.pulisci()
+def dipingi(m, f, fai):
+    """applica fai(mesh) alla sola zona f<0, con bordo netto"""
+    o, q = taglia(m, f)
+    if not q.any(): return o
+    a = pezzo(o, q); fai(a); return a if q.all() else unisci([pezzo(o, ~q), a])
+def tieni(m, f): o, q = taglia(m, f); return pezzo(o, q)
+
 # ---- occlusione -----------------------------------------------------------------------------------------------------------
 def fib(n): i = np.arange(n) + .5; ph = np.arccos(np.sqrt(1 - i / n)); th = np.pi * (1 + 5 ** .5) * i; return np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)
 def assi(N): s = np.where(N[:, 2] >= 0, 1., -1.); a = -1 / (s + N[:, 2]); b = N[:, 0] * N[:, 1] * a; return np.stack([1 + s * N[:, 0] ** 2 * a, s * b, -s * N[:, 0]], 1), np.stack([b, s + N[:, 1] ** 2 * a, -N[:, 1]], 1)
@@ -319,7 +340,7 @@ class Pacco:
     def mesh(s, nome, *lod, reticolo=None, **extra):
         lod = [m.copia().pulisci() for m in lod]; P = np.concatenate([m.p for m in lod]); lo, hi = P.min(0), P.max(0); c = (lo + hi) / 2; q = float((hi - lo).max() / 2) / 32767 + 1e-9; c, q = (np.array(reticolo[0], 'f8'), reticolo[1]) if reticolo else (c, q); L = []
         for m in lod:
-            n = len(m.p); a = dict(n=n, k=m.t.size); a['p'] = s._met(np.c_[np.round((m.p - c) / q), np.zeros(n)].astype('i2')); a['m'] = s._met(np.c_[np.round(np.clip(m.n, -1, 1) * 127), np.zeros(n)].astype('i1')); a['c'] = s._met(np.round(np.clip(np.c_[m.c, m.a], 0, 1) * 255).astype('u1')); e = m.e.copy(); e[:, 1:] = np.clip(e[:, 1:], 0, 1) * 255; a['e'] = s._met(np.round(e).astype('u1')); u = m.u - np.floor(np.median(m.u, 0)); a['u'] = s._met(np.clip(np.round(u * 1024), -32767, 32767).astype('i2'))
+            n = len(m.p); a = dict(n=n, k=m.t.size); a['p'] = s._met(np.c_[np.round((m.p - c) / q), np.zeros(n)].astype('i2')); a['m'] = s._met(np.c_[np.round(np.clip(m.n, -1, 1) * 127), np.zeros(n)].astype('i1')); a['c'] = s._met(np.round(np.clip(np.c_[m.c, m.a], 0, 1) * 255).astype('u1')); e = m.e.copy(); e[:, 1:] = np.clip(e[:, 1:], 0, 1) * 255; a['e'] = s._met(np.round(e).astype('u1')); u = m.u if reticolo else m.u - np.floor(np.median(m.u, 0)); a['u'] = s._met(np.clip(np.round(u * 1024), -32767, 32767).astype('i2'))
             if m.s.any(): a['s'] = s._met(m.s)
             if m.j is not None: a['j'] = s._met(m.j.astype('u1')); w = np.round(m.w / m.w.sum(1, keepdims=True) * 255); w[:, 0] += 255 - w.sum(1); a['w'] = s._met(w.astype('u1'))
             a['i'] = s._met(m.t.ravel().astype('u2' if n < 65536 else 'u4')); L.append(a)

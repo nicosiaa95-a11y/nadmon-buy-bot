@@ -9,8 +9,8 @@ export const VERT = `uniform mat4 modelMatrix,viewMatrix,projectionMatrix; in ve
 in mat4 instanceMatrix; in vec4 aTinta;
 #endif
 #ifdef OSSA
-in vec4 skinIndex,skinWeight; uniform highp sampler2D boneTexture; uniform mat4 bindMatrix,bindMatrixInverse;
-mat4 osso(float i){int s=textureSize(boneTexture,0).x,j=int(i)*4,x=j%s,y=j/s;return mat4(texelFetch(boneTexture,ivec2(x,y),0),texelFetch(boneTexture,ivec2(x+1,y),0),texelFetch(boneTexture,ivec2(x+2,y),0),texelFetch(boneTexture,ivec2(x+3,y),0));}
+in vec4 skinIndex,skinWeight; uniform highp sampler2D uOssa; uniform float uRiga; uniform vec4 uQ;
+mat4 osso(float i){int x=int(i+.5)*3,y=int(uRiga+.5);return transpose(mat4(texelFetch(uOssa,ivec2(x,y),0),texelFetch(uOssa,ivec2(x+1,y),0),texelFetch(uOssa,ivec2(x+2,y),0),vec4(0.,0.,0.,1.)));}
 #endif
 vec3 mondo(vec3 p,out mat3 R,float vento){ // posizione nel mondo e rotazione per le normali
  mat4 M=modelMatrix;
@@ -18,7 +18,7 @@ vec3 mondo(vec3 p,out mat3 R,float vento){ // posizione nel mondo e rotazione pe
  M=M*instanceMatrix;
 #endif
 #ifdef OSSA
- mat4 S=bindMatrixInverse*(osso(skinIndex.x)*skinWeight.x+osso(skinIndex.y)*skinWeight.y+osso(skinIndex.z)*skinWeight.z+osso(skinIndex.w)*skinWeight.w)*bindMatrix; M=M*S;
+ p=p*uQ.w+uQ.xyz; M=M*(osso(skinIndex.x)*skinWeight.x+osso(skinIndex.y)*skinWeight.y+osso(skinIndex.z)*skinWeight.z+osso(skinIndex.w)*skinWeight.w);
 #endif
  vec3 w=(M*vec4(p,1.)).xyz; R=mat3(M);
 #ifdef VENTO

@@ -54,7 +54,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
  o.a=1.; 
 #endif
 }`;
-const OVS = `${COMUNE}${VERT} in vec4 extra; uniform mat4 uOmM2; void main(){mat3 R; vec3 w=mondo(position,R,extra.y/255.);
+export const OVS = `${COMUNE}${VERT} in vec4 extra; uniform mat4 uOmM2; void main(){mat3 R; vec3 w=mondo(position,R,extra.y/255.);
 #ifdef SUOLO
  w=(modelMatrix*vec4(position,1.)).xyz;
 #endif
@@ -66,13 +66,13 @@ const cache = new Map(), tutti = new Set();
 export function materia(v = {}) {
   const k = JSON.stringify(v), h = cache.get(k); if (h && !v.OGG) return h;
   const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL']) if (v[n]) def[n] = 1;
-  const un = { ...U }; if (v.SUOLO) un.uRumo = UA0.uRumo; if (v.OGG) un.uOgg = { value: new T.Vector4(0, 0, 0, 0) }; if (v.OSSA) { un.boneTexture = { value: null }; un.bindMatrix = { value: new T.Matrix4() }; un.bindMatrixInverse = { value: new T.Matrix4() }; }
+  const un = { ...U }; if (v.SUOLO) un.uRumo = UA0.uRumo; if (v.OGG) un.uOgg = { value: new T.Vector4(0, 0, 0, 0) };
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: def, uniforms: un, side: v.lato === 2 ? T.DoubleSide : T.FrontSide }); m.userData.v = v; tutti.add(m); if (!v.OGG) cache.set(k, m); return m;
 }
 const oc = new Map(); export const UO = { uOmM2: { value: new T.Matrix4() } };
 export function materiaOmbra(v = {}) {
   const k = [v.IST, v.OSSA, v.VENTO, v.SUOLO, v.lato].map(x => +(x || 0)).join(), h = oc.get(k); if (h) return h; const def = {}; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO']) if (v[n]) def[n] = 1;
-  const un = { ...U, ...UO }; if (v.OSSA) { un.boneTexture = { value: null }; un.bindMatrix = { value: new T.Matrix4() }; un.bindMatrixInverse = { value: new T.Matrix4() }; }
+  const un = { ...U, ...UO };
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: OVS, fragmentShader: OFS, defines: def, uniforms: un, side: T.DoubleSide, colorWrite: false }); oc.set(k, m); return m;
 }
 export function qualitaOmbre(n) { OPZ.OMBRE = n; for (const m of tutti) if (m.defines.OMBRE !== n) { m.defines.OMBRE = n; m.needsUpdate = true; } }
