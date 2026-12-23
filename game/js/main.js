@@ -8,6 +8,7 @@ import { ui, h, icon, fascia } from './ui/ui.js';
 import './ui/pannelli.js';
 import './ui/mappa.js';
 import './ui/gatto.js';
+import './ui/diario.js';
 import { G, load, save, fresh, wipe } from './state.js';
 import { trend } from './world/trend.js';
 import { on, emit, damp } from './core/util.js';

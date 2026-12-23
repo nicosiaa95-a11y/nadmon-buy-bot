@@ -12,6 +12,7 @@ export const fresh = () => ({
   tappa: 'inizio', fatti: {}, stelle: {}, salutati: 0, ricordi: [], gara: 0, side: {},
   casa: { misura: 0, muro: 0, pav: 0, est: [0, 4, 10, 0], mobili: [], pub: 1 }, inv: { cuccia: 0, tappeto: 1, lampada: 1 },
   opz: { q: 'auto', hz: 60, fps: 0, musica: .7, suoni: .8, sens: 1, inv: 0, segue: 1, moto: 1, testo: 1, voci: 1 }, pos: null, visti: [], sfas: 0,
+  amici: {}, conta: {}, segui: '', oggi: { g: 0, pacchi: 2, dest: '', presi: [], visti: [] }, // abitanti (amicizia 0–5), cose raccolte, richiesta seguita, ciò che riparte a ogni giorno del Rift
 });
 // Migrazioni: ognuna porta dalla versione n alla n+1. Non si cancellano mai.
 const MIG = { 1: d => { d.casa.pub ??= 1; d.guardaroba ??= []; return d; } };
@@ -21,7 +22,9 @@ export const cleanHome = h => { const c = { misura: 0, muro: 0, pav: 0, est: [0,
 export function validate(d) {
   const f = fresh(), o = { ...f, ...d }; o.version = VERSION; o.nome = String(o.nome || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16); o.look = clean(o.look || {}); o.gemme = Math.round(num(o.gemme, 0, 999999, 0)); o.semi = Math.round(num(o.semi, 0, 99999, 0)); o.salutati = Math.round(num(o.salutati, 0, 999, 0)); o.tempo = num(o.tempo, 0, 1e9, 0); o.gara = num(o.gara, 0, 9999, 0);
   for (const k of ['abiti', 'ricordi', 'visti', 'guardaroba']) o[k] = Array.isArray(o[k]) ? [...new Set(o[k].filter(x => typeof x === 'string' && x.length < 80))] : f[k];
-  for (const k of ['fatti', 'stelle', 'side', 'inv']) o[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; for (const k in o.inv) { const n = Math.round(num(o.inv[k], 0, 99, 0)); if (n && MOBILI[k]) o.inv[k] = n; else delete o.inv[k]; } o.casa = cleanHome(o.casa); o.opz = { ...f.opz, ...(o.opz || {}) }; for (const k of ['musica', 'suoni', 'moto']) o.opz[k] = num(o.opz[k], 0, 1, f.opz[k]); o.opz.sens = num(o.opz.sens, .3, 2.5, 1); o.opz.testo = num(o.opz.testo, .85, 1.4, 1); if (!['auto', 'bassa', 'media', 'alta'].includes(o.opz.q)) o.opz.q = 'auto'; o.opz.hz = o.opz.hz === 0 ? 0 : 60; o.opz.voci = [0, 1, 2].includes(o.opz.voci) ? o.opz.voci : 1; for (const k of ['fps', 'inv', 'segue']) o.opz[k] = o.opz[k] ? 1 : 0; o.sfas = num(o.sfas, 0, 24, 0); if (!STEPS.includes(o.tappa)) o.tappa = 'inizio'; if (!Array.isArray(o.pos) || o.pos.some(v => !Number.isFinite(v))) o.pos = null; return o;
+  for (const k of ['fatti', 'stelle', 'side', 'inv']) o[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; for (const k in o.inv) { const n = Math.round(num(o.inv[k], 0, 99, 0)); if (n && MOBILI[k]) o.inv[k] = n; else delete o.inv[k]; } o.casa = cleanHome(o.casa); o.opz = { ...f.opz, ...(o.opz || {}) }; for (const k of ['musica', 'suoni', 'moto']) o.opz[k] = num(o.opz[k], 0, 1, f.opz[k]); o.opz.sens = num(o.opz.sens, .3, 2.5, 1); o.opz.testo = num(o.opz.testo, .85, 1.4, 1); if (!['auto', 'bassa', 'media', 'alta'].includes(o.opz.q)) o.opz.q = 'auto'; o.opz.hz = o.opz.hz === 0 ? 0 : 60; o.opz.voci = [0, 1, 2].includes(o.opz.voci) ? o.opz.voci : 1; for (const k of ['fps', 'inv', 'segue']) o.opz[k] = o.opz[k] ? 1 : 0; o.sfas = num(o.sfas, 0, 24, 0); if (!STEPS.includes(o.tappa)) o.tappa = 'inizio'; if (!Array.isArray(o.pos) || o.pos.some(v => !Number.isFinite(v))) o.pos = null;
+  for (const [k, m] of [['amici', 5], ['conta', 999]]) { const q = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; o[k] = {}; for (const i in q) if (/^[a-z]{2,16}$/.test(i)) o[k][i] = num(q[i], 0, m, 0); } for (const k in o.side) if (!['corso', 'ok'].includes(o.side[k])) delete o.side[k];
+  { const q = o.oggi && typeof o.oggi === 'object' ? o.oggi : {}, L = (a, m) => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.length < 24).slice(0, m); o.oggi = { g: Math.round(num(q.g, 0, 1e7, 0)), pacchi: Math.round(num(q.pacchi, 0, 4, 2)), dest: /^[a-z]{0,16}$/.test(q.dest || '') ? q.dest || '' : '', presi: L(q.presi, 200), visti: L(q.visti, 20) }; } o.segui = /^[a-z]{0,16}$/.test(o.segui || '') ? o.segui || '' : ''; return o;
 }
 export const STEPS = ['inizio', 'trova', 'colonia', 'casa', 'cuccia', 'marea', 'stelle', 'porta', 'fine'];
 export function parse(txt) {
@@ -50,5 +53,5 @@ export const fatto = k => !!G.s.fatti[k];
 export const segna = (k, v = 1) => { G.s.fatti[k] = v; };
 // Gradi con i nomi dei badge del sito, qui guadagnati giocando
 export const GRADI = [['NCAT', 0], ['Kitten', 3], ['Moon Cat', 8], ['Diamond Paws', 14], ['Galaxy Holder', 21], ['Nebula Legend', 30]];
-export const punti = s => STEPS.indexOf(s.tappa) + Object.keys(s.stelle).length * 2 + s.ricordi.length + Object.values(s.side).filter(v => v === 'ok').length * 2 + (s.gara ? 1 : 0);
+export const punti = s => STEPS.indexOf(s.tappa) + Object.keys(s.stelle).length * 2 + s.ricordi.length + Object.values(s.side).filter(v => v === 'ok').length * 2 + (s.gara ? 1 : 0) + Math.floor(s.visti.length / 4) + Math.floor(Object.values(s.amici).reduce((a, b) => a + b, 0) / 6);
 export const grado = s => { const p = punti(s); let r = 0; GRADI.forEach(([, m], i) => { if (p >= m) r = i; }); return { i: r, n: GRADI[r][0], p, next: GRADI[r + 1] }; };

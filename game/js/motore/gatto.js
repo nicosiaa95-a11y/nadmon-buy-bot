@@ -101,6 +101,8 @@ export class Ombrine {
   }
   metti(i, x, y, z, r, a) { this.a.setXYZW(i, x, y, z, r); this.b.setX(i, a); this.a.needsUpdate = this.b.needsUpdate = true; }
 }
+/** braccia in avanti a reggere qualcosa con due mani */
+const PORTA = [['brS', -.86, -.34, -.16], ['brD', -.86, .34, .16], ['avS', -.72, -.16, 0], ['avD', -.72, .16, 0], ['maS', 0, 0, 0], ['maD', 0, 0, 0]];
 export class Gatto {
   constructor(R, sarta, aspetto, { seme = Math.random() * 100, om = true } = {}) {
     this.R = R; this.sarta = sarta; this.riga = libere.pop() ?? 0; this.s = seme; this.pos = new T.Vector3(); this.yaw = 0; this.vel = 0; this.vy = 0; this.aria = false; this.fase = seme; this.posa = nuovaPosa(); this.meta = nuovaPosa(); this.t = seme * 7; this.emo = null; this.emoT = 0; this.parla = 0; this.scala = 1; this.molla = { s: 0, v: 0 }; this.coda = Array.from({ length: 5 }, () => [0, 0, 0, 0]); this.yp = 0; this.giro = 0; this.occhi = { t: 2 + (seme * 3.7) % 3, b: 0, gx: 0, gy: 0, mx: 0, my: 0, tg: 1 }; this.ore = [0, 0, 0, 0]; this.umore = 'calmo'; this.guarda = null; this.testaY = 0; this.testaX = 0; this.mix = 14;
@@ -142,7 +144,7 @@ export class Gatto {
         case 'dorme': r('testa', .34 * k + .03 * sin(e * 1.4), 0, .10 * k); r('busto', .10 * k, 0, 0); this.occhi.b = 1; sor = 0; break;
       }
     }
-    if (st.tiene) { r('brD', -1.05, .10, 0); r('avD', -.55, 0, 0); }
+    if (st.tiene === 'due') { for (const [b, x, y, z] of PORTA) { const i = B[b] * 9; p[i] = x; p[i + 1] = y; p[i + 2] = z; } r('busto', -.06, 0, 0); } else if (st.tiene) { r('brD', -1.05, .10, 0); r('avD', -.55, 0, 0); }
     // testa che segue qualcuno
     let ty = 0, tx = 0; if (this.guarda) { const dx = this.guarda.x - this.pos.x, dz = this.guarda.z - this.pos.z, d = Math.hypot(dx, dz) + .01; let a = Math.atan2(dx, dz) - this.yaw; while (a > Math.PI) a -= PI2; while (a < -Math.PI) a += PI2; if (Math.abs(a) < 1.9) { ty = cl(a, -.85, .85); tx = cl(-Math.atan2((this.guarda.y ?? this.pos.y + .9) - this.pos.y - .9, d), -.4, .4); } } this.testaY = ap(this.testaY, ty, 6, dt); this.testaX = ap(this.testaX, tx, 6, dt); r('testa', this.testaX, this.testaY * .8, 0); r('petto', 0, this.testaY * .2, 0);
     // orecchie: un guizzo ogni tanto

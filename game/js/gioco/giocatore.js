@@ -3,17 +3,19 @@ import { Gatto } from '../motore/gatto.js';
 import { Corpo, GALLA } from './corpo.js';
 import { emit, wrap } from '../core/util.js';
 const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, sm = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-export const PASSO = 2.7, CORSA = 5.2;
+export const PASSO = 2.7, CORSA = 5.2; const NIENTE = { mx: 0, my: 0 };
 export class Giocatore {
-  constructor(R, S, F, fx, look) { this.g = new Gatto(R, S, look, { seme: 3.1 }); this.c = new Corpo(F); this.fx = fx; this.F = F; this.vx = this.vz = 0; this.vel = 0; this.yaw = 0; this.buf = 0; this.nP = 0; this.tA = 0; this.seduto = null; this.leggero = 1; this.tieni = null; }
+  constructor(R, S, F, fx, look) { this.g = new Gatto(R, S, look, { seme: 3.1 }); this.c = new Corpo(F); this.fx = fx; this.F = F; this.vx = this.vz = 0; this.vel = 0; this.yaw = 0; this.buf = 0; this.nP = 0; this.tA = 0; this.seduto = null; this.leggero = 1; this.tieni = null; this.verso = null; this.blocco = false; }
   get p() { return this.c.p; } get y() { return this.c.y; } get aria() { return this.c.aria; } get nuota() { return this.c.nuota; }
-  metti(x, z, y = null, yaw = this.yaw) { this.c.metti(x, z, y); this.yaw = this.g.yaw = this.g.yp = yaw; this.vx = this.vz = this.vel = 0; this.seduto = null; this._scrivi(); return this; }
+  /** verso: {x, z, max, fn} = ci va da solo per un attimo (dialoghi, porte) */
+  metti(x, z, y = null, yaw = this.yaw) { this.verso = null; this.c.metti(x, z, y); this.yaw = this.g.yaw = this.g.yp = yaw; this.vx = this.vz = this.vel = 0; this.seduto = null; this._scrivi(); return this; }
   /** p: {x,y,z,yaw,tipo 1 panca | 2 terra, ux, uz: dove rialzarsi} */
   siediti(p) { this.seduto = p; this.vx = this.vz = this.vel = 0; this.c.vy = 0; this.c.aria = this.c.nuota = false; emit('siede'); }
   alzati() { const s = this.seduto; if (!s) return; this.seduto = null; if (s.ux !== undefined) { this.c.metti(s.ux, s.uz, s.y); } this.g.atterra(.4); }
   passo(dt, I, giro) {
-    const G = this.g, C = this.c, L = Math.min(1, Math.hypot(I.mx, I.my)); let vx = 0, vz = 0; if (L > .05) { const s = Math.sin(giro), c = Math.cos(giro); vx = -s * I.my + c * I.mx; vz = -c * I.my - s * I.mx; }
-    if (this.seduto) { const s = this.seduto; if (L > .3 || I.jump) this.alzati(); else { C.p.set(s.x, s.y, s.z); C.y = s.y; C.off = 0; this.yaw += wrap(s.yaw - this.yaw) * (1 - Math.exp(-10 * dt)); G.yaw = this.yaw; G.pos.set(s.x, s.y, s.z); G.suolo = s.y - (s.tipo === 1 ? .02 : 0); G.passo(dt, { vel: 0, siede: s.tipo || 1 }); return; } }
+    const G = this.g, C = this.c; if (this.blocco) I = NIENTE; let L = Math.min(1, Math.hypot(I.mx, I.my)), vx = 0, vz = 0; if (L > .05) { const s = Math.sin(giro), c = Math.cos(giro); vx = -s * I.my + c * I.mx; vz = -c * I.my - s * I.mx; }
+    else if (this.verso) { const q = this.verso, ex = q.x - C.p.x, ez = q.z - C.p.z, e = Math.hypot(ex, ez); q.t = (q.t || 0) + dt; if (e < .08 || q.t > (q.max || 1.6)) { this.verso = null; q.fn?.(); } else { L = Math.min(1, .12 + e * 1.5); vx = ex / e * L; vz = ez / e * L; } }
+    if (this.seduto) { const s = this.seduto; if (L > .3 || I.jump) this.alzati(); else { C.p.set(s.x, s.y, s.z); C.y = s.y; C.off = 0; this.yaw += wrap(s.yaw - this.yaw) * (1 - Math.exp(-10 * dt)); G.yaw = this.yaw; G.pos.set(s.x, s.y, s.z); G.suolo = s.y - (s.tipo === 1 ? .02 : 0); G.passo(dt, { vel: 0, siede: s.tipo || 1, tiene: this.tieni }); return; } }
     this.buf = I.jump ? .15 : this.buf - dt; const salta = this.buf > 0 && (!C.aria || C.coy > 0); if (salta) this.buf = 0;
     const bagna = 1 - .45 * cl(C.prof / GALLA), vm = C.nuota ? (I.run ? 3.1 : 2.1) : (I.run ? CORSA : PASSO * (.35 + .65 * L)) * bagna, k = C.aria ? 3.2 : C.nuota ? 4 : L > .05 ? 11 : 14; const e = 1 - Math.exp(-k * dt), tx = L > .05 ? vx / L * vm : 0, tz = L > .05 ? vz / L * vm : 0; this.vx += (tx - this.vx) * e; this.vz += (tz - this.vz) * e;
     const x0 = C.p.x, z0 = C.p.z, ev = C.passo(dt, this.vx, this.vz, { salta, tieni: I.hold, g: this.leggero }); const vr = Math.hypot(C.p.x - x0, C.p.z - z0) / Math.max(dt, .001); if (C.urto) { this.vx = sm(this.vx, (C.p.x - x0) / dt, 14, dt); this.vz = sm(this.vz, (C.p.z - z0) / dt, 14, dt); } this.vel = sm(this.vel, Math.min(vr, vm + .4), 18, dt);
