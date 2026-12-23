@@ -1,0 +1,77 @@
+// Fabbrica dei materiali. Un solo programma "morbido" con poche varianti, più la sua versione per la mappa delle ombre.
+import * as T from '../../vendor/three.js';
+import { U } from './base.js';
+import { COMUNE, VERT, LUCE } from './glsl.js';
+
+const VS = `${COMUNE}${VERT}
+in vec4 color; in vec4 extra; in vec2 uv; out vec3 vW; out vec3 vN; out vec4 vC; out vec4 vE; out vec2 vU;
+#ifdef OGG
+uniform vec4 uOgg;
+#endif
+void main(){ mat3 R; vec3 w=mondo(position,R,extra.y/255.); vW=w; vN=R*normal; vC=color; vE=extra;
+#ifdef IST
+ vC.rgb*=aTinta.rgb;
+#endif
+#ifdef SUOLO
+ vU=extra.y>.5?uv*(1./1024.):w.xz*.25;
+#else
+ vU=uv*(1./1024.);
+#endif
+ gl_Position=schermo(w);}`;
+
+const FS = `${COMUNE}${LUCE}
+uniform sampler2DArray uMat; uniform highp sampler2D uRumo; in vec3 vW; in vec3 vN; in vec4 vC; in vec4 vE; in vec2 vU; out vec4 o;
+#ifdef OGG
+uniform vec4 uOgg; // tinta sovrapposta (rgb) e quanto
+#endif
+void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,ao=vC.a; vec4 t; vec3 g;
+#ifdef RIFL
+ if(vW.y<uSpec.y-.01)discard;
+#endif
+#ifdef SUOLO
+ vec2 q=(vW.xz-uMappa.xy)*uMappa.zw; t=texture(uMat,vec3(vU,st)); g=vC.rgb*t.rgb*2.; float sott=0.;
+ if(st==1.){ // prato: due scale di fili, chiazze larghe, motivo a scintille; i sentieri entrano con un bordo di fili d'erba
+  vec4 su=texture(uSuolo,q); float pia=smoothstep(.80,.97,N.y); ao*=mix(1.,su.r,pia); vec3 t2=texture(uMat,vec3(vU.yx*.43+.37,1.)).rgb; g=vC.rgb*mix(t.rgb,t2,.40)*2.; float m=texture(uMat,vec3(vW.xz*.105,1.)).a,fw=fwidth(m)*.8+.015; m=smoothstep(.5-fw,.5+fw,m);
+  g*=mix(vec3(.90,.97,1.06),vec3(1.10,1.04,.90),smoothstep(.25,.75,su.g)); g=mix(g,g*vec3(1.13,1.09,1.03)+.010,m*.70*pia);
+  float fili=(t.g+t2.g-1.)*.9,ds=(su.b-.5)*3.2+fili*.22; float e=fwidth(ds)*.7+.012,s=smoothstep(-e,e,ds)*pia; if(s>.001){ float ty=smoothstep(.35,.65,su.a); vec4 la=texture(uMat,vec3(vW.xz*.30,2.)),te=texture(uMat,vec3(vW.xz*.25,3.)); vec3 p=mix(vec3(.835,.785,.925)*la.rgb*2.,vec3(.800,.640,.575)*te.rgb*2.,ty); float orlo=smoothstep(.30,.0,ds); p*=1.-.30*orlo; g=mix(g,p,s); ao*=mix(1.,1.-.25*orlo,s); luc=mix(luc,.20*la.a*(1.-ty),s); st=mix(st,2.,step(.5,s)); } else { float o2=smoothstep(-.35,-.02,ds)*pia; g*=1.+.08*o2; } }
+ else if(st==12.){ sott=uLago.x-vW.y; float b=smoothstep(-.30,.02,sott); g*=mix(vec3(1.),vec3(.74,.70,.78),b); luc=max(luc,b*.35*step(sott,.05)); ao*=mix(1.,texture(uSuolo,q).r,step(sott,.4)); }
+#else
+ t=texture(uMat,vec3(vU,st)); g=vC.rgb*t.rgb*2.;
+#endif
+#ifdef OGG
+ g=mix(g,uOgg.rgb,uOgg.a);
+#endif
+ vec3 alb=lin(clamp(g,0.,1.)); float mor=.30,vel=.35,tra=0.;
+ if(st==9.){mor=.55;vel=.55;tra=.55;} else if(st==1.){mor=.35;vel=.5;} else if(st==13.||st==15.||st==8.){mor=.45;vel=.95;} else if(st==10.){vel=.15;}
+ luc*=smoothstep(.15,.85,t.a)*.6+.4; vec3 c=illumina(alb,N,V,vW,ao,mor,vel,luc,tra);
+#ifdef SUOLO
+ if(sott>0.){ vec2 z=vW.xz*.13; float ca=min(texture(uRumo,z+uT*.013).a,texture(uRumo,z*1.21-uT*.011+.4).a); c+=alb*uSoleC*ca*1.1*exp(-sott*.7)*smoothstep(0.,.25,sott); }
+#endif
+ float acc=luce*(LUCE_G+(1.-LUCE_G)*uNotte); c=mix(c,alb*(1.5+1.3*uNotte),s01(acc)); c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
+#ifdef VELO
+ o.a=1.; 
+#endif
+}`;
+const OVS = `${COMUNE}${VERT} in vec4 extra; uniform mat4 uOmM2; void main(){mat3 R; vec3 w=mondo(position,R,extra.y/255.);
+#ifdef SUOLO
+ w=(modelMatrix*vec4(position,1.)).xyz;
+#endif
+ gl_Position=uOmM2*vec4(w,1.); }`, OFS = `precision mediump float; out vec4 o; void main(){o=vec4(1.);}`;
+
+export const OPZ = { OMBRE: 1 }, UA0 = { uRumo: { value: null } };
+const cache = new Map(), tutti = new Set();
+/** var: {IST,OSSA,VENTO,SUOLO,OGG,lato}. LUCE_G = quanta luce propria resta di giorno */
+export function materia(v = {}) {
+  const k = JSON.stringify(v), h = cache.get(k); if (h && !v.OGG) return h;
+  const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL']) if (v[n]) def[n] = 1;
+  const un = { ...U }; if (v.SUOLO) un.uRumo = UA0.uRumo; if (v.OGG) un.uOgg = { value: new T.Vector4(0, 0, 0, 0) }; if (v.OSSA) { un.boneTexture = { value: null }; un.bindMatrix = { value: new T.Matrix4() }; un.bindMatrixInverse = { value: new T.Matrix4() }; }
+  const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: def, uniforms: un, side: v.lato === 2 ? T.DoubleSide : T.FrontSide }); m.userData.v = v; tutti.add(m); if (!v.OGG) cache.set(k, m); return m;
+}
+const oc = new Map(); export const UO = { uOmM2: { value: new T.Matrix4() } };
+export function materiaOmbra(v = {}) {
+  const k = [v.IST, v.OSSA, v.VENTO, v.SUOLO, v.lato].map(x => +(x || 0)).join(), h = oc.get(k); if (h) return h; const def = {}; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO']) if (v[n]) def[n] = 1;
+  const un = { ...U, ...UO }; if (v.OSSA) { un.boneTexture = { value: null }; un.bindMatrix = { value: new T.Matrix4() }; un.bindMatrixInverse = { value: new T.Matrix4() }; }
+  const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: OVS, fragmentShader: OFS, defines: def, uniforms: un, side: T.DoubleSide, colorWrite: false }); oc.set(k, m); return m;
+}
+export function qualitaOmbre(n) { OPZ.OMBRE = n; for (const m of tutti) if (m.defines.OMBRE !== n) { m.defines.OMBRE = n; m.needsUpdate = true; } }
+export const registra = m => { tutti.add(m); return m; };
