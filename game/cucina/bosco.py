@@ -4,15 +4,16 @@ import terra as Te, pianta as W, piante as Pi, shapely, sys, time
 from shapely.geometry import Point
 from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
 from PIL import Image, ImageDraw
-# edifici e luoghi: nome -> (x, z, giro, raggio libero)
-LUOGHI = dict(cupola=(-22.5, -15.5, 0, 5.4), sartoria=(-28.4, 11.5, 90, 4.2), emporio=(-27.6, 20.5, 90, 4.4), bacheca=(-17.4, 3.6, -50, 1.6), fontana=(-22, 0, 0, 2.0), capsula=(-20, 38.4, 0, 3.2), osservatorio=(24, -55.4, 0, 6.0), palco=(38.6, -22.2, -20, 4.4), soglia=(-54.6, -11.4, 60, 3.0),
-    casa1=(-42.6, -6.6, 90, 4.1), casa2=(-35.2, 13.0, 200, 3.9), casa3=(-49.8, 8.6, 60, 4.1), casa4=(-34.6, -10.6, -90, 3.7), casa5=(-56.4, 17.8, 90, 4.1), casa6=(-45.8, 18.6, 180, 4.0))
+import json, os
+DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data'); OGG = json.load(open(DATI + '/luoghi.json'))['oggetti']
+RAGGIO = dict(cupola=5.6, sartoria=4.2, emporio=4.4, bacheca=1.7, fontana=2.1, capsula=3.2, osservatorio=5.0, palco=4.4, soglia=3.0, casa0=4.1, casa1=4.1, casa2=3.7, ponte=0, molo=0, ponte_pietra=2.6, arco=0, guglia1=2.6, guglia2=2.4, panchina=.95, stendardo=.45, cartello=.5, cassa=.6, barile=.6, lampione=.45, paletto=.35, posta=.4, staccionata=.75)
+LUOGHI = [(o['p'][0], o['p'][2], RAGGIO[o['m']] * o.get('k', 1), o['m'] not in ('lampione', 'paletto', 'staccionata', 'posta')) for o in OGG if RAGGIO[o['m']]]; LX = np.array([l[:3] for l in LUOGHI])
 def rumore(x, z, s=0): return .5 + .25 * np.sin(x * .11 + s + 1.7 * np.sin(z * .07 + s)) + .25 * np.sin(z * .13 - s * 1.3 + 1.3 * np.sin(x * .09 - s))
 SENT = W.sentieri(); TS = SENT[0].union(SENT[1]); shapely.prepare(TS); BORDI = {k: v.boundary for k, v in Te.L.items()}; SCA = shapely.union_all([W.rettangolo(s[:2], s[2], s[3] + 1.2, 5.6, 1.2) for s in Te.SC]); shapely.prepare(SCA)
 def libero(x, z, r, sent=.4, bordo=.9, luoghi=1.):
     p = shapely.points(x, z); k = Te.livello(x, z); ok = (k > 0) & (np.abs(x) < 69) & (np.abs(z) < 69); ok &= shapely.distance(TS, p) > r + sent; ok &= shapely.distance(SCA, p) > r
     for i, b in BORDI.items(): ok &= shapely.distance(b, p) > bordo + r * .35
-    for n, (a, b, g, q) in LUOGHI.items(): ok &= np.hypot(x - a, z - b) > q * luoghi + r
+    for a, b, q, gr in LUOGHI: ok &= np.hypot(x - a, z - b) > (q * luoghi if q > 1.5 else q) + r
     return ok, k
 def semina(rng, prova, passo, rmin, occ, dens, **k):
     """punti sparsi a distanza minima; occ = lista condivisa di (x,z,r)"""
@@ -54,6 +55,11 @@ def corpo_ombra(I, extra=None):
         m = P[n]
         for x, y, z, g, s, _ in a: q = m.copia(); q.sc(float(s)).rot('y', float(g)).tr(x, y, z); G.append(q)
     return G
+def corpo_edifici():
+    import case as Ca; F = Ca.tutti(); G = []; memo = {}
+    for o in OGG:
+        n = o['m']; memo.setdefault(n, F[n]() if n not in memo else None); q = memo[n].copia(); G.append(q.sc(o.get('k', 1)).rot('y', o['r']).tr(*o['p']))
+    return G
 def mappe(I, terreno, extra=(), n=1024):
     """colonna di 4 mappe grigie: occlusione, chiazze, distanza dai sentieri, tipo di sentiero"""
     t = time.time(); c = (np.arange(n) + .5) / n * 140 - 70; X, Z = np.meshgrid(c, c); x, z = X.ravel(), Z.ravel(); h = Te.quota(x, z); G = unisci([terreno] + corpo_ombra(I) + list(extra)); R = Raggi(G.p, G.t); O = np.c_[x, h, z]; N = np.tile([0, 1., 0], (len(x), 1)); a = cielo_ao(R, O, N, 28, 4.5, .06).reshape(n, n); lv = Te.livello(x, z).reshape(n, n)
@@ -69,4 +75,4 @@ def mappe(I, terreno, extra=(), n=1024):
 if __name__ == '__main__':
     d = sys.argv[1]; I = tutto(); print({k: len(v) for k, v in I.items()}, sum(len(v) for v in I.values())); P = Pacco()
     for n, a in I.items(): P.dati('i_' + n, a)
-    print(P.scrivi(d + '/semina.bin')); m, _ = Te.tutto(); mappe(I, m).save(d + '/mappe.webp', quality=88, method=6)
+    print(P.scrivi(d + '/semina.bin')); m, _ = Te.tutto(); mappe(I, m, corpo_edifici()).save(d + '/mappe.webp', quality=88, method=6)

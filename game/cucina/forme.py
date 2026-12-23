@@ -296,7 +296,7 @@ def cielo_ao(R, P, N, n, dist, su=.012, seme=3):
     X, Y = assi(N); h = fib(n); O = P + N * su; rot = np.random.default_rng(seme).random(len(P)) * 2 * np.pi; cr, sr = np.cos(rot), np.sin(rot); hit = np.zeros(len(P))
     for j in range(n): x = h[j, 0] * cr - h[j, 1] * sr; y = h[j, 0] * sr + h[j, 1] * cr; hit += R.occl(O, X * x[:, None] + Y * y[:, None] + N * h[j, 2], dist)
     return 1 - hit / n
-def ao(m, dist=3., n=48, suolo=True, passo=.02, mxs=6, su=.012, extra=None, forza=1.):
+def ao(m, dist=3., n=48, suolo=True, passo=.02, mxs=6, su=.012, extra=None, forza=1., liscio=0):
     """occlusione: campioni sulle facce riportati ai vertici (i punti sepolti non contano)"""
     V = [m.p]; T = [m.t]; k = len(m.p)
     if suolo: V.append(SUOLO[0]); T.append(SUOLO[1] + k); k += 4
@@ -304,7 +304,12 @@ def ao(m, dist=3., n=48, suolo=True, passo=.02, mxs=6, su=.012, extra=None, forz
     R = Raggi(np.concatenate(V), np.concatenate(T)); q = m.p[m.t]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2; c = np.clip(np.ceil(ar / passo), 1, mxs).astype(int); rng = np.random.default_rng(5); ti = np.repeat(np.arange(len(m.t)), c); u = rng.random((len(ti), 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]; B = np.c_[1 - u.sum(1), u]; w = ar[ti] / c[ti] + 1e-12
     P = (q[ti] * B[:, :, None]).sum(1); N = norm((m.n[m.t[ti]] * B[:, :, None]).sum(1)); a = cielo_ao(R, P, N, n, dist, su); buio = a < .015; w = np.where(buio, w * 1e-5, w); num = np.zeros(len(m.p)); den = np.zeros(len(m.p))
     for i in range(3): ww = w * (B[:, i] ** 1.5 + 1e-6); np.add.at(num, m.t[ti, i], ww * a); np.add.at(den, m.t[ti, i], ww)
-    r = np.where(den > 0, num / np.maximum(den, 1e-30), .7); key = np.c_[np.round(m.p * 500).astype('i8'), np.round(m.n * 3).astype('i8')]; _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1); dw = np.maximum(den, 1e-30); r = (np.bincount(inv, r * dw) / np.bincount(inv, dw))[inv]; m.a = np.clip(1 - (1 - r) * forza, 0, 1); return m
+    r = np.where(den > 0, num / np.maximum(den, 1e-30), .7); key = np.c_[np.round(m.p * 500).astype('i8'), np.round(m.n * 3).astype('i8')]; _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1); dw = np.maximum(den, 1e-30); r = (np.bincount(inv, r * dw) / np.bincount(inv, dw))[inv]
+    if liscio: # media con i vicini: toglie il rumore dai triangoli sottili
+        E = np.unique(np.sort(np.concatenate([m.t[:, [0, 1]], m.t[:, [1, 2]], m.t[:, [2, 0]]]), 1), axis=0); A, B2 = inv[E[:, 0]], inv[E[:, 1]]; nn = int(inv.max()) + 1; v = np.zeros(nn); v[inv] = r; g = np.bincount(A, minlength=nn) + np.bincount(B2, minlength=nn)
+        for _ in range(liscio): v = np.where(g > 0, .4 * v + .6 * (np.bincount(A, v[B2], nn) + np.bincount(B2, v[A], nn)) / np.maximum(g, 1), v)
+        r = v[inv]
+    m.a = np.clip(1 - (1 - r) * forza, 0, 1); return m
 
 # ---- esportazione ---------------------------------------------------------------------------------------------------------
 class Pacco:

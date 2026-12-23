@@ -92,7 +92,7 @@ def fiore(tipo, seme=1):
             for g in range(5): m = petalo(.15, .115, .15, 4, .5); m.c = np.repeat((.38 + .18 * m.p[:, 2] / .15)[:, None], 3, 1); m.s[:] = 1; m.rot('x', -66).rot('y', g * 72); q.append(m)
         c = unisci(q); c.rot('x', 26 + 8 * rng.random()).rot('y', math.degrees(math.atan2(x, z))).rot('x', 14); c.tr(x * .45 + dx, h, z * .45 + dz); P.append(c.mat(PELO)); 
         for j in range(2): P.append(fogliolina(.21, .085, 34 + 14 * rng.random(), math.degrees(a) * -1 + 90 + 70 * (j * 2 - 1)).tr(x * .4, .03, z * .4))
-    m = unisci(P); q = m.copia(); q.t = q.t[:, ::-1]; q.n = -q.n; m = unisci([m, q]) if tipo in ('stella', 'galassia', 'coppa') else m; sway(m, .05, .5, .42); return ao(m, .35, 40, passo=.002, mxs=2, su=.004)
+    m = unisci(P); q = m.copia(); q.t = q.t[:, ::-1]; q.n = -q.n; m = unisci([m, q]) if tipo in ('stella', 'galassia', 'coppa') else m; ao(m, .35, 40, passo=.002, mxs=2, su=.004); m.a = np.where(m.e[:, 0] == PELO, np.maximum(m.a, .80), np.maximum(m.a, .5)); m.sc(1.32); return sway(m, .06, .62, .42)
 def ciuffo(seme=1, n=7, h=.24, r=.10, c0='#2f9a6a', c1='#8fe59a'):
     rng = np.random.default_rng(seme); P = []
     for k in range(n):

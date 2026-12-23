@@ -41,13 +41,15 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
 #ifdef OGG
  g=mix(g,uOgg.rgb,uOgg.a);
 #endif
+ float vetro=step(.97,luce)*step(.75,luc)*step(luc,.85); if(vetro>.5){ // finestre: di giorno vetro celeste con un riflesso, di notte luce calda
+  float q=fract((vW.x+vW.z)*.62+vW.y*.55),ri=smoothstep(.0,.05,q)*smoothstep(.30,.25,q)*.55+smoothstep(.36,.39,q)*smoothstep(.46,.43,q)*.40; g=mix(mix(vec3(.50,.74,.93),vec3(.66,.88,.98),s01(N.y+.5+ri*.4))+ri*.30,g,smoothstep(.15,.6,uNotte)); luce*=.12+.88*smoothstep(.15,.6,uNotte); }
  vec3 alb=lin(clamp(g,0.,1.)); float mor=.30,vel=.35,tra=0.;
  if(st==9.){mor=.55;vel=.55;tra=.55;} else if(st==1.){mor=.35;vel=.5;} else if(st==13.||st==15.||st==8.){mor=.45;vel=.95;} else if(st==10.){vel=.15;}
  luc*=smoothstep(.15,.85,t.a)*.6+.4; vec3 c=illumina(alb,N,V,vW,ao,mor,vel,luc,tra);
 #ifdef SUOLO
  if(sott>0.){ vec2 z=vW.xz*.13; float ca=min(texture(uRumo,z+uT*.013).a,texture(uRumo,z*1.21-uT*.011+.4).a); c+=alb*uSoleC*ca*1.1*exp(-sott*.7)*smoothstep(0.,.25,sott); }
 #endif
- float acc=luce*(LUCE_G+(1.-LUCE_G)*uNotte); c=mix(c,alb*(1.5+1.3*uNotte),s01(acc)); c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
+ float acc=luce*(LUCE_G+(1.-LUCE_G)*uNotte); c=mix(c,alb*(1.45+.35*uNotte)*(1.-.30*vetro),s01(acc)); acc*=1.-.42*vetro; c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
 #ifdef VELO
  o.a=1.; 
 #endif

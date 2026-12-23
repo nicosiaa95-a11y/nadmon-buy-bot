@@ -94,13 +94,13 @@ def legno():
     Y, X = np.mgrid[0:S, 0:S] / S; w = .007 * std(fbm(2, 61, 2, (1, 2))); r = (Y * 7 + w * 9 + .25 * np.sin(X * 2 * math.pi) * .3); g = .5 + .055 * np.sin(r * 2 * math.pi) + .03 * np.sin(r * 4.0 * math.pi + 1.3) + .05 * std(fbm(3, 63, 4, (1, 14))) + .02 * std(fbm(6, 65, 3, (1, 26))); c = tinta(blur(g, .5), .05); return c, np.clip(.5 + (g - .5) * 2, 0, 1)
 def corteccia():
     Y, X = np.mgrid[0:S, 0:S] / S; f = fbm(5, 71, 4, (3, 1)); cr = sm(.09, 0, np.abs(f - .5)); a = .51 + .048 * std(fbm(6, 73, 3, (3, 1))) - .10 * blur(cr, 4.) + .05 * np.roll(blur(cr, 4.), 6, 1); return tinta(blur(a, .6), .04), np.clip(.6 + (a - .5) * 2, 0, 1)
-def intonaco(): a = .5 + .022 * std(fbm(5, 81, 5)) + .014 * std(fbm(48, 82, 2)); return tinta(a), np.clip(a, 0, 1)
+def intonaco(): a = .5 + .006 * std(fbm(3, 81, 3)) + .007 * std(fbm(40, 82, 2)); return tinta(a), np.clip(a, 0, 1)
 def stoffa():
     Y, X = np.mgrid[0:S, 0:S] / S; k = 40; a = .5 + .045 * np.sin(X * k * 2 * math.pi) * np.sin(Y * k * 2 * math.pi) + .022 * std(fbm(9, 83, 4)) + .018 * std(fbm(90, 84, 1)); return tinta(a), np.clip(a, 0, 1)
 def foglia():
     a = .5 + .03 * std(fbm(6, 85, 4)); return tinta(a), np.clip(a, 0, 1)
 def metallo(): a = .5 + .018 * std(fbm(3, 86, 4, (1, 10))) + .012 * std(fbm(40, 87, 2)); return tinta(a), np.clip(a, 0, 1)
-def tegole(): a = .5 + .05 * std(fbm(4, 88, 4, (3, 1))) + .02 * std(fbm(30, 89, 2)); return tinta(a, .03), np.clip(a, 0, 1)
+def tegole(): a = .5 + .016 * std(fbm(3, 88, 3, (3, 1))) + .009 * std(fbm(30, 89, 2)); return tinta(a, .01), np.clip(a, 0, 1)
 def sabbia():
     Y, X = np.mgrid[0:S, 0:S] / S; a = .5 + .03 * std(fbm(5, 90, 5)) + .03 * std(rum(170, 91)) + .02 * np.sin((Y * 11 + .35 * fbm(3, 92, 3) * 4) * 2 * math.pi); r = np.random.default_rng(6); m = 150; s = np.zeros((S, S)); s[r.integers(0, S, m), r.integers(0, S, m)] = 1; a = a + .5 * blur(s, .8); return tinta(a, .03), np.clip(a, 0, 1)
 def pelo():

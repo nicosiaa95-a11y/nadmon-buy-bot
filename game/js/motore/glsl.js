@@ -44,8 +44,8 @@ vec3 lampioni(vec3 w,vec3 N){ vec2 q=(w.xz-uMappa.xy)*uMappa.zw; vec4 l=texture(
 vec3 punti(vec3 w,vec3 N){ vec3 r=vec3(0.); for(int i=0;i<${NP};i++){vec4 p=uPunti[i]; if(p.w<=0.)continue; vec3 d=p.xyz-w; float q=dot(d,d)/(p.w*p.w); if(q<1.){float a=(1.-q);r+=uPuntiC[i]*a*a*clamp(dot(N,normalize(d))*.6+.4,0.,1.);}} return r;}
 // alb: colore (lineare), ao: occlusione cotta, mor: quanto la luce gira attorno (foglie, pelo), vel: velluto sui bordi, luc: lucido
 vec3 illumina(vec3 alb,vec3 N,vec3 V,vec3 w,float ao,float mor,float vel,float luc,float tra){
- float nl=dot(N,uSole),d=s01((nl+mor)/(1.+mor)); d=d*d*(1.-mor*.45)+d*mor*.45; float s=ombra(w,N,s01(nl)); s=mix(s,1.,0.); vec3 q=vec3(ao);
- vec3 amb=mix(uOri,uCie,s01(N.y)); amb=mix(amb,uTer,s01(-N.y)*.85); vec3 bo=alb*(1.-ao)*.55; q=ao+(1.-ao)*bo*ao; // il buio degli angoli prende il colore del materiale
+ float nl=dot(N,uSole),d=s01((nl+mor)/(1.+mor)); d=mix(d*d,d,.42+mor*.35); float s=ombra(w,N,s01(nl)); s=mix(s,1.,0.); vec3 q=vec3(ao);
+ vec3 amb=mix(uOri,uCie,s01(N.y)); amb=mix(amb,uTer,s01(-N.y)*.85)+uTer*(1.-abs(N.y))*.55; vec3 bo=alb*(1.-ao)*.55; q=ao+(1.-ao)*bo*ao; // il buio degli angoli prende il colore del materiale
  vec3 sole=uSoleC*(d*s); sole+=uSoleC*tra*s*pow(s01(dot(-V,uSole)*.6+.4),2.)*.55*(1.-d);
  vec3 L=sole*mix(1.,ao,.35)+amb*q+(lampioni(w,N)+punti(w,N))*mix(1.,ao,.6); vec3 c=alb*L; float nv=s01(dot(N,V)),f=1.-nv; f*=f;f*=f; c+=vel*f*(uCie*.55+uSoleC*s*.30)*ao*(.35+.65*alb/max(max(alb.r,max(alb.g,alb.b)),.05));
  if(luc>.01){vec3 H=normalize(uSole+V);float e=exp2(luc*7.+1.),nh=s01(dot(N,H)); c+=uSoleC*s*pow(nh,e*2.)*(e+2.)*.035*luc*s01(nl*4.); c+=mix(uOri,uCie,s01(reflect(-V,N).y*.5+.5))*(.04+.6*f)*luc*ao;}
