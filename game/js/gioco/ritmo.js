@@ -11,6 +11,8 @@ export class Ritmo {
     if (med > 18.4 || p80 > 24) { this.buoni = 0; this.serve = Math.min(60, this.serve * 1.6); const k = Math.max(.62, Math.min(.92, 16.4 / med)); if (R.scala * k > .62) R.scala = Math.max(.62, R.scala * k); else if (ORD.indexOf(R.ql) > 0) this._liv(-1); else if (R.scala > .5) R.scala = Math.max(.5, R.scala * .9); else { this.att = 240; return; } this.att = 60; this.n = 0; this.cambi++; }
     else if (med < 17.2 && p80 < 18.5) { if (++this.buoni >= this.serve) { this.buoni = 0; if (R.scala < .995) { R.scala = Math.min(1, R.scala * 1.10); this.att = 60; this.n = 0; } else if (ORD.indexOf(R.ql) < ORD.indexOf(this.max) && this.margine > .35) this._liv(1); } } else this.buoni = 0;
   }
+  /** torna a decidere da solo, partendo da adesso */
+  riparti() { this.auto = true; this.n = 0; this.att = 60; this.buoni = 0; this.serve = 6; }
   _liv(d) { const R = this.R, i = ORD.indexOf(R.ql) + d; R.scala = d < 0 ? .85 : .75; R.livello(ORD[i]); this.att = 90; this.n = 0; this.cambia?.(ORD[i]); }
   /** quanto resta libero in ogni fotogramma, stimato dal lavoro del processore */
   lavoro(ms) { this.cpu = (this.cpu ?? ms) * .95 + ms * .05; this.margine = 1 - this.cpu / 16.7; }

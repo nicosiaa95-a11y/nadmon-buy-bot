@@ -11,7 +11,7 @@ export const fresh = () => ({
   look: { ...DEFAULT }, abiti: [], guardaroba: [], gemme: 30, semi: 0,
   tappa: 'inizio', fatti: {}, stelle: {}, salutati: 0, ricordi: [], gara: 0, side: {},
   casa: { misura: 0, muro: 0, pav: 0, est: [0, 4, 10, 0], mobili: [], pub: 1 }, inv: { cuccia: 0, tappeto: 1, lampada: 1 },
-  opz: { q: 'auto', musica: .7, suoni: .8, sens: 1, inv: 0, moto: 1, testo: 1, voci: 1 }, pos: null, visti: ['approdo'],
+  opz: { q: 'auto', hz: 60, fps: 0, musica: .7, suoni: .8, sens: 1, inv: 0, segue: 1, moto: 1, testo: 1, voci: 1 }, pos: null, visti: [], sfas: 0,
 });
 // Migrazioni: ognuna porta dalla versione n alla n+1. Non si cancellano mai.
 const MIG = { 1: d => { d.casa.pub ??= 1; d.guardaroba ??= []; return d; } };
@@ -21,7 +21,7 @@ export const cleanHome = h => { const c = { misura: 0, muro: 0, pav: 0, est: [0,
 export function validate(d) {
   const f = fresh(), o = { ...f, ...d }; o.version = VERSION; o.nome = String(o.nome || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16); o.look = clean(o.look || {}); o.gemme = Math.round(num(o.gemme, 0, 999999, 0)); o.semi = Math.round(num(o.semi, 0, 99999, 0)); o.salutati = Math.round(num(o.salutati, 0, 999, 0)); o.tempo = num(o.tempo, 0, 1e9, 0); o.gara = num(o.gara, 0, 9999, 0);
   for (const k of ['abiti', 'ricordi', 'visti', 'guardaroba']) o[k] = Array.isArray(o[k]) ? [...new Set(o[k].filter(x => typeof x === 'string' && x.length < 80))] : f[k];
-  for (const k of ['fatti', 'stelle', 'side', 'inv']) o[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; for (const k in o.inv) { const n = Math.round(num(o.inv[k], 0, 99, 0)); if (n && MOBILI[k]) o.inv[k] = n; else delete o.inv[k]; } o.casa = cleanHome(o.casa); o.opz = { ...f.opz, ...(o.opz || {}) }; for (const k of ['musica', 'suoni', 'moto']) o.opz[k] = num(o.opz[k], 0, 1, f.opz[k]); o.opz.sens = num(o.opz.sens, .3, 2.5, 1); o.opz.testo = num(o.opz.testo, .85, 1.4, 1); if (!STEPS.includes(o.tappa)) o.tappa = 'inizio'; if (!Array.isArray(o.pos) || o.pos.some(v => !Number.isFinite(v))) o.pos = null; return o;
+  for (const k of ['fatti', 'stelle', 'side', 'inv']) o[k] = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}; for (const k in o.inv) { const n = Math.round(num(o.inv[k], 0, 99, 0)); if (n && MOBILI[k]) o.inv[k] = n; else delete o.inv[k]; } o.casa = cleanHome(o.casa); o.opz = { ...f.opz, ...(o.opz || {}) }; for (const k of ['musica', 'suoni', 'moto']) o.opz[k] = num(o.opz[k], 0, 1, f.opz[k]); o.opz.sens = num(o.opz.sens, .3, 2.5, 1); o.opz.testo = num(o.opz.testo, .85, 1.4, 1); if (!['auto', 'bassa', 'media', 'alta'].includes(o.opz.q)) o.opz.q = 'auto'; o.opz.hz = o.opz.hz === 0 ? 0 : 60; o.opz.voci = [0, 1, 2].includes(o.opz.voci) ? o.opz.voci : 1; for (const k of ['fps', 'inv', 'segue']) o.opz[k] = o.opz[k] ? 1 : 0; o.sfas = num(o.sfas, 0, 24, 0); if (!STEPS.includes(o.tappa)) o.tappa = 'inizio'; if (!Array.isArray(o.pos) || o.pos.some(v => !Number.isFinite(v))) o.pos = null; return o;
 }
 export const STEPS = ['inizio', 'trova', 'colonia', 'casa', 'cuccia', 'marea', 'stelle', 'porta', 'fine'];
 export function parse(txt) {
@@ -34,7 +34,7 @@ export function load() { // → {s, nota}: la copia di riserva copre un salvatag
 }
 let last = 0; export let salvato = true;
 export function save(force) { // al massimo uno ogni 4 secondi, salvo richiesta esplicita
-  if (!G.s || G.ro || G.scena === 'titolo') return false; const n = performance.now(); if (!force && n - last < 4000) return false; last = n; G.s.agg = Date.now(); const txt = JSON.stringify(G.s); const old = ls.get(KEY); if (old && old !== txt && parse(old).s) ls.set(BAK, old); salvato = ls.set(KEY, txt); emit('saved', G.s); return salvato;
+  if (!G.s || G.ro || G.scena === 'titolo' || G.scena === 'crea') return false; const n = performance.now(); if (!force && n - last < 4000) return false; last = n; G.s.agg = Date.now(); const txt = JSON.stringify(G.s); const old = ls.get(KEY); if (old && old !== txt && parse(old).s) ls.set(BAK, old); salvato = ls.set(KEY, txt); emit('saved', G.s); return salvato;
 }
 export const wipe = () => { ls.del(KEY); ls.del(BAK); };
 export const exportSave = () => btoa(unescape(encodeURIComponent(JSON.stringify(G.s))));

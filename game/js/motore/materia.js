@@ -5,12 +5,22 @@ import { COMUNE, VERT, LUCE } from './glsl.js';
 
 const VS = `${COMUNE}${VERT}
 in vec4 color; in vec4 extra; in vec2 uv; out vec3 vW; out vec3 vN; out vec4 vC; out vec4 vE; out vec2 vU;
+#ifdef VELO
+invariant gl_Position; out float vV;
+#endif
 #ifdef OGG
 uniform vec4 uOgg;
 #endif
 void main(){ mat3 R; vec3 w=mondo(position,R,extra.y/255.); vW=w; vN=R*normal; vC=color; vE=extra;
 #ifdef IST
  vC.rgb*=aTinta.rgb;
+#endif
+#ifdef VELO
+#ifdef IST
+ vV=aTinta.a;
+#else
+ vV=1.;
+#endif
 #endif
 #ifdef SUOLO
  vU=extra.y>.5?uv*(1./1024.):w.xz*.25;
@@ -24,14 +34,10 @@ uniform sampler2DArray uMat; uniform highp sampler2D uRumo; in vec3 vW; in vec3 
 #ifdef OGG
 uniform vec4 uOgg; // tinta sovrapposta (rgb) e quanto
 #endif
-#ifdef BUCO
-uniform vec4 uBuco; // centro e raggio in pixel, profondità di chi gioca
-const mat4 BAY=mat4(.5,12.5,3.5,15.5,8.5,4.5,11.5,7.5,2.5,14.5,1.5,13.5,10.5,6.5,9.5,5.5);
+#ifdef VELO
+uniform vec4 uBuco; in float vV; // centro e raggio in pixel, profondità di chi gioca; quanto è entrato il velo
 #endif
 void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,ao=vC.a; vec4 t; vec3 g;
-#ifdef BUCO
- {vec2 bq=(gl_FragCoord.xy-uBuco.xy)/max(uBuco.z,1.); float bd=dot(bq,bq),via=smoothstep(6.2,3.4,1./gl_FragCoord.w); if(bd<1.&&gl_FragCoord.z<uBuco.w)via=max(via,1.-smoothstep(.30,1.,bd)); if(via>.01){ivec2 bi=ivec2(gl_FragCoord.xy)&3; if(via*17.>BAY[bi.x][bi.y])discard;}}
-#endif
 #ifdef RIFL
  if(vW.y<uSpec.y-.01)discard;
 #endif
@@ -57,8 +63,14 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
  if(sott>0.){ vec2 z=vW.xz*.13; float ca=min(texture(uRumo,z+uT*.013).a,texture(uRumo,z*1.21-uT*.011+.4).a); c+=alb*uSoleC*ca*1.1*exp(-sott*.7)*smoothstep(0.,.25,sott); }
 #endif
  float acc=luce*(LUCE_G+(1.-LUCE_G)*uNotte); c=mix(c,alb*(1.45+.35*uNotte)*(1.-.30*vetro),s01(acc)); acc*=1.-.42*vetro; c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
-#ifdef VELO
- o.a=1.; 
+#ifdef VELO // davanti a chi gioca: gli alberi si velano tutti, pareti e tetti si aprono in un cerchio sfumato; ciò che è addosso alla telecamera svanisce
+ vec2 bq=(gl_FragCoord.xy-uBuco.xy)/max(uBuco.z,1.); float via=smoothstep(6.4,3.2,1./gl_FragCoord.w)*.96;
+#if VELO==2
+ via=max(via,vV*.76);
+#else
+ if(gl_FragCoord.z<uBuco.w)via=max(via,vV*.93*(1.-smoothstep(.22,1.,dot(bq,bq))));
+#endif
+ o.a=1.-via;
 #endif
 }`;
 export const OVS = `${COMUNE}${VERT} in vec4 extra; uniform mat4 uOmM2; void main(){mat3 R; vec3 w=mondo(position,R,extra.y/255.);
@@ -69,12 +81,12 @@ export const OVS = `${COMUNE}${VERT} in vec4 extra; uniform mat4 uOmM2; void mai
 
 export const OPZ = { OMBRE: 1 }, UA0 = { uRumo: { value: null } };
 const cache = new Map(), tutti = new Set();
-/** var: {IST,OSSA,VENTO,SUOLO,OGG,lato}. LUCE_G = quanta luce propria resta di giorno */
+/** var: {IST,OSSA,VENTO,SUOLO,OGG,VELO,FONDO,lato}. VELO = trasparenza dolce (1 cerchio, 2 tutto), con FONDO che prima ne scrive la sola profondità. LUCE_G = quanta luce propria resta di giorno */
 export function materia(v = {}) {
   const k = JSON.stringify(v), h = cache.get(k); if (h && !v.OGG) return h;
-  const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL', 'BUCO']) if (v[n]) def[n] = 1;
+  const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL', 'VELO']) if (v[n]) def[n] = +v[n];
   const un = { ...U }; if (v.SUOLO) un.uRumo = UA0.uRumo; if (v.OGG) un.uOgg = { value: new T.Vector4(0, 0, 0, 0) };
-  const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: def, uniforms: un, side: v.lato === 2 ? T.DoubleSide : T.FrontSide }); m.userData.v = v; tutti.add(m); if (!v.OGG) cache.set(k, m); return m;
+  const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: def, uniforms: un, side: v.lato === 2 ? T.DoubleSide : T.FrontSide }); if (v.VELO) { m.transparent = true; m.depthWrite = false; m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; if (v.FONDO) { m.fragmentShader = 'precision mediump float; out vec4 o; void main(){o=vec4(0.);}'; m.colorWrite = false; m.depthWrite = true; m.blending = T.NoBlending; } } m.userData.v = v; tutti.add(m); if (!v.OGG) cache.set(k, m); return m;
 }
 const oc = new Map(); export const UO = { uOmM2: { value: new T.Matrix4() } };
 /** RETRO: solo le facce interne fanno ombra (edifici chiusi): niente righe sulle pareti al sole */

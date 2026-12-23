@@ -1,7 +1,7 @@
 // Andamento del Rift. Quattro dati, le stesse regole dell'anteprima su ncatworld.com:
 //   liquidità → livello del lago · volume 24h → aurore · holder → esploratori e finestre · quota dei primi 10 → pianeta (e gravità).
 // La simulazione è una funzione dell'orario: tutti i giocatori vedono lo stesso mondo nello stesso momento.
-import { clamp, lerp, smooth, hash, noise, damp } from '../core/util.js';
+import { clamp, lerp, smooth, hash, noise, damp, fmtMoney } from '../core/util.js';
 
 export const CYCLE = 480; // secondi (8 minuti)
 const PH = [['secca', 0, .24], ['risalita', .24, .40], ['piena', .40, .76], ['riflusso', .76, .92], ['secca', .92, 1.24]];
@@ -11,6 +11,13 @@ export const PHASE = {
   piena: { nome: 'Piena', breve: 'Il lago è colmo', dove: 'A nuoto arrivi dietro la cascata.' },
   riflusso: { nome: 'Riflusso', breve: 'L’acqua sta scendendo', dove: 'Tra poco riemerge il fondale.' },
 };
+/** i quattro dati, con nome nel mondo, colore del grafico e spiegazione breve */
+export const SERIE = [
+  { k: 'liquidity', n: 'Lago', d: 'liquidità', c: '#0fa8b0', t: 'Più liquidità, più acqua nel lago.', f: fmtMoney },
+  { k: 'volume', n: 'Aurore', d: 'scambi in 24 ore', c: '#c44fe6', t: 'Sopra i mille dollari il cielo si accende.', f: fmtMoney },
+  { k: 'holders', n: 'Esploratori', d: 'chi tiene NCAT', c: '#c98a1a', t: 'Uno in piazza per ogni persona.', f: v => String(Math.round(v)) },
+  { k: 'top', n: 'Pianeta', d: 'quota dei primi 10', c: '#6f86ff', t: 'Più pesano loro, più il pianeta è vicino e tu leggero.', f: v => Math.round(v) + '%' },
+];
 export function simulate(ms) {
   const s = ms / 1000, i = Math.floor(s / CYCLE), u = s / CYCLE - i, r = k => hash(i, k), wob = noise(s / 37, 1.5) - .5;
   const shape = smooth(.24, .40, u) * (1 - smooth(.76, .92, u));
