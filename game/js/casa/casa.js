@@ -15,6 +15,7 @@ import { Azioni } from '../gioco/azioni.js';
 import { Tabellone } from '../gioco/tabellone.js';
 import { porta } from '../gioco/passante.js';
 import { MOBILI, MISURE } from '../data/furniture.js';
+import { MODELLI, tinteDi } from '../data/modelli.js';
 import { trend, PHASE } from '../world/trend.js';
 import { G, save, fatto, segna } from '../state.js';
 import { I } from '../core/input.js';
@@ -39,14 +40,17 @@ export const locale = (m, u, v) => { const a = m[3] * OTT, s = Math.sin(a), c = 
 const SEDILI = { cuccia: [[0, .02, .33]], divano: [[-.36, .13, .50], [.36, .13, .50]], poltrona: [[0, .07, .50]], sedia: [[0, .04, .52]], pouf: [[0, 0, .37]] };
 /** letti: in avanti e quota del bacino di chi dorme */
 const LETTI = { letto: { v: .06, y: .54 }, amaca: { v: 0, y: .50, lato: 1, tipo: 4 } };
-/** prima volta: l'essenziale per sentirsi a casa */
-const INIZIO = [['tappeto', 0, .1, 0, 4], ['amaca', -.1, -2.35, 0, 7], ['lampada', -2.45, -2.4, 0, 10], ['baule', 2.2, -2.62, 0, 4], ['piantina', 2.2, -2.62, 0, 11], ['pouf', 1.35, .55, 0, 10]];
 
 export class Casa {
   constructor(V, pa) {
     this.V = V; this.pa = pa; this.az = new Azioni(V); this.st = null; this.occupato = false; this.suona = 0; this.v = null; this.osp = null; this.sedili = []; const o = V.W.posti.casa1; this.mia = { q: porta(o), y: o.p[1] }; this._uscio(this.mia); G.puoCasa = true;
-    this.orig = o.c.map(c => typeof c === 'string' ? parseInt(c, 16) : c); if (G.s.casa.est.some(i => i >= 0)) this.dipingi();
+    this.modello();
     V.dettagli?.then(() => carica(V.base)).catch(() => { });
+  }
+  /** il modello scelto all'inizio: forma, porta, contorni, luci e colori di partenza */
+  modello() {
+    const { V, pa } = this, o = V.W.posti.casa1, M = MODELLI[G.s.casa.mod] || MODELLI[0]; this.orig = M.c; if (o.m === M.m) return this.dipingi(); o.fm ??= o.m; V.W.cambia('casa1', M.m, this.tinte()); V.F.cambia(o);
+    this.mia.q = porta(o); if (!this.v) this._uscio(this.mia); const a = pa.az.punti.find(p => p.id === 'casa'); if (a) { a.x = this.mia.q.fuori.x; a.z = this.mia.q.fuori.z; }
   }
   /** da quale porta si entra e si esce: la propria, quella di chi si visita, o il punto in cui si era */
   _uscio({ q, y }) { this.q = q; this.uscio = { x: q.fuori.x, y, z: q.fuori.z, yaw: q.yaw }; }
@@ -72,7 +76,7 @@ export class Casa {
   /** in visita: di chi è la casa, e dove sta chi ci abita se non c'è */
   _visita() { const v = this.v; ui.banner(v.t, v.s); if (!v.ospite && v.via) setTimeout(() => { if (this.v === v && !ui.stack.length) ui.sub('', v.nome + ' è in giro. ' + v.via, 6000); }, 2600); }
   /** la prima volta ci sono già due o tre cose, regalo della colonia */
-  _primo() { const s = G.s; if (fatto('casa')) return; segna('casa'); if (s.casa.mobili.length) return; for (const m of INIZIO) { s.casa.mobili.push([...m]); const n = s.casa.mobili.filter(x => x[0] === m[0]).length; s.inv[m[0]] = Math.max(s.inv[m[0]] || 0, n); } this.nuova = 1; }
+  _primo() { const s = G.s; if (fatto('casa')) return; segna('casa'); if (s.casa.mobili.length) return; for (const m of (MODELLI[s.casa.mod] || MODELLI[0]).mobili) { s.casa.mobili.push([...m]); const n = s.casa.mobili.filter(x => x[0] === m[0]).length; s.inv[m[0]] = Math.max(s.inv[m[0]] || 0, n); } this.nuova = 1; }
   _saluto() { if (!this.nuova) return; this.nuova = 0; ui.banner('Casa tua', 'La colonia ti ha lasciato l’essenziale'); setTimeout(() => { if (this.st && !ui.stack.length) ui.sub('', I.device === 'touch' ? 'Tocca il divano in alto per spostare e aggiungere mobili.' : 'Premi H per spostare e aggiungere mobili.', 6000); }, 3400); }
   _monta(pk) {
     const { V, v } = this, { R, pl, occ, fx } = V, casa = this.dati, B = R.ql === 'bassa'; this.era = { alto: occ.alto, dist: occ.dist, tieni: pl.tieni, t: performance.now() }; pl.tieni = null; V.fu = { suolo: U.uSuolo.value, lamp: U.uLamp.value, mappa: U.uMappa.value.clone(), F: V.F };
@@ -92,7 +96,7 @@ export class Casa {
   }
   // ---- arredare -----------------------------------------------------------------------------------------
   /** i quattro colori di fuori: muri, tetto, porta e finestre, tende */
-  tinte() { return G.s.casa.est.map((i, k) => i < 0 ? this.orig[k] : parseInt(TINTE[i], 16)); }
+  tinte() { return tinteDi(G.s.casa, TINTE); }
   dipingi() { this.V.W.ricolora('casa1', this.tinte()); }
   /** apre il cantiere: tutti da parte, stanza vista dall'alto; dopo = aggiorna il pannello */
   cantiere(dopo) { const { V } = this, { pl, occ } = V; if (pl.seduto) pl.alzati(); pl.g.emo = null; this.suoni = this.st.pezzi; this.via = true; this.eraO = [occ.alto, occ.dist]; ui.prompt(null); G.miniature ||= new Miniature(V.R, this.st.pk); this.quale = null; return this.off = new Officina(this, dopo); }
@@ -105,7 +109,7 @@ export class Casa {
   async allarga(i) { const { V } = this, { R } = V, m = G.s.opz.moto; if (this.occupato) return; this.occupato = true; if (m) await R.iride(false, 420, .5, .5); else await ui.fade(true, 240); this.off.allarga(i); V.occ.dist = DIST[i]; this.eraO[1] = DIST[i]; V.disegna(.016); emit('casa-grande', i); if (m) await R.iride(true, 620, .5, .5); else await ui.fade(false, 240); this.occupato = false; ui.banner(MISURE[i].n, MISURE[i].w + ' × ' + MISURE[i].d + ' metri tutti tuoi'); save(true); }
   /** la casa vista da fuori mentre se ne scelgono i colori: gira un poco trascinando */
   _daFuori() {
-    const { V } = this, { R } = V, b = document.querySelector('.scr.lato .sheet')?.getBoundingClientRect(), W = innerWidth, H = innerHeight, basso = b && b.width > W * .9, fx = b && !basso ? b.left / W : 1, fy = basso ? b.top / H : 1, asp = R.L / R.A, fov = asp < .8 ? 54 : 40, t = Math.tan(fov * RAD / 2), M = [-42.4, 6.5, -6.6], D = Math.max(9.4 / (2 * t * asp * fx), 7.6 / (2 * t * fy)), g = .94 + this.esterno.g, a = .22, u = [Math.sin(g) * Math.cos(a), Math.sin(a), Math.cos(g) * Math.cos(a)], dx = t * asp * D * (1 - fx), dy = t * D * (1 - fy);
+    const { V } = this, { R } = V, b = document.querySelector('.scr.lato .sheet')?.getBoundingClientRect(), W = innerWidth, H = innerHeight, basso = b && b.width > W * .9, fx = b && !basso ? b.left / W : 1, fy = basso ? b.top / H : 1, asp = R.L / R.A, fov = asp < .8 ? 54 : 40, t = Math.tan(fov * RAD / 2), alto = V.W.posti.casa1.g.alto, M = [-42.4, 4.6 + Math.max(1.9, alto * .43), -6.6], D = Math.max(9.4 / (2 * t * asp * fx), Math.max(7.6, alto + 2.2) / (2 * t * fy)), g = .94 + this.esterno.g, a = .22, u = [Math.sin(g) * Math.cos(a), Math.sin(a), Math.cos(g) * Math.cos(a)], dx = t * asp * D * (1 - fx), dy = t * D * (1 - fy);
     V.foto({ p: M.map((v, i) => v + u[i] * D), v: [M[0] + Math.cos(g) * dx, M[1] - dy, M[2] - Math.sin(g) * dx], fov, asp, curva: .002, fuoco: D * .8 });
   }
   // ---- finestre e schermi ------------------------------------------------------------------------------
@@ -164,6 +168,6 @@ export class Casa {
   /** note che escono dal jukebox e dalla chitarra */
   _note(dt) { const { V } = this, { pl, fx } = V, C_ = [0xff8fd0, 0x7de9f5, 0xffd76a, 0xb99bff]; if (this.arp > 0) this.arp -= dt; if (!this.suona && !(this.arp > 0)) return; if (this.suona && !this.st.pezzi.includes(this.jb)) { this.suona = 0; emit('jukebox', 0); return; } if ((this.tN = (this.tN || 0) - dt) > 0) return; this.tN = .5; const c = C_[Math.random() * 4 | 0]; if (this.suona) fx.simbolo(T_.NOTA, CX + this.jb.m[1], 1.65, CZ + this.jb.m[2], c, .28); if (this.arp > 0) fx.simbolo(T_.NOTA, pl.p.x, pl.y + 1.4, pl.p.z, c, .28); }
   // ---- telescopio ----------------------------------------------------------------------------------------
-  punta(si) { const V = this.V; this.occhiale = si ? { g: .93, a: .065, r: { p: [-40.2, 9.2, -6.6], v: [0, 0, 0], fov: 15, curva: .0012, fuoco: 40, neb: [55, 230, .42, 0] } } : null; if (si) this._guarda(0, NULLA); else V.R.uF.sip.value.w = 0; }
+  punta(si) { const V = this.V; this.occhiale = si ? { g: .93, a: .065, r: { p: [-39, 9.3, -6.6], v: [0, 0, 0], fov: 15, curva: .0012, fuoco: 40, neb: [55, 230, .42, 0] } } : null; if (si) this._guarda(0, NULLA); else V.R.uF.sip.value.w = 0; }
   _guarda(dt, look) { const o = this.occhiale, f = o.r.fov = clamp(o.r.fov + look[2] * 2.2, 5, 26), k = f / 34; o.g += look[0] * k; o.a = clamp(o.a - look[1] * k, -.22, .62); const c = Math.cos(o.a), p = o.r.p; o.r.v = [p[0] + Math.sin(o.g) * c * 40, p[1] + Math.sin(o.a) * 40, p[2] - Math.cos(o.g) * c * 40]; }
 }

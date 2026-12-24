@@ -377,9 +377,41 @@ def finestra_stanza(r=.52):
         def f(u, v, s=s): x0 = .84 - .40 * u; k = 1 - .42 * np.exp(-((v - .62) / .16) ** 2); xx = .84 - (.84 - x0) * k; y = r + .185 - v * 1.42; z = .10 + .028 * np.sin(u * 2 * math.pi * 3.5) * (.5 + .5 * v) * k; return np.c_[s * xx, y, z]
         m = griglia(f, 28, 12).orienta(); m.n = np.where(m.n[:, 2:3] < 0, -m.n, m.n); v = m.p[m.t]; b = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])[:, 2] < 0; m.t[b] = m.t[b][:, ::-1]; t1(m, .54, 0, 4).mat(STOFFA, .35); m.c *= (.90 + .14 * np.sin((np.abs(m.p[:, 0])) * 50))[:, None] ** .5; P.append(m); y = r + .185 - .62 * 1.42; P.append(ottone(tubo(np.c_[s * np.linspace(.84, .60, 7), y + .012 * np.sin(np.linspace(0, math.pi, 7)) * -1, .142 - .02 * np.cos(np.linspace(0, 2 * math.pi, 7))], .013, 6)))
     return fine(unisci(P), .5, True)
+# finestre degli altri modelli di casa: stesso vetro tondo, cornice diversa. Slot 1 = colore della porta di casa
+def finestra_scuri(r=.52):
+    """chalet: cornice di legno, scuri a mezzaluna aperti contro il muro con una stella ritagliata, due vasetti sul davanzale"""
+    P = [legno(tornio(raccorda([(r, 0), (r + .105, 0), (r + .115, .045), (r + .078, .080), (r + .02, .075), (r, .040), (r, 0)], [0, .008, .025, .02, .02, .01, 0], 3), 44, 50).rot('x', 90), 0, .5), legno(scatola(.034, 2 * r, .034, .010).tr(0, -r, .035), 1, .4), legno(scatola(2 * r, .034, .034, .010).tr(0, -.017, .035), 0, .4), legno(scatola(1.40, .055, .24, .02, 2).tr(0, -r - .17, .11), 0, .5)]
+    for s in (-1, 1):
+        a = np.radians(np.linspace(-90, 90, 19)); q = np.c_[s * (r + .125 + .37 * np.cos(a)), .60 * np.sin(a)]; st = stella5(.082) + [s * (r + .275), .16]; q = q if s > 0 else q[::-1]
+        P.append(t1(lastra(q, .040, .010, buchi=[st]).tr(0, 0, .012), .5, .05).mat(LEGNO, .8, 1).lucido(.12)); P.append(legno(scatola(.030, .92, .022, .006).tr(s * (r + .150), -.46, .050), 1, .4, S0, S1)); P += [ottone(scatola(.10, .034, .012, .004).tr(s * (r + .125), y, .056)) for y in (-.33, .30)]
+        P.append(legno(scatola(.05, .13, .13, .015).tr(s * .50, -r - .29, .065), 1, .4, S0, S1))
+    for x, c, d, h in ((-.36, '#ff9fc4', '#e8795f', .17), (.38, '#ffd76a', '#8b7ad8', .15)):
+        P.append(tornio([(0, 0), (.048, 0), (.066, h * .62), (.074, h * .62), (.074, h * .74), (.055, h * .74), (0, h * .66)], 12, 40).col(d).tr(x, -r - .115, .13)); P += [sfera(.050, 8, .044).tr(x + .055 * math.cos(k * 2.1), -r - .115 + h * .92 + .02 * (k % 2), .13 + .055 * math.sin(k * 2.1)).col('#4f9d72', '#8fd89a') for k in range(3)] + [sfera(.026, 6).tr(x + .06 * math.cos(k * 2.1 + 1), -r - .06 + h * .95, .15 + .05 * math.sin(k * 2.1 + 1)).col(c) for k in range(3)]
+    return fine(unisci(P), .5, True)
+def finestra_orecchie(r=.52):
+    """cupola: anello bombato con le orecchie e un filo d'ottone, stelline appese sotto"""
+    P = [t1(tornio(raccorda([(r, 0), (r + .165, 0), (r + .185, .055), (r + .115, .125), (r + .030, .110), (r, .050), (r, 0)], [0, .02, .05, .05, .03, .02, 0], 4), 48, 60).rot('x', 90), .5, .05).lucido(.40), ottone(anello(r + .012, .016, 44, 6, (0, 0, .062))), t1(scatola(.036, 2 * r, .034, .010).tr(0, -r, .035), .5, .03), t1(scatola(2 * r, .036, .034, .010).tr(0, -.018, .035), .5, 0)]
+    for s in (-1, 1): P.append(orecchia(.34, .30, .11, .5, strato=METALLO).rot('z', -s * 34).tr(s * .40, .50, .030))
+    y = lambda x: -r - .20 - .13 * (1 - (x / .62) ** 2); x = np.linspace(-.62, .62, 15); P.append(tubo(np.c_[x, y(x), np.full(15, .03)], .007, 5).col('#8d74c9')); P += [ottone(sfera(.022, 8).tr(q, y(q), .03)) for q in (-.62, .62)]
+    P += [lastra(stella5(.062), .016, .005, retro=False).rot('z', g).tr(q, y(q) - .055, .024).col(c) for q, g, c in ((-.42, 8, '#ffd76a'), (-.14, -6, '#8fe6f2'), (.14, 9, '#ffb0d2'), (.42, -8, '#c7b2ff'))]; return fine(unisci(P), .5, True)
+def finestra_orologio(r=.52):
+    """torre: il quadrante visto da dentro. Tacche sull'anello d'ottone, lancette al posto della croce, due ingranaggi in un angolo"""
+    P = [t1(tornio(raccorda([(r + .13, 0), (r + .205, 0), (r + .215, .050), (r + .17, .085), (r + .13, .070)], [0, .01, .03, .02, 0], 3), 48, 50).rot('x', 90), .5, .05).mat(LEGNO, .6), ottone(tornio(raccorda([(r + .135, .075), (r + .012, .075), (r, .055), (r, .0)], [0, .008, .008, 0], 2), 48, 40).rot('x', 90), .6), ottone(anello(r * .60, .009, 36, 5, (0, 0, .034)))]
+    for k in range(12): a = math.radians(30 * k); g = k % 3 == 0; P.append(scatola(.030 if g else .016, .086 if g else .056, .010, 0).tr(0, r + (.026 if g else .040), .074).rot('z', -30 * k).col('#43356b'))
+    for g, L, w in ((-52, .30, .030), (62, .46, .022)): P.append(lastra(raccorda([(-w * .5, -.06), (w * .5, -.06), (w, L * .62), (0, L), (-w, L * .62), (-w * .5, -.06)], w * .3, 2)[:-1], .016, .004).tr(0, 0, .034 if L < .4 else .050).rot('z', g).col('#43356b'))
+    P.append(ottone(sfera(.040, 12, .030).tr(0, 0, .062)));
+    for x, y, R, n, g in ((.62, -.58, .165, 10, 0), (.835, -.43, .105, 8, 14)): P.append(ingranaggio(R, n, .032).rot('z', g).tr(x, y, .006))
+    return fine(unisci(P), .5, True)
+def finestra_razzo(r=.52):
+    """razzo: anello stagno con otto bulloni e la spia dell'ossigeno accesa"""
+    P = [t1(tornio(raccorda([(r + .215, 0), (r + .200, .050), (r + .150, .105), (r + .050, .105), (r + .02, .070), (r + .02, .0)], [0, .03, .04, .03, .02, 0], 3), 48, 40).rot('x', 90), .5, .05).lucido(.46), tornio([(r + .020, .058), (r - .012, .028), (r + .024, .0)], 44, 30).rot('x', 90).col('#2c2446'), t1(scatola(.044, 2 * r, .036, .010).tr(0, -r, .030), .5, .03).lucido(.4), t1(scatola(2 * r, .044, .036, .010).tr(0, -.022, .030), .5, 0).lucido(.4)]
+    for k in range(8): a = math.radians(45 * k + 22.5); P.append(ottone(tornio([(.030, 0), (.030, .012), (.018, .022), (0, .024)], 6, 20).rot('x', 90).tr((r + .10) * math.cos(a), (r + .10) * math.sin(a), .100)))
+    P += [scatola(.44, .13, .06, .03, 2).tr(0, r + .215, .03).col('#d9d6ee', '#f4f2ff').lucido(.35), sfera(.030, 10).tr(-.12, r + .28, .060).col('#7df0c0').luce(.95), sfera(.022, 8).tr(-.02, r + .28, .060).col('#ffc56a').luce(.7)] + [scatola(.016, .050, .012, 0).tr(.07 + .036 * k, r + .255, .056).col('#6a5f97') for k in range(3)]
+    for s in (-1, 1): P.append(tubo(curva([(s * (r + .20), -.10, .03), (s * (r + .33), -.20, .035), (s * (r + .33), -.62, .035), (s * (r + .20), -.74, .02)], 5), .024, 7).col('#a9a3cc', '#d6d2ee').lucido(.4))
+    return fine(unisci(P), .5, True)
 FOTO = dict(q_a=(1.5, .95), q_b=(2., .85), q_c=(1., 1.1))
 def modelli():
-    O = dict(cuccia=cuccia, letto=letto, amaca=amaca, divano=divano, poltrona=poltrona, pouf=pouf, tavolo=tavolo, tavolino=tavolino, sedia=sedia, scrivania=scrivania, bancone=bancone, libreria=libreria, baule=baule, armadio=armadio, mensola=mensola, tappeto=tappeto, tappetoL=tappetoL, tappetoS=tappetoS, lampada=lampada, lanterna=lanterna_t, neon=neon, cristallo=cristallo_t, lucine=lucine, pianta=pianta, piantina=piantina, serra=serra, acquario=acquario, monitor=monitor, telescopio=telescopio, jukebox=jukebox, specchio=specchio, tiragraffi=tiragraffi, chitarra=chitarra, coppa=coppa, casco=casco, zuppa=zuppa, coperta=coperta, bandiera=bandiera, orologio=orologio, ore=lambda: lancetta(.105, .011), minuti=lambda: lancetta(.165, .008), finestra=oblo, porta=porta_dentro, vetrata=finestra_stanza, zerbino=zerbino)
+    O = dict(cuccia=cuccia, letto=letto, amaca=amaca, divano=divano, poltrona=poltrona, pouf=pouf, tavolo=tavolo, tavolino=tavolino, sedia=sedia, scrivania=scrivania, bancone=bancone, libreria=libreria, baule=baule, armadio=armadio, mensola=mensola, tappeto=tappeto, tappetoL=tappetoL, tappetoS=tappetoS, lampada=lampada, lanterna=lanterna_t, neon=neon, cristallo=cristallo_t, lucine=lucine, pianta=pianta, piantina=piantina, serra=serra, acquario=acquario, monitor=monitor, telescopio=telescopio, jukebox=jukebox, specchio=specchio, tiragraffi=tiragraffi, chitarra=chitarra, coppa=coppa, casco=casco, zuppa=zuppa, coperta=coperta, bandiera=bandiera, orologio=orologio, ore=lambda: lancetta(.105, .011), minuti=lambda: lancetta(.165, .008), finestra=oblo, porta=porta_dentro, vetrata=finestra_stanza, vetrata1=finestra_scuri, vetrata2=finestra_orecchie, vetrata3=finestra_orologio, vetrata4=finestra_razzo, zerbino=zerbino)
     for n, (w, h) in FOTO.items(): O[n] = lambda w=w, h=h: quadro(w, h)
     return O
 PIATTI = ('tappeto', 'tappetoL', 'tappetoS', 'zerbino', 'ore', 'minuti')

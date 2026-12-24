@@ -48,6 +48,15 @@ export class Mondo {
   }
   /** colora di nuovo un edificio (per esempio la casa del giocatore) */
   ricolora(id, cols) { const o = this.posti[id], G = o?.g; if (!G) return; for (const m of [...G.l, ...(G.b || []), G.s]) if (m) { m.geometry = conTinta(tingi(this.pk.casa.geo(o.m, m.geometry.userData.l), cols), G.M.length); if (G.b?.includes(m)) m.geometry.setAttribute('aTinta', G.v); } o.c = cols; }
+  /** un altro modello al posto dello stesso edificio (la casa si sceglie all'inizio): stesso punto, stesso verso; i modelli già visti restano pronti */
+  cambia(id, m, cols) {
+    const o = this.posti[id], A = o?.g; if (!A) return; if (o.m !== m) {
+      const st = o.scorte ||= new Map(); A.sedi = [...A.l, A.o, A.s, ...(A.b || [])].filter(Boolean).map(x => [x, x.parent]); for (const [x] of A.sedi) x.removeFromParent(); this.gruppi.splice(this.gruppi.indexOf(A), 1); st.set(o.m, A); o.m = m;
+      const N = st.get(m); if (N) { for (const [x, p] of N.sedi) p.add(x); this.gruppi.push(N); o.g = N; } else o.g = this.gruppo(this.pk.casa, m, A.M, 0, { cols, d: A.d, max: A.max }); this.lampade();
+    } this.ricolora(id, cols);
+  }
+  /** l'edificio con la scala di un momento: serve a farlo spuntare con un piccolo rimbalzo */
+  spunta(id, l, h) { const o = this.posti[id], a = o.r * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), k = o.k || 1; for (const i of o.g.M) if (i.o === o) i.m.set(c * k * l, 0, s * k * l, o.p[0], 0, k * h, 0, o.p[1], -s * k * l, 0, c * k * l, o.p[2], 0, 0, 0, 1); }
   /** mappa delle luci notturne vista dall'alto: colore (radice) e quota di ogni pozza di luce */
   lampade(extra = []) {
     const n = 512, F = new Float32Array(n * n * 4), li = this.pk.casa.dati('luci'), nomi = li.info.nomi, W = li.dim[1], tutte = [...extra]; const per = {}; for (let i = 0; i < li.dim[0]; i++) (per[nomi[li[i * W]]] ||= []).push(Array.from(li.subarray(i * W + 1, i * W + W)));

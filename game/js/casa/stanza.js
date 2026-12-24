@@ -7,6 +7,7 @@ import { tingi, tela } from '../motore/pacco.js';
 import { T_ } from '../motore/effetti.js';
 import { MOBILI, MISURE, FINITURE } from '../data/furniture.js';
 import { TINTE } from '../data/wardrobe.js';
+import { MODELLI } from '../data/modelli.js';
 import { pavimento, parete, PAVI } from './disegni.js';
 import { FisicaStanza, CORPI, CX, CZ } from './fisica.js';
 export { CX, CZ };
@@ -103,7 +104,7 @@ export class Stanza {
   /** quanto è libero un tratto di parete (u ± l): né quadri né, per i vicini, mobili alti appoggiati */
   _libero(p, u, y, l, h, alti) { const { w, d } = this; if (Math.abs(u) + l > (p % 2 ? d : w) / 2 - .12) return false; for (const q of this.pezzi) { if (q.d.t === 'w') { if (q.p === p && Math.abs(q.u - u) < q.d.w / 2 + l && Math.abs(q.y - y) < q.d.h / 2 + h) return false; continue; } if (!alti || q.d.h + q.y < 1.25 || q.d.t === 'r') continue; const [, x, z, r] = q.m, k = r % 2 ? .71 : 1, a = r % 4 === 2 ? q.d.d : q.d.w, b = r % 4 === 2 ? q.d.w : q.d.d, D = [z + d / 2, w / 2 - x, d / 2 - z, x + w / 2][p] - (p % 2 ? a : b) / 2 * (r % 2 ? 1.2 : 1); if (D < .5 && Math.abs(this.lungo(p, x, z) - u) < (p % 2 ? b : a) / 2 / k + l - .22) return false; } return true; }
   _finestre() {
-    for (const a of this.vetri || []) { this._stacca(a); } this.vetri = []; this.fori = []; const Y = 1.60, r = .52, cols = [0, 0, 0, this.veste[2]]; for (const [p, u0] of this.posti()) { let u = u0; if (this.cerca) { u = null; for (const k of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75]) if (this._libero(p, u0 + k, Y, .92, .72, true)) { u = u0 + k; break; } if (u === null) continue; } else if (!this._libero(p, u, Y, .84, .70)) continue; this.vetri.push(this._appendi('vetrata', p, u, Y, .002, cols), this._vetro(p, u, Y, r)); this.fori.push({ p, u, y: Y, r }); }
+    for (const a of this.vetri || []) { this._stacca(a); } this.vetri = []; this.fori = []; const Y = 1.60, r = .52, [nome, largo] = (MODELLI[this.casa.mod] || MODELLI[0]).fin, cols = [hex(this.colPorta), 0, 0, this.veste[2]]; for (const [p, u0] of this.posti()) { let u = u0; if (this.cerca) { u = null; for (const k of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75]) if (this._libero(p, u0 + k, Y, largo + .08, .72, true)) { u = u0 + k; break; } if (u === null) continue; } else if (!this._libero(p, u, Y, largo, .70)) continue; this.vetri.push(this._appendi(nome, p, u, Y, .002, cols), this._vetro(p, u, Y, r)); this.fori.push({ p, u, y: Y, r }); }
     for (const q of this.pezzi) if (q.d.vista) this.fori.push({ p: q.p, u: q.u, y: q.y, r: .60 });
     this.fori.forEach((f, i) => { if (i > 3) return; const q = this.pareti[f.p]; f.x = CX + q.c[0] + Math.cos(q.a) * f.u; f.z = CZ + q.c[1] - Math.sin(q.a) * f.u; }); if (!this.raggi) { const n = 28, P = [], I = []; for (let k = 0; k < 4; k++) for (let i = 0; i <= n; i++) { const a = i / n * 6.283185, v = P.length / 3; P.push(a, 0, k, a, 1, k); if (i < n) I.push(v, v + 1, v + 3, v, v + 3, v + 2); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.raggi = this._mesh(g, matRaggi(), { dove: this.R.acque }); this.raggi.renderOrder = 40; }
   }

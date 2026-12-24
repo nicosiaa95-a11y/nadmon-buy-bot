@@ -6,7 +6,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
 from PIL import Image, ImageDraw
 import json, os
 DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data'); OGG = json.load(open(DATI + '/luoghi.json'))['oggetti']
-RAGGIO = dict(cupola=5.6, sartoria=4.2, emporio=4.4, bacheca=1.7, fontana=2.1, capsula=3.2, osservatorio=5.0, palco=4.4, soglia=3.0, casa0=4.1, casa1=4.1, casa2=3.7, ponte=0, molo=0, ponte_pietra=2.6, arco=0, guglia1=2.6, guglia2=2.4, panchina=.95, stendardo=.45, cartello=.5, cassa=.6, barile=.6, lampione=.45, paletto=.35, posta=.4, staccionata=.75)
+RAGGIO = dict(cupola=5.6, sartoria=4.2, emporio=4.4, bacheca=1.7, fontana=2.1, capsula=3.2, osservatorio=5.0, palco=4.4, soglia=3.0, casa0=4.1, casa1=4.1, casa2=3.7, casa3=4.1, casa4=4.1, ponte=0, molo=0, ponte_pietra=2.6, arco=0, guglia1=2.6, guglia2=2.4, panchina=.95, stendardo=.45, cartello=.5, cassa=.6, barile=.6, lampione=.45, paletto=.35, posta=.4, staccionata=.75)
 LUOGHI = [(o['p'][0], o['p'][2], RAGGIO[o['m']] * o.get('k', 1), o['m'] not in ('lampione', 'paletto', 'staccionata', 'posta')) for o in OGG if RAGGIO[o['m']]]; LX = np.array([l[:3] for l in LUOGHI])
 def rumore(x, z, s=0): return .5 + .25 * np.sin(x * .11 + s + 1.7 * np.sin(z * .07 + s)) + .25 * np.sin(z * .13 - s * 1.3 + 1.3 * np.sin(x * .09 - s))
 SENT = W.sentieri(); TS = SENT[0].union(SENT[1]); shapely.prepare(TS); BORDI = {k: v.boundary for k, v in Te.L.items()}; SCA = shapely.union_all([W.rettangolo(s[:2], s[2], s[3] + 1.2, 5.6, 1.2) for s in Te.SC]); shapely.prepare(SCA)
@@ -50,6 +50,9 @@ def tutto(seme=7):
     platea = lambda x, z: math.hypot((x - 37.9) / 6.4, (z + 15.2) / 4.8) < 1
     for n in list(I):
         if not n.startswith('ciuffo'): I[n] = [v for v in I[n] if not platea(v[0], v[2])]
+    # davanti al cancello di chi gioca resta il vialetto: da lì si guarda la propria casa
+    for n in list(I):
+        if not n.startswith(('ciuffo', 'fiore')): I[n] = [v for v in I[n] if math.hypot(v[0] + 36.6, v[2] + 6.2) > 1.7]
     return {k: np.array(v, 'f4') for k, v in I.items() if v}
 def corpo_ombra(I, extra=None):
     """tutto ciò che fa ombra ambientale sul prato, in un'unica mesh leggera"""

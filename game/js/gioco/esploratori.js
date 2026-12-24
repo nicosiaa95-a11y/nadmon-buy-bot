@@ -10,7 +10,7 @@ import { Passante, porta } from './passante.js';
 import { libero } from './sedute.js';
 const RAD = Math.PI / 180, R = Math.random, cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, pesca = L => L[Math.floor(R() * L.length)];
 export const TETTO = { bassa: 5, media: 8, alta: 12 };
-const NOMI = ['Briciola', 'Zenzero', 'Nuvola', 'Ledger', 'Miele', 'Sirio', 'Timo', 'Perla', 'Astro', 'Pepe', 'Mirtillo', 'Cannella', 'Orsa', 'Quasar', 'Nocciola', 'Pulsar', 'Ambra', 'Brio', 'Cirro', 'Lince', 'Nox', 'Rubino', 'Satoshi', 'Merkle', 'Zenit', 'Eclisse', 'Tuono', 'Genesi', 'Polline', 'Bisbiglio', 'Zaffera', 'Titania', 'Lampo', 'Muschio', 'Ondina', 'Fiocco'];
+export const NOMI = ['Briciola', 'Zenzero', 'Nuvola', 'Ledger', 'Miele', 'Sirio', 'Timo', 'Perla', 'Astro', 'Pepe', 'Mirtillo', 'Cannella', 'Orsa', 'Quasar', 'Nocciola', 'Pulsar', 'Ambra', 'Brio', 'Cirro', 'Lince', 'Nox', 'Rubino', 'Satoshi', 'Merkle', 'Zenit', 'Eclisse', 'Tuono', 'Genesi', 'Polline', 'Bisbiglio', 'Zaffera', 'Titania', 'Lampo', 'Muschio', 'Ondina', 'Fiocco'];
 // dove si va: [x, z, gradi (null = come capita), che cosa si fa, dispersione in metri, quanti al massimo, condizione]
 const POSTI = [
   ['piazza', -22, 0, null, 'fontana', 3.5, 3], ['tabellone', -18.65, 4.65, 130, 'legge', .6, 2], ['panchina', -22, 4, null, 'panca', 22, 5], ['sartoria', -24.6, 12.6, 270, 'guarda', .8, 2], ['emporio', -24.0, 21.8, 270, 'guarda', .8, 2], ['colonia', -20.4, -9.0, 190, 'guarda', 1.2, 2],

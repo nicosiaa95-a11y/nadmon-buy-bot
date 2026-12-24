@@ -35,9 +35,9 @@ export function leggiPos(p, dentro) {
 
 // ---- casa: otto caratteri a mobile, al massimo mezzo kilobyte ------------------------------------------------------------------------------------
 const B = (n, k) => Math.round(n).toString(36).padStart(k, '0'), D = s => parseInt(s, 36);
-export const scriviCasa = c => '1' + B(c.misura, 1) + B(c.muro, 1) + B(c.pav, 1) + c.est.map(i => B(i + 1, 1)).join('') + c.mobili.map(m => B(IDS.indexOf(m[0]), 2) + B(cl(m[1] * 100 + 600, 0, 1200), 2) + B(cl(m[2] * 100 + 600, 0, 1200), 2) + B(m[3] & 7, 1) + B((m[4] & 15) + (m[5] ? 16 : 0), 1)).join('');
+export const scriviCasa = c => '1' + B(c.misura + 3 * (c.mod || 0), 1) + B(c.muro, 1) + B(c.pav, 1) + c.est.map(i => B(i + 1, 1)).join('') + c.mobili.map(m => B(IDS.indexOf(m[0]), 2) + B(cl(m[1] * 100 + 600, 0, 1200), 2) + B(cl(m[2] * 100 + 600, 0, 1200), 2) + B(m[3] & 7, 1) + B((m[4] & 15) + (m[5] ? 16 : 0), 1)).join('');
 export function leggiCasa(s) {
-  if (typeof s !== 'string' || !/^1[0-9a-z]{7}([0-9a-z]{8}){0,70}$/.test(s)) return null; const c = { misura: D(s[1]), muro: D(s[2]), pav: D(s[3]), est: [4, 5, 6, 7].map(i => D(s[i]) - 1), mobili: [], pub: 1 };
+  if (typeof s !== 'string' || !/^1[0-9a-z]{7}([0-9a-z]{8}){0,70}$/.test(s)) return null; const c = { misura: D(s[1]) % 3, mod: D(s[1]) / 3 | 0, muro: D(s[2]), pav: D(s[3]), est: [4, 5, 6, 7].map(i => D(s[i]) - 1), mobili: [], pub: 1 };
   for (let i = 8; i < s.length; i += 8) { const id = IDS[D(s.slice(i, i + 2))], t = D(s[i + 7]); if (id) c.mobili.push([id, (D(s.slice(i + 2, i + 4)) - 600) / 100, (D(s.slice(i + 4, i + 6)) - 600) / 100, D(s[i + 6]), t & 15, ...(t & 16 ? [1] : [])]); } return cleanHome(c);
 }
 /** il numero che cambia quando cambia la casa; '0' = chiusa alle visite */

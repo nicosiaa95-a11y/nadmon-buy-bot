@@ -19,12 +19,14 @@ export class Fisica {
   _seg(x0, z0, x1, z1, y0, y1, orlo = 0) { return this._in(this.urti, { c: 0, x: x0, z: z0, dx: x1 - x0, dz: z1 - z0, l: (x1 - x0) ** 2 + (z1 - z0) ** 2 || 1e-9, y0, y1, orlo }, Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)); }
   _piano(p, x, z, r) { p.o = !!p.o; return this._in(this.piani, p, x - r, z - r, x + r, z + r); }
   _oggetto(o, m, ap) {
-    if (!m) return; const k = o.k || 1, a = o.r * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), P = (x, z) => [o.p[0] + (x * c + z * s) * k, o.p[2] + (z * c - x * s) * k], y = o.p[1], h = m.h || [0, 2]; o.urti = [];
+    if (!m) return; const k = o.k || 1, a = o.r * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), P = (x, z) => [o.p[0] + (x * c + z * s) * k, o.p[2] + (z * c - x * s) * k], y = o.p[1], h = m.h || [0, 2]; o.urti = []; o.pedane = [];
     for (const [x0, z0, x1, z1] of m.s || []) { const A = P(x0, z0), B = P(x1, z1); o.urti.push(this._seg(...A, ...B, y + h[0] * k - .3, y + h[1] * k)); }
     for (const [x, z, r, y0, y1] of m.c || []) { const A = P(x, z); o.urti.push(this._cer(...A, r * k, y + y0 * k - .3, y + y1 * k)); }
-    for (const [x, z, r, q] of m.d || []) { const A = P(x, z); this._piano({ t: 1, x: A[0], z: A[1], r: r * k, y: y + q * k, su: o.m === 'palco' ? 2 : 3 }, ...A, r * k); }
+    for (const [x, z, r, q] of m.d || []) { const A = P(x, z); o.pedane.push(this._piano({ t: 1, x: A[0], z: A[1], r: r * k, y: y + q * k, su: o.m === 'palco' ? 2 : 3 }, ...A, r * k)); }
     if (m.p) { const [w, z0, z1, f, q] = m.p, A = P(0, (z0 + z1) / 2); this._piano({ t: 2, x: o.p[0], z: o.p[2], s, c, w, z0, z1, f, q, L: z1 - z0, y, su: o.m === 'ponte_pietra' ? 3 : 2 }, ...A, (z1 - z0) / 2 + 1); ap.push([o.p[0], o.p[2], s, c, w + .1, z0 - .9, z1 + .9]); }
   }
+  /** un edificio ha cambiato modello: i vecchi contorni si spengono, entrano i nuovi; quelli già visti si riaccendono */
+  cambia(o) { const st = o.fis ||= new Map(); for (const [, L] of st) for (const u of L) u.off = true; for (const u of [...(o.urti || []), ...(o.pedane || [])]) u.off = true; if (o.fm) st.set(o.fm, [...o.urti, ...o.pedane]); o.fm = o.m; const L = st.get(o.m); if (L) { for (const u of L) u.off = false; o.urti = L.filter(u => u.c !== undefined); o.pedane = L.filter(u => u.c === undefined); } else this._oggetto(o, this.J.modelli[o.m], []); }
   /** prato o fondo, senza ponti e scale */
   terreno(x, z) {
     const n = this.n, u = Math.floor((x + LATO / 2) * 4), v = Math.floor((z + LATO / 2) * 4); if (u < 1 || v < 1 || u >= n - 1 || v >= n - 1) return 99; const l = this.lv[v * n + u]; if (l) { this.quale = 0; return H[l]; }

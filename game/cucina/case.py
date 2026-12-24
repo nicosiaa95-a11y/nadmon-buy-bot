@@ -95,6 +95,90 @@ def casa(tipo=0, W=5.0, D=4.3, Hm=2.05, Ht=1.95):
         for a in (-48, 48, 128, -128): f = finestra(.36, vaso=abs(a) < 90, seme=200 + a); P.append(f.tr(0, 1.32, R - .02).rot('y', a))
     P.append(camino(1.15 if tipo < 2 else .9).tr(-W * .26, Hm + (.55 if tipo < 2 else .95), -D * .20))
     la = lanterna(); P.append(tubo([(0, 0, 0), (0, .05, .16), (0, .02, .30)], .022, 6).col('#5b4a86').mat(METALLO).tr(.78, 1.78, zf - .02)); P.append(la.tr(.78, 1.80, zf + .28)); m = unisci(P); LUCI[f'casa{tipo}'] = [(.78, 1.6, zf + .3, 4.2, (1, .74, .40), .8), (0, 1.2, zf + .9, 3.2, (1, .78, .48), .45)]; return ao(m, 3.0, 48, passo=.03, mxs=3, forza=.80, liscio=1)
+def ingranaggio(R=.36, denti=10, h=.07, foro=.42, col=OTTONE):
+    """ruota dentata piatta, guarda +z"""
+    a = []; q = math.pi / denti
+    for i in range(denti): b = 2 * q * i; a += [(R * .84 * math.cos(b - q * .62), R * .84 * math.sin(b - q * .62)), (R * math.cos(b - q * .34), R * math.sin(b - q * .34)), (R * math.cos(b + q * .34), R * math.sin(b + q * .34)), (R * .84 * math.cos(b + q * .62), R * .84 * math.sin(b + q * .62))]
+    P = [lastra(np.array(a), h, 0, buchi=[arco(R * foro * 1.32, 0, 360, 14)[:-1]], retro=False), tornio([(R * .22, .0), (R * .22, h * 1.1), (R * .14, h * 1.35), (0, h * 1.4)], 9, 30).rot('x', 90)]
+    for i in range(4): P.append(scatola(R * .13, R * 1.02, h * .7, 0).tr(0, -R * .51, h * .5).rot('z', 45 * i))
+    return unisci(P).col(col).mat(METALLO).lucido(.6)
+def cono_tegole(r, y0, h, righe, seme=5, gobba=.16, fuori=.0):
+    """tetto a cono appena incavato, come un cappello: falda liscia sotto e tegole a lingua sopra; origine in basso"""
+    prof = lambda t: (r * (1 - t) ** 1.0 - gobba * r * math.sin(math.pi * t) * (1 - t * .35), y0 + h * t); Q = np.array([prof(t) for t in np.linspace(0, .985, 14)]); P = [slot(tornio(Q, 36, 60), 2, .42).mat(TEGOLE, 1.), slot(tornio(raccorda([(r - .42, y0 + .02), (r + .02, y0 - .13), (r + .07, y0 - .06), (r - .02, y0 + .05)], .02, 2), 36, 40), 2, .40).mat(LEGNO, .8)]; rng = np.random.default_rng(seme)
+    for k in range(righe):
+        t = 1 - (k + 1.0) / (righe + .15); a, b = prof(max(t, 0)), prof(min(t + 1.35 / righe, .985)); n = max(6, int(round(2 * math.pi * (a[0] + .05) / .50))); inc = math.degrees(math.atan2(b[1] - a[1], a[0] - b[0])); l = math.hypot(b[1] - a[1], a[0] - b[0]); T0 = tegola(2 * math.pi * (a[0] + .06) / n * .99, l * 1.06, .05)
+        for i in range(n): g = T0.copia(); g.rot('x', inc - 3).tr(0, b[1] + .045, b[0]).rot('y', 360 / n * (i + .5 * (k % 2))); g.c *= 1 + rng.normal(0, .045); g.s[:] = 2; P.append(g.mat(TEGOLE))
+    return unisci(P)
+def quadrante(r=.70):
+    """orologio grande: quadrante caldo acceso, ghiera d'ottone, dodici segni, due lancette e due orecchie; guarda +z"""
+    P = [tornio([(r + .14, 0), (r + .15, .10), (r + .05, .15), (r - .01, .10)], 32, 34).rot('x', 90).col(OTTONE).mat(METALLO).lucido(.62), lastra(arco(r, 0, 360, 32)[:-1], .07, 0, retro=False).col('#fff0cf', '#fffaf0').luce(.42).mat(PIENO), anello(r * .60, .012, 24, 3, (0, 0, .075)).col('#b98b45')]
+    for i in range(12): g = i % 3 == 0; P.append(scatola(.055 if g else .030, .17 if g else .10, .022, 0).tr(0, r - (.21 if g else .16), .075).rot('z', 30 * i).col('#4a2f77' if g else '#7a5a9c'))
+    for w, l, g, z in ((.075, r * .52, -62, .095), (.052, r * .78, 58, .115)): q = np.array([(-w * .5, -r * .12), (w * .5, -r * .12), (w * .62, l * .55), (0, l), (-w * .62, l * .55)]); P.append(lastra(q, .02, .004).tr(0, 0, z).rot('z', g).col('#3a235f').mat(METALLO).lucido(.3))
+    P.append(sfera(.062, 12, .05).tr(0, 0, .135).col(OTTONE).mat(METALLO).lucido(.8)); return unisci(P)
+def torre():
+    """casa3: la torre dell'orologio. Un corpo basso di traverso e, davanti, la torre con la porta, il grande orologio e il cappello di tegole"""
+    P = []; W, D, Hm = 5.0, 3.05, 2.15; zb = -.62; zf = 2.15; L = 2.46; zt = zf - L / 2
+    # corpo basso: colmo di traverso, timpani ai lati
+    so = .36; Ht = 1.72; pr = np.array([(t * (D / 2 + so), Hm + Ht * (1 - t) ** 1.15 - .12 * ss(.7, 1, t)) for t in np.linspace(0, 1, 9)]); half = D / 2; yh = np.interp(half, pr[:, 0], pr[:, 1]) - .06; top = [(z, y - .05) for z, y in pr if z < half - .02]; sez = np.array([(half, .12), (half, yh)] + top[::-1] + [(-z, y) for z, y in top[1:]] + [(-half, yh), (-half, .12)]); P.append(slot(lastra(sez, W - .1, .10, liscio=28, seg=2).tr(0, 0, -(W - .1) / 2).rot('y', 90), 1, .5).mat(INTONACO, 1.6).tr(0, 0, zb))
+    est = pr; n2 = normali_prof(est); an = np.r_[est, (est - n2 * .16)[::-1]]
+    for s in (1, -1): P.append(slot(lastra(an * [s, 1], W + .60, .05, liscio=40, seg=1).tr(0, 0, -(W + .60) / 2).rot('y', 90), 2, .42).mat(LEGNO, .8).tr(0, 0, zb))
+    for s in (0, 180): P.append(falda(pr, -(W + .5) / 2, (W + .5) / 2, 5, .50, 13 + s, .02).rot('y', s).tr(0, 0, zb))
+    P.append(slot(unisci([scatola(.62, .19, .38, .08, 0).tr(x, pr[0][1] - .05, zb) for x in np.linspace(-(W + .02) / 2 + .27, (W + .02) / 2 - .27, 9)]), 2, .47).mat(TEGOLE, 1.))
+    for s in (-1, 1): # punte d'ottone sui timpani e finestrella tonda di lato
+        P.append(tornio([(0, 0), (.07, .02), (.045, .10), (.08, .17), (.05, .25), (.018, .42), (0, .50)], 10, 40).tr(s * (W + .3) / 2, pr[0][1] + .06, zb).col(OTTONE).mat(METALLO).lucido(.6)); P.append(finestra(.28).rot('y', s * 90).tr(s * (W / 2 - .02), Hm + .52, zb)); P.append(finestra(0, 'arco', .74, .96).rot('y', s * 90).tr(s * (W / 2 - .02), 1.24, zb))
+    P.append(scatola(W + .20, .34, D + .20, .08, 1).tr(0, -.12, zb).col(PIETRA1, PIETRA2).mat(ROCCIA, 1.6))
+    zc = zb + D / 2
+    for s in (-1, 1): P.append(finestra(0, 'arco', .66, .94, True, 15 + s).tr(s * 1.90, 1.20, zc))
+    # torre: pianta quadrata dagli angoli tondi, fascia, piano dell'orologio, cornicione
+    pi = lambda k, r=.40: rett(L + k, L + k, r + k / 2, 5); st = lambda p, y0, y1, b=.05, seg=1: lastra(p, y1 - y0, b, seg=seg).rot('x', -90).tr(0, y0, zt)
+    P.append(slot(st(pi(0), .10, 4.70), 1, .5).mat(INTONACO, 1.6)); P.append(st(pi(.20), -.12, .24, .07).col(PIETRA1, PIETRA2).mat(ROCCIA, 1.6)); P.append(slot(st(pi(.16), 2.20, 2.38, .05), 3, .47).mat(LEGNO, .6)); P.append(st(pi(.21), 2.27, 2.31, .012).col(OTTONE).mat(METALLO).lucido(.5))
+    P.append(slot(st(pi(.18), 4.42, 4.58, .05), 3, .47).mat(LEGNO, .6)); P.append(slot(st(pi(.42), 4.58, 4.76, .06, 2), 3, .52).mat(LEGNO, .6)); P.append(st(pi(.45), 4.66, 4.70, .012).col(OTTONE).mat(METALLO).lucido(.5))
+    for sx in (-1, 1): # lesene agli angoli davanti e mensole sotto il cornicione
+        P.append(slot(scatola(.15, 2.06, .09, .03).tr(sx * (L / 2 - .47), 2.38, zf - .015), 3, .50).mat(LEGNO, .6))
+        for x in (.32, .86): P.append(slot(lastra(np.array([(0, 0), (.22, 0), (.20, -.09), (.08, -.17), (.04, -.30), (0, -.32)]), .09, .02).tr(0, 0, -.045).rot('y', -90).tr(sx * x, 4.58, zf - .01), 3, .44).mat(LEGNO, .6))
+    P.append(quadrante(.66).tr(0, 3.38, zf + .0)); 
+    for s in (-1, 1): o = orecchio(.46, .44, .20).semplifica(.62, .012, .3); o.rot('z', -s * 34).tr(s * .46, 4.02, zf + .09); P.append(o)
+    P.append(ingranaggio(.30, 10).rot('z', 9).tr(.63, 2.66, zf + .015)); P.append(ingranaggio(.19, 8, .06).tr(.985, 2.93, zf + .012)); P.append(ingranaggio(.21, 8, .06).rot('z', 12).tr(-.70, 2.60, zf + .012))
+    for s in (-1, 1): P.append(finestra(0, 'arco', .62, .98).rot('y', s * 90).tr(s * (L / 2 - .015), 3.42, zt)); P.append(finestra(.24).rot('y', s * 90).tr(s * (L / 2 - .02), 1.42, zf - .62))
+    P.append(cono_tegole(1.82, 4.86, 2.30, 6, 5).tr(0, 0, zt)); y = 7.10
+    P.append(tornio([(.25, y - .26), (.24, y - .06), (.10, y + .02), (.15, y + .11), (.09, y + .20), (.03, y + .26), (.025, y + .62), (0, y + .64)], 14, 40).tr(0, 0, zt).col(OTTONE).mat(METALLO).lucido(.62))
+    lu = np.r_[arco(.25, 40, 320, 18), arco(.19, 306, 54, 14, (.10, 0))]; P.append(lastra(lu, .05, .012).tr(0, 0, -.025).rot('z', 18).tr(-.02, y + .80, zt).col('#ffd98a').luce(.35).mat(METALLO).lucido(.6))
+    for a in (0, 90, -90): # abbaini sul cappello
+        d = unisci([slot(lastra(portale(.50, .56, 7), .42, .03), 1, .5).mat(INTONACO, 1.2), lastra(portale(.32, .40, 7), .03, 0).tr(0, .06, .42).col(AMBRA).luce(1.).lucido(.8), slot(bordo_arco(.35, .43, .035, 6, 8).tr(0, .06, .44), 3).mat(LEGNO, .5), slot(lastra(np.r_[arco(.36, -14, 194, 10, (0, .31)), arco(.28, 194, -14, 10, (0, .31))], .50, .02).tr(0, 0, 0), 2, .46).mat(TEGOLE, 1.)]); P.append(d.tr(0, 5.20, .84).rot('y', a).tr(0, 0, zt))
+    P.append(lastra(arco(.95, 180, 360, 12) * [1, .80], .16, .05).rot('x', -90).tr(0, 0, zf + .04).col(PIETRA2).mat(ROCCIA, 1.4)); P.append(porta().tr(0, .16, zf - .02))
+    te = lastra(np.r_[arco(.86, 8, 172, 12, (0, -.18)), arco(.70, 172, 8, 12, (0, -.18))], .50, .03).tr(0, 1.36, zf - .02); P.append(slot(te, 2, .46).mat(TEGOLE, 1.)) # pensilina tonda sulla porta
+    P.append(camino(1.35).tr(-W * .34, Hm + .75, zb - .42)); P.append(tubo([(0, 0, 0), (0, .05, .16), (0, .02, .30)], .022, 6).col('#5b4a86').mat(METALLO).tr(.93, 1.86, zf - .03)); P.append(lanterna().tr(.93, 1.88, zf + .27))
+    LUCI['casa3'] = [(.93, 1.65, zf + .3, 4.2, (1, .74, .40), .8), (0, 1.2, zf + .9, 3.4, (1, .78, .48), .45), (0, 3.0, zf + .8, 3.6, (1, .84, .60), .30)]; return ao(unisci(P), 3.0, 48, passo=.03, mxs=3, forza=.80, liscio=1)
+def razzo():
+    """casa4: il razzo per la Luna. Corpo tondo con oblò, muso colorato con le orecchie, quattro pinne, piazzola di lancio"""
+    P = []; zf = 2.15; corpo = curva([(1.02, .42), (1.50, .86), (1.84, 1.55), (1.97, 2.35), (1.90, 3.15), (1.66, 3.92), (1.45, 4.36)], 5); R = lambda y: float(np.interp(y, corpo[:, 1], corpo[:, 0])); PN = lambda y: float(np.degrees(np.arctan2(R(y - .05) - R(y + .05), .10)))
+    # piazzola, ugello con bagliore
+    P.append(tornio(raccorda([(2.62, -.16), (2.62, .06), (2.50, .16), (2.0, .16), (0, .16)], [0, .05, .06, 0, 0], 2), 44, 30).col(PIETRA1, PIETRA2, (-.2, .2)).mat(ROCCIA, 1.6)); P.append(tornio([(2.36, .15), (2.33, .20), (2.17, .20), (2.14, .15)], 44, 30).col('#ffd58a').luce(.9)); P.append(tornio([(1.06, .16), (.90, .24), (.80, .44), (1.0, .60)], 28, 40).col('#5b4a86', '#8a7cc4').mat(METALLO).lucido(.4)); P.append(tornio([(1.18, .15), (1.16, .23), (1.02, .27)], 28, 40).col('#ffb95c').luce(1.))
+    P.append(slot(tornio(corpo, 40, 60), 1, .5).mat(PIENO).lucido(.46)); [P.append(slot(tornio([(R(y) - .01, y - .022), (R(y) + .012, y), (R(y) - .01, y + .022)], 40, 60), 1, .37)) for y in (1.36,)]; mu = curva([(1.50, 4.30), (1.24, 4.82), (.86, 5.42), (.46, 5.92), (.0, 6.20)], 5); P.append(slot(tornio(mu, 40, 60), 2, .5).mat(PIENO).lucido(.52)); P.append(slot(tornio([(.985, 5.21), (1.0, 5.235), (.955, 5.26)], 36, 60), 2, .38))
+    for y, s in ((4.33, .075), (.80, .055)): P.append(tornio(raccorda([(R(y) - .02, y - .09), (R(y) + s, y - .07), (R(y) + s, y + .07), (R(y) - .04, y + .09)], .03, 2), 40, 30).col(OTTONE).mat(METALLO).lucido(.62))
+    fa = [(R(y) + .018, y) for y in np.linspace(3.80, 4.08, 5)]; P.append(slot(tornio([(R(3.80) - .02, 3.79)] + fa + [(R(4.08) - .02, 4.09)], 40, 50), 4, .5).mat(PIENO).lucido(.5))
+    for i in range(16): a = 22.5 * i + 11.25; P.append(sfera(.044, 6, .036).tr(0, 4.33, R(4.33) + .085).rot('y', a).col('#ffe6ac').mat(METALLO).lucido(.7))
+    # pinne
+    for a in (45, 135, 225, 315):
+        q = np.r_[curva([(1.42, 2.50), (1.98, 2.24), (2.46, 1.50), (2.72, .62), (2.78, .14)], 4), [(2.34, .14)], curva([(2.20, .52), (1.86, .92), (1.30, 1.02)], 4)]; f = lastra(q, .24, .08, seg=2, liscio=50).tr(0, 0, -.12).rot('y', -90); P.append(slot(f, 2, .5).mat(PIENO).lucido(.50).rot('y', a)); P.append(sfera(.17, 12, .10).tr(0, .16, 2.55).rot('y', a).col(OTTONE).mat(METALLO).lucido(.6))
+    # oblò con ghiera e bulloni
+    def oblo(r, y, a):
+        F = [lastra(arco(r, 0, 360, 24)[:-1], .05, 0).col(AMBRA).luce(1.).lucido(.8), slot(tornio([(r - .01, .02), (r + .02, .10), (r + .10, .12), (r + .15, .05), (r + .14, -.12)][::-1], 28, 36).rot('x', 90), 3, .5).mat(METALLO, 1.).lucido(.4)]
+        for k in range(6): F.append(sfera(.034, 5, .028).tr(0, r + .075, .116).rot('z', 60 * k + 30).col(OTTONE).mat(METALLO).lucido(.7))
+        F.append(slot(scatola(.04, r * 1.9, .04, .012).tr(0, -r * .95, .05), 3).mat(METALLO)); F.append(slot(scatola(r * 1.9, .04, .04, .012).tr(0, 0, .05), 3).mat(METALLO)); return unisci(F).rot('x', -PN(y) * .9).tr(0, y, R(y) - .02).rot('y', a)
+    P.append(oblo(.42, 2.86, 0)); [P.append(oblo(.38, 1.94, a)) for a in (64, -64, 117, -117, 180)]
+    # portello: bussola sporgente con la porta
+    b = lastra(portale(1.46, 2.02, 14), 1.05, .08, seg=2).tr(0, .10, zf - 1.05); P.append(slot(b, 1, .5).mat(PIENO).lucido(.40)); P.append(bordo_arco(1.40, 1.98, .05, 6, 14).tr(0, .12, zf + .0).col(OTTONE).mat(METALLO).lucido(.6)); P.append(porta().tr(0, .16, zf - .02))
+    for s in (-1, 1): P.append(orecchio(.98, .94, .42).semplifica(.6, .02, .3).rot('z', -s * 30).tr(s * 1.03, 4.72, .22))
+    # in cima la falce di luna, sui fianchi le candele del grafico: salgono sempre verso destra di chi guarda
+    P.append(tornio([(.10, 6.08), (.12, 6.18), (.05, 6.24), (.025, 6.30), (.025, 6.52), (0, 6.54)], 12, 40).col(OTTONE).mat(METALLO).lucido(.6)); lu = np.r_[arco(.30, 40, 320, 18), arco(.23, 306, 54, 14, (.12, 0))]; P.append(lastra(lu, .06, .014).tr(0, 0, -.03).rot('z', 18).tr(-.02, 6.78, 0).col('#ffd98a').luce(.45).mat(METALLO).lucido(.6))
+    C = [(0, .24), (.16, .44), (.40, .20), (.26, .60), (.54, .36), (.42, .74), (.68, .52), (.58, 1.0)]
+    for s in (1, -1):
+        for i, (o, c) in enumerate(C):
+            a = math.radians(s * (37 + 14.4 * (i if s > 0 else 7 - i))); y0, y1 = 2.60 + min(o, c), 2.60 + max(o, c); su = c > o; ym = (y0 + y1) / 2; g = slot(unisci([scatola(.25, y1 - y0, .085, .025).tr(0, y0, 0), scatola(.050, y1 - y0 + .22, .045, 0).tr(0, y0 - .11, 0)]), 4 if su else 3, .5).mat(PIENO).lucido(.45); P.append(g.tr(0, -ym, 0).rot('x', -PN(ym)).tr(0, ym, R(ym) + .004).rot('y', math.degrees(a)))
+    for i in range(3): P.append(lastra(arco(1.12 - .20 * i, 180, 360, 12) * [1, .62], .10, .03).rot('x', -90).tr(0, .0 + .05 * i, zf + .02).col(PIETRA2).mat(ROCCIA, 1.4))
+    P.append(tubo([(0, 0, 0), (0, .05, .14), (0, .02, .26)], .022, 6).col('#5b4a86').mat(METALLO).tr(.86, 1.86, zf - .22)); P.append(lanterna().tr(.86, 1.88, zf + .02))
+    LUCI['casa4'] = [(.86, 1.65, zf + .15, 4.2, (1, .74, .40), .8), (0, 1.2, zf + .9, 3.2, (1, .78, .48), .45)] + [(math.sin(a) * 2.3, .5, math.cos(a) * 2.3, 2.6, (1, .76, .42), .35) for a in np.radians((90, 180, 270))]; return ao(unisci(P), 3.0, 48, passo=.03, mxs=3, forza=.80, liscio=1)
 def normali_prof(P): t = norm(np.gradient(np.asarray(P, 'f8'), axis=0)); n = np.c_[-t[:, 1], t[:, 0]]; return np.where(n[:, 1:] < 0, -n, n)
 def stendardo(h=2.1, w=.72, asta=True):
     """stendardo viola con il muso di gatto e la mezzaluna (disegno nostro); origine in alto al centro, guarda +z"""
@@ -317,15 +401,20 @@ def cassetta_posta():
     b = lastra(portale(.34, .36, 8), .46, .03, seg=2).tr(0, .82, -.23); P = [slot(b, 4, .5).mat(METALLO).lucido(.4), tornio([(.05, 0), (.045, .84)], 8).col('#8a624f', '#b98a6c').mat(CORTECCIA, .8), lastra(portale(.27, .28, 8), .015, 0).tr(0, .85, .232).col('#fff4e0'), scatola(.025, .26, .05, .01).tr(.20, .95, .05).col('#ff6fa5')]; return ao(unisci(P), .6, 32, passo=.004, mxs=2)
 def stendardo_palo(): P = [tornio(raccorda([(.13, 0), (.13, .10), (.06, .18), (.05, 3.5), (.09, 3.55), (0, 3.68)], .02, 2), 10, 30).col('#5b4a86', '#8f7fcf').mat(METALLO).lucido(.3), stendardo(1.9, .72).tr(0, 3.30, .10), tubo([(0, 3.33, 0), (0, 3.33, .10)], .025, 5).col(OTTONE)]; return ao(unisci(P), 1.2, 32, passo=.01, mxs=2)
 def tutti():
-    return dict(casa0=lambda: casa(0), casa1=lambda: casa(1), casa2=lambda: casa(2), cupola=cupola, osservatorio=osservatorio, sartoria=lambda: bottega(0), emporio=lambda: bottega(1), lampione=lampione, paletto=paletto_luce, panchina=panchina, staccionata=staccionata, ponte=ponte_corda, ponte_pietra=ponte_pietra, molo=molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=fontana, bacheca=bacheca, palco=palco, soglia=soglia, capsula=capsula, cartello=cartello, posta=cassetta_posta, stendardo=stendardo_palo, cassa=lambda: ao(cassa(), .6, 32), barile=lambda: ao(barile(), .6, 32))
-GRANDI = ('casa0', 'casa1', 'casa2', 'cupola', 'osservatorio', 'sartoria', 'emporio', 'arco', 'ponte', 'ponte_pietra', 'molo', 'palco', 'soglia', 'capsula')
+    return dict(casa0=lambda: casa(0), casa1=lambda: casa(1), casa2=lambda: casa(2), casa3=torre, casa4=razzo, cupola=cupola, osservatorio=osservatorio, sartoria=lambda: bottega(0), emporio=lambda: bottega(1), lampione=lampione, paletto=paletto_luce, panchina=panchina, staccionata=staccionata, ponte=ponte_corda, ponte_pietra=ponte_pietra, molo=molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=fontana, bacheca=bacheca, palco=palco, soglia=soglia, capsula=capsula, cartello=cartello, posta=cassetta_posta, stendardo=stendardo_palo, cassa=lambda: ao(cassa(), .6, 32), barile=lambda: ao(barile(), .6, 32))
+GRANDI = ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'cupola', 'osservatorio', 'sartoria', 'emporio', 'arco', 'ponte', 'ponte_pietra', 'molo', 'palco', 'soglia', 'capsula')
 def dentro(m, d=.045): m.p = m.p - m.n * d; return m # la sagoma d'ombra sta appena sotto la superficie vera
+def senza(m, d):
+    """toglie i pezzi staccati più piccoli di d metri: da lontano non si vedono"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
+    _, q = np.unique(np.round(m.p, 4), axis=0, return_inverse=True); q = q.ravel(); t = q[m.t]; n = q.max() + 1; e = np.r_[t[:, :2], t[:, 1:]]; _, g = cc(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), False); g = g[q]; k = g.max() + 1; lo = np.full((k, 3), 9e9); hi = -lo; np.minimum.at(lo, g, m.p); np.maximum.at(hi, g, m.p); return pezzo(m, (np.linalg.norm(hi - lo, axis=1) > d)[g[m.t[:, 0]]])
 def kit(P, solo=None):
     import time
     for n, f in tutti().items():
         if solo and n not in solo: continue
         t = time.time(); m = f(); L = [m]; 
-        if len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
+        if n in ('casa3', 'casa4'): L += [senza(m, .13).semplifica(.27, .045, .22), senza(m, .42).semplifica(.10, .20, .06), dentro(senza(m, .5).grezzo(700))]
+        elif len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
         elif len(m.t) > 180: L += [m.copia().semplifica(.35, .10, .10), m.copia().grezzo(70)]
         # l'ultimo livello serve solo per le ombre
         P.mesh(n, *L, om=len(L) - 1); print(f'{n:14s} {[len(x.t) for x in L]}  {time.time() - t:.1f}s', flush=True)

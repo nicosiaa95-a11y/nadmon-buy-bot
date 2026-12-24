@@ -158,7 +158,7 @@ const comune = {
 };
 const stacca = api => { api.ferma?.(); ui.canvasDown = ui.canvasMove = ui.canvasUp = null; G.primoPiano = null; };
 /** args: {nuovo, avanti()} */
-ui.panels.creatore = { ...comune, make: api => atelier(api, 'Il tuo personaggio'), back: () => true, done(api) { stacca(api); G.s.look = { ...api.L }; G.vill.pl.g.vesti({ ...G.s.look }); } };
+ui.panels.creatore = { ...comune, make(api) { const el = atelier(api, 'Il tuo personaggio'); el.classList.add('nuovo'); el.querySelector('header .dx').append(h('button.x', { 'aria-label': 'Torna al titolo', title: 'Torna al titolo', onclick: () => api.args.indietro() }, icon('x', 20))); return el; }, back(api) { api.args.indietro(); return true; }, done(api) { stacca(api); G.s.look = { ...api.L }; G.vill.pl.g.vesti({ ...G.s.look }); } };
 ui.panels.vestiario = {
   ...comune, make: api => atelier(api, 'Specchio'),
   se() { if (G.vill.pl.nuota) return { t: 'Prima esci dall’acqua', s: 'Poi potrai cambiarti.', ic: 'wave' }; if (G.partita?.gara.viva) return { t: 'Adesso stai correndo', s: 'Ti cambi dopo il traguardo.', ic: 'clock' }; },
