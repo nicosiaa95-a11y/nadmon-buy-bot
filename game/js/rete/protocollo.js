@@ -44,6 +44,12 @@ export function leggiCasa(s) {
 export const siglaCasa = s => (hashStr(s) || 1).toString(36);
 export const lookCorto = codice;
 
+// ---- bacheca: [conto X oppure '', giorni di fila, numero del post, …] dal più recente. Il link lo costruisce il gioco, quindi da fuori entrano solo un nome di conto e delle cifre --------------
+export const CONTO_X = /^[A-Za-z0-9_]{1,15}$/, POST_X = /^\d{15,20}$/;
+export function leggiPost(v, max = 7) {
+  if (!Array.isArray(v) || v.length < 3 || v.length > 2 + max || typeof v[0] !== 'string' || !(v[0] === '' || CONTO_X.test(v[0])) || !intero(v[1], 0, 9999)) return null; const post = v.slice(2); return post.every(p => typeof p === 'string' && POST_X.test(p)) ? { conto: v[0], serie: v[1], post } : null;
+}
+
 const LUOGO = /^(m|c:[a-z0-9]{4,12}|p:[a-z]{2,16})$/, SEQ = 1e9, vuoto = [];
 const coppia = (v, max) => Array.isArray(v) && intero(v[0], 0, max) && intero(v[1], 1, SEQ) ? v : null;
 /** presenza grezza di un altro → dati controllati, oppure null se non è (ancora) nel gioco. era = lettura di prima: le parti rimaste uguali si riusano */
@@ -52,5 +58,5 @@ export function leggi(r, era = null) {
   const p = era && r.p === g.p && r.d === g.d ? era.p : leggiPos(r.p, luogo !== 'm'); if (!p) return null; const o = { g: r, id, luogo, p };
   o.nome = era && r.n === g.n ? era.nome : nomePulito(typeof r.n === 'string' ? r.n.slice(0, 80) : '') || 'Ospite'; o.lk = typeof r.l === 'string' && r.l[0] === 'P' && r.l.length <= 400 ? r.l : ''; o.look = era && era.lk === o.lk ? era.look : daCodice(o.lk);
   o.umore = intero(r.u, 0, UMORI.length - 1) ? UMORI[r.u] : 'calmo'; o.fa = intero(r.a, 0, FA.length - 1) ? r.a : 0; o.casa = typeof r.o === 'string' && /^[0-9a-z]{1,7}$/.test(r.o) ? r.o : '0';
-  o.e = coppia(r.e, EMO.length - 1); o.durata = o.e && intero(r.e[2], 1, 99) ? r.e[2] / 10 : 2.4; o.f = coppia(r.f, FRASI.length - 1); o.r = Array.isArray(r.r) && typeof r.r[0] === 'string' && r.r[0].length < 40 && intero(r.r[1], 1, 3) && intero(r.r[2], 1, SEQ) ? r.r : null; o.h = typeof r.h === 'string' && r.h.length <= 600 ? r.h : null; return o;
+  o.e = coppia(r.e, EMO.length - 1); o.durata = o.e && intero(r.e[2], 1, 99) ? r.e[2] / 10 : 2.4; o.f = coppia(r.f, FRASI.length - 1); o.r = Array.isArray(r.r) && typeof r.r[0] === 'string' && r.r[0].length < 40 && intero(r.r[1], 1, 3) && intero(r.r[2], 1, SEQ) ? r.r : null; o.h = typeof r.h === 'string' && r.h.length <= 600 ? r.h : null; o.x = era && r.x === g.x ? era.x : leggiPost(r.x, 3); return o;
 }

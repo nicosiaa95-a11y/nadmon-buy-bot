@@ -2,8 +2,9 @@
 // Il gioco apre soltanto la finestra di scrittura di X: chi gioca pubblica se vuole, poi incolla il link e ci mette la ceralacca.
 import { h, icon, ui, sheet, tabs } from './ui.js';
 import { gemme } from './pannelli.js';
+import { affissi, sportello, mostraIlMio } from './bacheca.js';
 import { G, save } from '../state.js';
-import { emit } from '../core/util.js';
+import { emit, on } from '../core/util.js';
 import { MISSIONI, CONTO, FINE, MINIMO, oggi, fatta, fra, serie, extra, leggiLink, compi, scrivi, conta, tema, sue, bozza, intero, versoPost } from '../gioco/missioni.js';
 
 export const fuori = (cls, href, ic, t, a = {}) => h('a' + cls, { href, target: '_blank', rel: 'noopener', ...a }, icon(ic, 20), h('span', t));
@@ -11,13 +12,13 @@ const valore = (n, t = 'cristalli') => h('div.francobollo', { role: 'img', 'aria
 
 /** il link del post e la ceralacca: controlla la forma, segna la missione e chiama dopo(cristalli) quando il timbro è asciutto */
 export function prova(id, dopo, nota0 = 'Lo trovi su X, nel menu Condividi del post: «Copia link».', segno = 'x.com/nome/status/…') {
-  const n = 'nota-' + id, nota = h('small', { id: n, role: 'status' }, nota0); let fatto = 0;
+  const n = 'nota-' + id, nota = h('small', { id: n, role: 'status' }, nota0), legge = () => leggiLink(campo.value, MISSIONI[id].ogni > 1 ? 8 : 2); let fatto = 0;
   const dice = (t, male) => { nota.textContent = t || nota0; nota.classList.toggle('male', !!male); campo.classList.toggle('male', !!male); campo.setAttribute('aria-invalid', String(!!male)); };
   const campo = h('input', { type: 'text', inputmode: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done', placeholder: segno, 'aria-label': 'Link del tuo post', 'aria-describedby': n,
-    oninput: () => { const r = leggiLink(campo.value), lungo = campo.value.trim().length > 24; dice(r.err && lungo ? r.err : '', r.err && lungo); timbro.classList.toggle('pronto', !r.err); }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); timbra(); } } });
+    oninput: () => { const r = legge(), lungo = campo.value.trim().length > 24; dice(r.err && lungo ? r.err : '', r.err && lungo); timbro.classList.toggle('pronto', !r.err); }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); timbra(); } } });
   const timbro = h('button.sigillo', { onclick: () => timbra() }, h('i'), h('span', 'Timbra'));
   function timbra() {
-    if (fatto) return; const r = leggiLink(campo.value); if (r.err) { dice(campo.value.trim() ? r.err : 'Prima incolla qui il link del post che hai pubblicato.', 1); campo.focus(); emit('ui', 'back'); return; }
+    if (fatto) return; const r = legge(); if (r.err) { dice(campo.value.trim() ? r.err : 'Prima incolla qui il link del post che hai pubblicato.', 1); campo.focus(); emit('ui', 'back'); return; }
     const g = compi(id, r); if (!g) return; fatto = 1; dice(''); campo.disabled = true; timbro.classList.add('giu'); setTimeout(() => dopo(g), 900);
   }
   return { el: h('div.prova', h('div', campo, nota), timbro), campo };
@@ -33,7 +34,7 @@ const patti = () => h('p.patti', 'Scrivi quello che pensi davvero e, se possiedi
 
 /** la lettera ancora da scrivere */
 function daScrivere(api, ridisegna) {
-  const b = bozza(), T = tema(), foglio = h('textarea', { rows: 5, maxLength: 900, 'aria-label': 'Testo del post', spellcheck: 'true', oninput: () => { b.t = foglio.value; agg(); } }), n = h('span.battute', { 'aria-live': 'off' }), nota = h('small', { id: 'nota-testo', role: 'status' });
+  const b = bozza(), titolo = h('h3', tema()[0]), foglio = h('textarea', { rows: 5, maxLength: 900, 'aria-label': 'Testo del post', spellcheck: 'true', oninput: () => { b.t = foglio.value; agg(); } }), n = h('span.battute', { 'aria-live': 'off' }), nota = h('small', { id: 'nota-testo', role: 'status' });
   const vai = fuori('.btn.pri', '', 'penna', 'Scrivi su X', { 'aria-describedby': 'nota-testo', onclick: e => { if (!vai.href) { e.preventDefault(); foglio.focus(); foglio.selectionStart = foglio.value.length; emit('ui', 'back'); return; } b.via = 1; agg(); save(true); } }), altro = h('button.btn', { onclick: () => { const L = tema()[1], a = L.find(q => b.t.startsWith(q)) || ''; b.i = (b.i + 1) % L.length; b.t = foglio.value = L[b.i] + b.t.slice(a.length); agg(); foglio.focus({ preventScroll: true }); foglio.selectionStart = foglio.value.length; emit('ui', 'tab'); } }, icon('rifai', 20), 'Un altro inizio');
   const code = FINE.map(([t, d], i) => { const c = h('button.coda', { 'aria-pressed': 'false', title: d, onclick: () => { b.fine ^= 1 << i; agg(); emit('ui', 'tab'); } }, t.replace('https://', '')); return c; }), p = prova('post', g => ridisegna(g));
   function agg() {
@@ -42,13 +43,15 @@ function daScrivere(api, ridisegna) {
     clearTimeout(api.tB); api.tB = setTimeout(() => save(), 700);
   }
   foglio.value = b.t; api.torna = () => { if (b.via && !p.campo.value) p.campo.focus({ preventScroll: true }); };
-  const el = h('div.lettera', h('div.foglio', h('header', h('div', h('small', 'Il tema di oggi'), h('h3', T[0])), valore(MISSIONI.post.gemme + extra(serie() + 1))), foglio, h('div.riga-fine', h('span', 'In fondo'), code, n), h('div.tasti-lettera', vai, altro), nota), h('div.dopo', h('h3', 'Hai pubblicato?'), h('p', 'Incolla il link del post e chiudi la lettera con la ceralacca.'), p.el, fila(false), patti())); agg(); return el;
+  const el = h('div.lettera', h('div.foglio', h('header', h('div', h('small', 'Il tema di oggi'), titolo), valore(MISSIONI.post.gemme + extra(serie() + 1))), foglio, h('div.riga-fine', h('span', 'In fondo'), code, n), h('div.tasti-lettera', vai, altro), nota), h('div.dopo', h('h3', 'Hai pubblicato?'), h('p', 'Incolla il link del post e chiudi la lettera con la ceralacca.'), p.el, fila(false), patti())); agg();
+  // l'admin può cambiare il tema mentre la lettera è aperta: un inizio senza seguito si aggiorna, le parole di chi scrive non si toccano
+  el.agg = () => { const T = tema(); if (titolo.textContent === T[0]) return; titolo.textContent = T[0]; if (!sue(b.t)) { b.i = 0; b.t = foglio.value = T[1][0]; } agg(); }; api.viva = el; return el;
 }
 /** la lettera spedita: il francobollo è annullato, il sigillo è messo */
-function spedita(vinti, cambia) {
-  const q = G.s.miss, D = tema(oggi() + 1), n = serie(), V = Object.keys(MISSIONI).filter(k => k !== 'post' && !fatta(k)).length;
+function spedita(api, vinti, cambia) {
+  const mia = api.viva = mostraIlMio(), q = G.s.miss, D = tema(oggi() + 1), n = serie(), V = Object.keys(MISSIONI).filter(k => k !== 'post' && !fatta(k)).length;
   return h('div.lettera.spedita' + (vinti ? '.appena' : ''), h('div.foglio', h('header', h('div', h('small', 'Il tema di oggi'), h('h3', tema()[0])), valore(MISSIONI.post.gemme + extra(n)), h('i.annullo', { 'aria-hidden': 'true' })), h('div.chiusa', h('i.cera', { 'aria-hidden': 'true' }), h('p', vinti ? 'Fatto! Hai guadagnato ' + vinti + ' cristalli.' : 'Il post di oggi è fatto.')), h('div.tasti-lettera', q.post && fuori('.btn', versoPost(q.post, q.conto), 'eye', 'Rivedi il post'), V > 0 && h('button.btn.pri', { onclick: cambia }, icon('star', 20), 'Altri incarichi'))),
-    h('div.dopo', h('h3', 'Domani si parla di'), h('p.domani', D[0]), fila(true), patti()));
+    h('div.dopo', h('h3', 'Domani si parla di'), h('p.domani', D[0]), fila(true), q.miei.length > 0 && mia, patti()));
 }
 
 /** gli altri incarichi: ognuno è una scheda con il suo francobollo */
@@ -65,10 +68,10 @@ function incarico(id, api, ridisegna) {
 
 ui.panels.missioni = {
   make(api) {
-    const corpo = h('div.missioni'), vai = (t, vinti) => { api.t = t; api.torna = null; corpo.closest('.body')?.scrollTo(0, 0); corpo.replaceChildren(...(t === 'oggi' ? [fatta('post') ? spedita(vinti, () => linguette.vai('altre')) : daScrivere(api, g => { api.festa = 1; vai('oggi', g); ui.focusIn(corpo); })] : [h('div.incarichi', Object.keys(MISSIONI).filter(k => k !== 'post').map(k => incarico(k, api, () => { api.festa = 1; vai('altre'); }))), patti()])); };
-    const L = [['oggi', 'Il post di oggi', 'penna'], ['altre', 'Altri incarichi', 'star']], linguette = tabs(L, api.args?.t || 'oggi', t => vai(t)); linguette.vai = t => { linguette.set(t); vai(t); }; vai(api.args?.t || 'oggi');
-    api.vis = () => { if (!document.hidden) api.torna?.(); }; addEventListener('focus', api.vis); return sheet('Missioni', 'penna', { cls: 'perg.larga', extra: gemme(), tabs: linguette }, corpo);
+    const corpo = h('div.missioni'), vai = (t, vinti) => { api.t = t; api.torna = null; api.viva = null; corpo.closest('.body')?.scrollTo(0, 0); corpo.replaceChildren(...(t === 'bacheca' ? [api.viva = affissi(t => linguette.vai(t))] : t === 'admin' ? [api.viva = sportello()] : t === 'oggi' ? [fatta('post') ? spedita(api, vinti, () => linguette.vai('altre')) : daScrivere(api, g => { api.festa = 1; vai('oggi', g); ui.focusIn(corpo); })] : [h('div.incarichi', Object.keys(MISSIONI).filter(k => k !== 'post').map(k => incarico(k, api, () => { api.festa = 1; vai('altre'); }))), patti()])); };
+    const L = [['oggi', 'Il post di oggi', 'penna'], ['altre', 'Altri incarichi', 'star'], ['bacheca', 'Bacheca', 'busta'], ...(G.admin ? [['admin', 'Admin', 'corona']] : [])], linguette = tabs(L, api.args?.t || 'oggi', t => vai(t)); linguette.vai = t => { linguette.set(t); vai(t); }; vai(api.args?.t || 'oggi');
+    api.vis = () => { if (!document.hidden) api.torna?.(); }; addEventListener('focus', api.vis); linguette.classList.add('corte'); api.off = on('bacheca', () => api.viva?.agg?.()); api.iv = setInterval(() => api.viva?.agg?.(), 1500); return sheet('Missioni', 'penna', { cls: 'perg.larga', extra: gemme(), tabs: linguette }, corpo);
   },
   /** il foglio copre il mondo: la contentezza di chi gioca si vede appena lo si chiude */
-  done(api) { removeEventListener('focus', api.vis); clearTimeout(api.tB); save(true); if (!api.festa || G.scena !== 'mondo') return; const { pl, fx } = G.vill; setTimeout(() => { if (!pl.nuota) pl.g.fai('gioia', 2.6); fx.stelle(pl.p.x, pl.y + 1.3, pl.p.z, 18, [0xf7e3ae, 0x7de9f5, 0xffb3e0], 3.6); }, 260); },
+  done(api) { api.off(); clearInterval(api.iv); removeEventListener('focus', api.vis); clearTimeout(api.tB); save(true); if (!api.festa || G.scena !== 'mondo') return; const { pl, fx } = G.vill; setTimeout(() => { if (!pl.nuota) pl.g.fai('gioia', 2.6); fx.stelle(pl.p.x, pl.y + 1.3, pl.p.z, 18, [0xf7e3ae, 0x7de9f5, 0xffb3e0], 3.6); }, 260); },
 };

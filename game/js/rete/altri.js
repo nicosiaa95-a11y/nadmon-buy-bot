@@ -13,12 +13,14 @@ import { zona } from '../gioco/abitanti.js';
 import { TINTE } from '../data/wardrobe.js';
 import { PEOPLE } from '../data/people.js';
 import { apri } from './canale.js';
+import { presenza, capo } from './archivio.js';
 import { VP, EMO, UMORI, FRASI, FA, A_TE, leggi, scriviPos, scriviCasa, leggiCasa, siglaCasa, lookCorto, nomePulito } from './protocollo.js';
 const R = Math.random, cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, dm = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), LONTANO = { x: 1e4, y: 0, z: 1e4 };
 const RITARDO = 170, OGNI = .1, LUCI = [0x7de9f5, 0xffffff, 0xffe08a]; // millisecondi di ritardo dei personaggi altrui · secondi fra due posizioni mandate
 const VOCI = { saluta: { v: .45, n: 1 }, gioia: { v: .45, n: 3, k: 1.05 }, spavento: { v: .5, n: 4, k: 1.2 } };
 /** un giocatore collegato: ultima lettura buona, posizioni in arrivo, personaggio in scena (a) se è vicino e nello stesso luogo */
-class Collegato { constructor(k) { this.k = k; this.raw = null; this.q = null; this.buf = []; this.sfas = null; this.a = null; this.vE = this.vF = this.vR = 0; this.tS = this.tI = this.tD = -99; this.dove = ''; } }
+class Collegato { constructor(k, by) { this.k = k; this.by = by || null; // by = chi è per la pagina che ospita: serve a riconoscere l'admin
+     this.raw = null; this.q = null; this.buf = []; this.sfas = null; this.a = null; this.vE = this.vF = this.vR = 0; this.tS = this.tI = this.tD = -99; this.dove = ''; } }
 
 export class Altri {
   constructor(V, pa) {
@@ -37,7 +39,7 @@ export class Altri {
     const fine = () => { this.stato = 'solo'; this.r = null; this.svuota(); this.pa.espl.ospiti = 0; this.P.clear(); emit('rete'); }; this.r = r; this.stato = 'dentro'; this.tC = this.t; r.onPeers(e => { try { this._arrivano(e.peers); } catch (x) { console.error('Stanza comune', x); } }, fine); emit('rete');
   }
   /** opzione «gioca con gli altri» cambiata: con il no si spariscono subito tutti i propri dati */
-  cambia() { if (this.r && G.s.opz.rete !== 1 && this.uP) { this._manda(Object.fromEntries([...'vinldpuaoefrh'].map(k => [k, null]))); this.m = {}; this.uP = null; } if (!this.attivo) { this.svuota(); this.pa.espl.ospiti = 0; } this.tC = this.t; this.tI = 0; emit('rete'); }
+  cambia() { if (this.r && G.s.opz.rete !== 1 && this.uP) { this._manda(Object.fromEntries([...'vinldpuaoefrhx'].map(k => [k, null]))); this.m = {}; this.uP = null; } if (!this.attivo) { this.svuota(); this.pa.espl.ospiti = 0; } this.tC = this.t; this.tI = 0; emit('rete'); }
   /** se un invio non va a buon fine, poco dopo si rimanda tutto da capo */
   _manda(o) { const male = e => { if (!this.male) console.warn('Presenza', e?.code || e); this.male = this.t + 1.5; }; try { this.r.presence(o)?.catch?.(male); } catch (e) { male(e); } }
   /** una volta sola, in un momento tranquillo */
@@ -45,7 +47,7 @@ export class Altri {
 
   // ---- ciò che arriva dagli altri ----------------------------------------------------------------------
   _arrivano(L) {
-    const vivi = new Set(); for (const k of L) { if (k.sameTab) { this.mio = k.peer; continue; } if (k.kind === 'agent') continue; vivi.add(k.peer); let p = this.P.get(k.peer); if (p && p.raw === k.presence) continue; const q = leggi(k.presence, p?.q); if (!q) { if (p) this._perde(p); continue; } const nuovo = !p; if (nuovo) this.P.set(k.peer, p = new Collegato(k.peer)); p.raw = k.presence; this._legge(p, q, nuovo); }
+    const vivi = new Set(); for (const k of L) { if (k.sameTab) { this.mio = k.peer; continue; } if (k.kind === 'agent') continue; vivi.add(k.peer); let p = this.P.get(k.peer); if (p && p.raw === k.presence) continue; const q = leggi(k.presence, p?.q); if (!q) { if (p) this._perde(p); continue; } const nuovo = !p; if (nuovo) this.P.set(k.peer, p = new Collegato(k.peer, k.by)); p.raw = k.presence; this._legge(p, q, nuovo); }
     for (const [k, p] of this.P) if (!vivi.has(k)) this._perde(p);
   }
   _legge(p, q, nuovo) {
@@ -92,7 +94,7 @@ export class Altri {
   _fa() { const V = this.V, p = this.pa; return document.hidden ? 5 : p.gente.parlante ? 1 : V.dentro?.off ? 3 : G.primoPiano ? 4 : ui.stack.length ? 2 : 0; }
   _invia(dt, subito) {
     if (this.male && this.t > this.male) { this.male = 0; this.m = {}; this.uP = null; this.tI = 0; }
-    const { V, m } = this, s = G.s, pl = V.pl, g = pl.g, o = {}, M = (k, v) => { if (m[k] !== v) o[k] = m[k] = v; }, d = this.luogo(); this.tP -= dt; if ((this.tI -= dt) < 0 || subito) { this.tI = .45; M('v', VP); M('i', s.id); M('n', nomePulito(s.nome) || 'Ospite'); M('l', lookCorto(s.look)); M('u', Math.max(0, UMORI.indexOf(g.umore))); M('a', this._fa()); if (s.casa.pub) { const c = scriviCasa(s.casa); if (c !== this.casaT) { this.casaT = c; this.casaS = siglaCasa(c); } } M('o', s.casa.pub ? this.casaS : '0'); if (this.hT > 0 && s.casa.pub) M('h', this.casaT); }
+    const { V, m } = this, s = G.s, pl = V.pl, g = pl.g, o = {}, M = (k, v) => { if (m[k] !== v) o[k] = m[k] = v; }, d = this.luogo(); this.tP -= dt; if ((this.tI -= dt) < 0 || subito) { this.tI = .45; M('v', VP); M('i', s.id); M('n', nomePulito(s.nome) || 'Ospite'); M('l', lookCorto(s.look)); M('u', Math.max(0, UMORI.indexOf(g.umore))); M('a', this._fa()); if (s.casa.pub) { const c = scriviCasa(s.casa); if (c !== this.casaT) { this.casaT = c; this.casaS = siglaCasa(c); } } M('o', s.casa.pub ? this.casaS : '0'); { const x = presenza(); if (x || m.x) M('x', x); } if (this.hT > 0 && s.casa.pub) M('h', this.casaT); }
     if (this.hT > 0 && (this.hT -= dt) <= 0 && m.h) { delete m.h; o.h = null; }
     if (this.tP <= 0 || subito || m.d !== d) { const S = pl.seduto, a = pl.aria && (pl.c.vy > .5 || pl.p.y - pl.c.q > .25), p = scriviPos({ x: pl.p.x, y: pl.y, z: pl.p.z, yaw: wrap(pl.yaw), vel: document.hidden || S ? 0 : cl(pl.vel, 0, 11), aria: a && !S, nuota: pl.nuota && !S, siede: S ? S.tipo || 1 : 0, dorme: g.emo === 'dorme', tiene: pl.tieni === 'due' }, performance.now()), u = this.uP; if (!u || m.d !== d || p.some((v, i) => i < 6 && Math.abs(v - u[i]) > (i < 3 ? 1 : i === 3 ? 2 : 0))) { o.d = m.d = d; o.p = this.uP = p; this.tP = OGNI; } }
     // ogni gesto del proprio personaggio, da qualunque parte venga: tasti, dialoghi, raccolta, concerto
@@ -140,7 +142,7 @@ export class Altri {
   usi(A) { const io = this; A.aggiungi({ id: 'gioc', pos: () => { const a = io.vic; return a ? { x: a.p.x, y: a.sede ? a.sede.ay : a.y, z: a.p.z } : LONTANO; }, r: 1.95, h: 1.72, peso: -.12, t: () => (io.vic?.tS > 0 ? 'Parla con ' : 'Saluta ') + (io.vic?.nome || ''), get ic() { return io.vic?.tS > 0 ? 'chat' : 'hand'; }, se: () => !!io.vic && !io.pa.gente.parlante && !io.pa.gara.viva, fn: () => { const a = io.vic; if (!a) return; if (a.tS > 0) ui.open('gesti', { t: 'frasi', chi: a.pers.k }); else io.saluta(a.pers); } }); }
   mostra(scelto) {
     const V = this.V, pl = V.pl; if (this.pa.gente.parlante) return; const T_G = (a, y, o) => { const s = V.schermo(a.x, y, a.z); if (!s || s.x < -80 || s.x > V.R.L + 80 || s.y < 0 || s.y > V.R.A + 60) return; o(s); };
-    for (const p of this.P.values()) { const a = p.a; if (!a || a.d > 26) continue; const q = p.q, f = FA[q.fa]; T_G(a.p, a.y + (a.st.siede === 1 ? 1.2 : a.st.siede ? 1.28 : a.st.nuota ? 1.62 : 1.52) * a.g.scala + (q.look.hat ? .16 : 0), s => ui.tag(a.id, { n: scelto === 'gioc' && this.vic === a ? '' : a.nome, r: f && a.d < 9 ? f[1] : '', say: a.frase, cls: 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1), a: cl((a.frase ? 30 : 25) - a.d) })); }
+    for (const p of this.P.values()) { const a = p.a; if (!a || a.d > 26) continue; const q = p.q, f = FA[q.fa]; T_G(a.p, a.y + (a.st.siede === 1 ? 1.2 : a.st.siede ? 1.28 : a.st.nuota ? 1.62 : 1.52) * a.g.scala + (q.look.hat ? .16 : 0), s => ui.tag(a.id, { n: scelto === 'gioc' && this.vic === a ? '' : a.nome, r: f && a.d < 9 ? f[1] : capo(p) && !(scelto === 'gioc' && this.vic === a) ? 'Admin' : '', say: a.frase, cls: capo(p) ? 'ad' : 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1), a: cl((a.frase ? 30 : 25) - a.d) })); }
     if (this.io || G.admin) T_G(pl.p, pl.y + (pl.seduto ? 1.2 : 1.52) * pl.g.scala + (G.s.look.hat ? .16 : 0), s => ui.tag('io', { say: this.io?.t, n: G.admin ? G.s.nome : '', r: G.admin && !this.io ? 'Admin' : '', cls: G.admin ? 'ad' : 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1) })); // la propria targa la vede solo chi amministra
   }
   /** chi c'è attorno, per la vista periferica */

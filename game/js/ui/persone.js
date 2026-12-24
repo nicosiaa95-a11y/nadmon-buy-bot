@@ -3,6 +3,7 @@ import { h, icon, ui, sheet } from './ui.js';
 import { scelta, voce } from './pannelli.js';
 import { G, save } from '../state.js';
 import { FA } from '../rete/protocollo.js';
+import { capo } from '../rete/archivio.js';
 const quanti = n => n === 1 ? 'c’è un altro giocatore' : 'ci sono altri ' + n + ' giocatori';
 function stato(A, n) {
   if (!A || A.stato === 'solo') return 'In questa pagina il collegamento con gli altri non c’è: giochi per conto tuo, e del Rift non ti perdi niente.'; if (G.s.opz.rete !== 1) return A.stato === 'dentro' ? 'Adesso giochi per conto tuo. Se vuoi incontrare gli altri, accendi «Gioca con gli altri» qui sotto.' : 'Cerco la stanza comune…';
@@ -11,7 +12,7 @@ function stato(A, n) {
 function carta(A, p) {
   const foto = h('div.foto'), nome = h('h3'), fa = h('small'), dove = h('p'), t = (ic, l, fn) => h('button.tondo', { 'aria-label': l, title: l, onclick: fn }, icon(ic, 22)), via = fn => () => { ui.closeAll(); fn(); }, c = { p, el: h('article.volto', { vars: { t: '#12a5b8' } }, foto) };
   c.va = t('cometa', 'Portami da ' + p.q.nome, via(() => A.porta(p))); c.casa = t('home', 'Vai a casa di ' + p.q.nome, via(() => A.visita(p))); c.no = t('x', 'Nascondi ' + p.q.nome, async () => { if (await ui.ask('Nascondere ' + p.q.nome + '?', 'Non vedrai più il suo personaggio né quello che dice. Puoi ripensarci da questa pagina.', 'Nascondi', 'Annulla')) A.nascondi(p); }); c.el.append(h('div', nome, fa, dove), h('div.tasti3', c.va, c.casa, c.no));
-  c.agg = () => { const q = p.q, l = A.luogo(), T = (e, v) => { if (e.textContent !== v) e.textContent = v; }; if (c.lk !== q.lk) { c.lk = q.lk; if (G.ritratti) foto.replaceChildren(G.ritratti.chiedi(q.look, 'viso', 0x0d6f80)); } T(nome, q.nome); T(dove, A.dove(p)); T(fa, FA[q.fa]?.[1] || ''); fa.hidden = !q.fa; c.va.disabled = q.luogo !== 'm' && !(q.luogo === l); c.va.hidden = c.va.disabled || q.luogo !== 'm'; c.casa.hidden = q.casa === '0' || q.id === G.s.id || l === 'c:' + q.id; }; return c;
+  c.agg = () => { const q = p.q, l = A.luogo(), T = (e, v) => { if (e.textContent !== v) e.textContent = v; }; if (c.lk !== q.lk) { c.lk = q.lk; if (G.ritratti) foto.replaceChildren(G.ritratti.chiedi(q.look, 'viso', 0x0d6f80)); } T(nome, q.nome); T(dove, A.dove(p)); { const ad = capo(p), t = [ad && 'Admin del Rift', FA[q.fa]?.[1]].filter(Boolean).join(', '); T(fa, t); fa.hidden = !t; c.el.classList.toggle('capo-rift', ad); } c.va.disabled = q.luogo !== 'm' && !(q.luogo === l); c.va.hidden = c.va.disabled || q.luogo !== 'm'; c.casa.hidden = q.casa === '0' || q.id === G.s.id || l === 'c:' + q.id; }; return c;
 }
 ui.panels.persone = {
   make(api) {
