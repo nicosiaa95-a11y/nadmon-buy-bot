@@ -13,12 +13,12 @@ export const HOMES = {
 };
 /** chi entra trova: titolo, sottotitolo, come accoglie il padrone di casa, che cosa si nota quando non c'è, colore della porta */
 export const VISITE = {
-  cometa: { t: 'Casa di Nonna Cometa', s: 'Profuma di bacche di luna', in: ['Entra, tesoro. Le zampe sul tappeto, grazie.', 'Siediti dove vuoi. La poltrona scricchiola, ma regge.'], via: 'La pentola è ancora tiepida.', porta: 0xc27a9c },
+  cometa: { t: 'Casa di Nonna Cometa', s: 'Profuma di bacche di luna', in: ['Entra, tesoro. Pulisciti le scarpe sul tappeto, grazie.', 'Siediti dove vuoi. La poltrona scricchiola, ma regge.'], via: 'La pentola è ancora tiepida.', porta: 0xc27a9c },
   orione: { t: 'Alloggio di Orione', s: 'Tutto in ordine, o quasi', in: ['Avanti. Scusa il disordine: quella sedia è storta di un dito.', 'Da quella finestra conto le luci accese.'], via: 'Il letto è rifatto con gli angoli dritti.', porta: 0x4a5fb8 },
   vega: { t: 'Il retrobottega di Vega', s: 'Attenzione agli spilli', in: ['Non guardare in giro: niente è ancora finito.', 'Mettiti davanti allo specchio. Ecco, molto meglio.'], via: 'Ci sono fili dappertutto. Uno parte dallo specchio e non si sa dove finisca.', porta: 0xc23f97 },
   bullone: { t: 'Il retro dell’emporio', s: 'Funziona tutto. Più o meno', in: ['Se qualcosa vibra, è normale.', 'Siediti. Il divano l’ho aggiustato. Due volte.'], via: 'Il jukebox ronza piano, da solo.', porta: 0xc0562b },
   parallasse: { t: 'Studio del Prof. Parallasse', s: 'Vietato spostare le cose', in: ['Piano! Quel mucchio è in ordine cronologico.', 'Una visita! Guarda nel telescopio, già che ci sei.'], via: 'Tre librerie piene. La quarta, dice, ce l’ha in testa.', porta: 0x5a43b8 },
-  pixel: { t: 'Casa di Pixel', s: 'Qui non si cammina, si corre', in: ['Dalla porta al divano sono sette passi. Quattro, se salti il pouf.', 'Ehi! Hai il fiatone o sei solo in ritardo?'], via: 'L’insegna è rimasta accesa: è uscita di corsa.', porta: 0x2fb5a8 },
+  pixel: { t: 'Casa di Pixel', s: 'Qui non si cammina, si corre', in: ['Dalla porta al divano sono sette passi. Quattro, se salti il pouf.', 'Ehi! Hai il fiatone o sei solo in ritardo?'], via: 'L’insegna è rimasta accesa: è uscito di corsa.', porta: 0x2fb5a8 },
   eco: { t: 'Casa di Eco', s: 'Un silenzio ben accordato', in: ['Entra piano. Sta finendo una nota.', 'Siediti sul pouf. È quello in do.'], via: 'Una corda vibra ancora un poco.', porta: 0x7a2fb0 },
   ruggine: { t: 'Casa di Ruggine', s: 'Odora di lago e di olio', in: ['Occhio a dove metti i piedi.', 'Quel baule non si apre. Credo che sia pieno.'], via: 'C’è sabbia del fondale fin sotto l’amaca.', porta: 0x8c5a2a },
   marea: { t: 'La capsula di Marea', s: 'Due acquari e nessun rumore', in: ['Chiudi piano: i pesci di luce dormono.', 'Da qui sento l’acqua salire. Siediti e ascolta.'], via: 'L’orologio segna la marea. È l’unico che va giusto.', porta: 0x1f7fa6 },

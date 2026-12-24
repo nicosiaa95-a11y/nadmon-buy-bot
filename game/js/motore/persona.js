@@ -123,24 +123,27 @@ const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ap = (a, b, k, dt) =>
 const mis = (v, a, b) => v < 50 ? a + (1 - a) * v / 50 : 1 + (b - 1) * (v - 50) / 50;
 const c565 = c => ((c >> 19 & 31) << 11 | (c >> 10 & 63) << 5 | c >> 3 & 31) - 32768;
 /** taglia e cuce: sceglie i pezzi di un aspetto, li tinge e li fonde in una sola geometria per livello di dettaglio */
-const HC = [0, 1.11, -.034], RASO = [.82, .885, .91]; // centro della testa per i cappelli; misura del cappello su una testa rasata
+const HC = [0, 1.11, -.034], RASO = [.82, .885, .91], CIMA = { 7: [0, .092, .020], 8: [0, .034, .010], 1: [0, .012, 0] }; // centro della testa per i cappelli; misura del cappello su una testa rasata; di quanto salgono anello e antenna sopra un ciuffo alto
 export class Sarto {
   constructor(pk) { this.pk = pk; const o = pk.dati('ossa'); this.riposo = Array.from({ length: NOSSA }, (_, i) => [o[i * 3], o[i * 3 + 1], o[i * 3 + 2]]); this.padre = o.info.padre; this.cache = new Map(); const d = (a, b) => { const x = this.riposo[a], y = this.riposo[b], v = [y[0] - x[0], y[1] - x[1], y[2] - x[2]], l = Math.hypot(...v); return v.map(q => q / l); }; this.asse = d(7, 8); this.assi = { brS: d(6, 7), avS: this.asse, brD: d(9, 10), avD: d(10, 11) }; }
   info(n) { return this.pk.j[n] || {}; }
+  /** arrivano i dettagli fini: chi si vede da vicino si ricuce, uno per volta */
+  affina(p) { this.pk.affina(p); this.ver = 1; }
   /** [nome, colori dei canali, finitura e fantasia, secondo colore] */
-  pezzi(L) {
+  pezzi(L, l = 0) {
     const o = [], K = this.pk, iH = L.hat ? this.info('hat' + L.hat) : {}, iT = this.info('top' + L.top), iG = this.info('leg' + L.leg), iN = this.info('glo' + L.glo), iD = this.info('capD' + L.caD);
     const S = (n, s, m) => { if (K.ha(n)) o.push([n, [L.pel, L.caA, L[s + 'A'], L[s + 'B'], L[s + 'C'], L.luc, L.fer, 0, L.cal], L[s + 'P'] << 4 | L[s + 'F'], L[s + 'B'], m]); }, N = (n, a = 0xffffff, m) => { if (K.ha(n)) o.push([n, [L.pel, L.caA, a, a, a, L.luc, L.fer, 0, L.cal], 0, 0, m]); };
-    const massa = K.ha('capD' + L.caD) && iD.massa !== 0, c = massa ? [1, 1, 1] : RASO, d = iH.dentro, den = d && ['d', ...d.slice(0, 3).map((v, i) => HC[i] + (v - HC[i]) * c[i]), ...d.slice(3, 6).map((v, i) => v * c[i]), d[6] < 0 ? d[6] : HC[1] + (d[6] - HC[1]) * c[1], d[7]];
+    const massa = K.ha('capD' + L.caD) && iD.massa !== 0, c = massa ? [1, 1, 1] : RASO, d = iH.dentro, st = [1, .925, .80][l], den = d && ['d', ...d.slice(0, 3).map((v, i) => HC[i] + (v - HC[i]) * c[i]), ...d.slice(3, 6).map((v, i) => v * c[i] * st), d[6] < 0 ? d[6] : HC[1] + (d[6] - HC[1]) * c[1], d[7]];
     N('testa'); if (!iH.orecchie) N('orec' + L.ore); if (L.orn && !iH.orecchie) N('orn' + L.orn, L.orC); if (L.bar) N('bar' + L.bar, L.baC); if (iN.mani === undefined) { N('mani'); N('aperte'); } if (L.glo) S('glo' + L.glo + (iT.braccia && K.ha('glo' + L.glo + 'n') ? 'n' : ''), 'glo'); if (iT.braccia) N('braccia'); if (iT.intero ? iT.gambe : iG.gambe) N('gambe');
-    if (massa) N('massa', 0, den); N('capF' + L.caF, 0, den); N('capD' + L.caD, 0, den); if (!L.hat || iH.ciuffi || this.info('capX' + L.caX).basso) N('capX' + L.caX, 0, den);
-    S('top' + L.top, 'top'); if (!iT.intero) S('leg' + L.leg, 'leg', iT.sotto && ['s', ...iT.sotto]); S('fee' + L.fee, 'fee'); if (!K.ha('fee' + L.fee)) N('piedi'); if (L.hat) S('hat' + L.hat, 'hat', massa ? undefined : ['k', ...RASO]); for (const s of ['eye', 'nec', 'bac']) if (L[s]) S(s + L[s], s, s === 'bac' && iT.largo && ['l', iT.largo]); return o;
+    if (massa) N('massa', 0, den); const gon = l === 2 && (L.caD === 0 || L.caD === 9), cor = gon ? den ? [['k', 1.05, 1.04, 1.05], den.map((v, i) => i > 3 && i < 7 ? v * 1.2 : v)] : ['k', 1.05, 1.04, 1.05] : den; N('capF' + L.caF, 0, den); N('capD' + L.caD, 0, cor); if (!L.hat || iH.ciuffi || this.info('capX' + L.caX).basso) N('capX' + L.caX, 0, den || (L.caX === 1 || L.caX === 2) && CIMA[L.caF] && ['a', ...CIMA[L.caF]]);
+    S('top' + L.top, 'top'); if (!iT.intero) S('leg' + L.leg, 'leg', iT.sotto && ['s', ...iT.sotto]); S('fee' + L.fee, 'fee'); if (!K.ha('fee' + L.fee)) N('piedi'); if (L.hat) S('hat' + L.hat, 'hat', massa ? undefined : ['k', ...(l === 2 ? RASO.map(v => v * 1.05) : RASO)]); for (const s of ['eye', 'nec', 'bac']) if (L[s]) S(s + L[s], s, s === 'bac' && iT.largo && ['l', iT.largo]); return o;
   }
   /** ritocchi alla forma quando i pezzi si incontrano: capelli dentro al cappello, cappello su una testa rasata, tasche sotto le falde */
   adatta(p, i0, n, m) {
     const s = 1.05 / 32767, [t, ...v] = m, lim = q => Math.max(-32767, Math.min(32767, Math.round(q)));
     for (let i = i0 * 4, e = (i0 + n) * 4; i < e; i += 4) {
       const x = p[i] * s, y = p[i + 1] * s + .8, z = p[i + 2] * s; let k = 1, c = HC;
+      if (t === 'a') { p[i] = lim((x + v[0]) / s); p[i + 1] = lim((y + v[1] - .8) / s); p[i + 2] = lim((z + v[2]) / s); continue; }
       if (t === 'l') { p[i] = lim(x * v[0] / s); p[i + 2] = lim((z * v[0] - .012) / s); continue; }
       if (t === 'k') { p[i] = lim(x * v[0] / s); p[i + 1] = lim((HC[1] + (y - HC[1]) * v[1] - .8) / s); p[i + 2] = lim((HC[2] + (z - HC[2]) * v[2]) / s); continue; }
       if (t === 'd') { const bo = v[6] + v[7] * (z + .04), w = v[6] < 0 ? 1 : cl((y - bo + .035) / .04); if (w <= 0) continue; const r = Math.hypot((x - v[0]) / v[3], (y - v[1]) / v[4], (z - v[2]) / v[5]); if (r <= 1) continue; k = 1 + (1 / r - 1) * w * w * (3 - 2 * w); c = v; }
@@ -149,10 +152,10 @@ export class Sarto {
     }
   }
   geo(L, l) {
-    const pz = this.pezzi(L), k = l + JSON.stringify([pz, L.caP, L.caQ, L.caS]), h = this.cache.get(k); if (h) { h.userData.usi++; return h; } const G = []; let n = 0, m = 0; for (const z of pz) { const g = this.pk.geo(z[0], l); G.push([g, ...z.slice(1)]); n += g.attributes.position.count; m += g.index.count; }
+    const pz = this.pezzi(L, l), k = l + (l ? '' : 'v' + (this.ver | 0)) + JSON.stringify([pz, L.caP, L.caQ, L.caS]), h = this.cache.get(k); if (h) { h.userData.usi++; return h; } const G = []; let n = 0, m = 0; for (const z of pz) { const g = this.pk.geo(z[0], l); G.push([g, ...z.slice(1)]); n += g.attributes.position.count; m += g.index.count; }
     const p = new Int16Array(n * 4), no = new Int8Array(n * 4), c = new Uint8Array(n * 4), e = new Uint8Array(n * 4), u = new Int16Array(n * 2), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), ix = n < 65536 ? new Uint16Array(m) : new Uint32Array(m); let a = 0, b = 0; const A0 = C3(L.caA), P0 = C3(L.caP), S0 = C3(L.caS), q0 = L.caQ / 100, cc = [0, 0, 0];
     for (const [g, t, cod, due, mod] of G) {
-      const X = g.attributes, q = X.position.count, col = X.color.array, s = g.userData.slot, I = g.index.array, ex = X.extra.array, uv = X.uv.array; p.set(X.position.array, a * 4); if (mod) this.adatta(p, a, q, mod); no.set(X.normal.array, a * 4); e.set(ex, a * 4); si.set(X.skinIndex.array, a * 4); sw.set(X.skinWeight.array, a * 4); c.set(col, a * 4); const B5 = c565(due), fin = cod & 15;
+      const X = g.attributes, q = X.position.count, col = X.color.array, s = g.userData.slot, I = g.index.array, ex = X.extra.array, uv = X.uv.array; p.set(X.position.array, a * 4); if (mod) for (const M of Array.isArray(mod[0]) ? mod : [mod]) this.adatta(p, a, q, M); no.set(X.normal.array, a * 4); e.set(ex, a * 4); si.set(X.skinIndex.array, a * 4); sw.set(X.skinWeight.array, a * 4); c.set(col, a * 4); const B5 = c565(due), fin = cod & 15;
       for (let i = 0; i < q; i++) {
         const z = s ? s[i] : 0, i4 = i * 4, o4 = (a + i) * 4, o2 = (a + i) * 2;
         if (z === 2) { // capelli: rosso = chiaroscuro, verde = quanto è punta, blu = ciocca colorata

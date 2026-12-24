@@ -1,8 +1,8 @@
-// Passi, acqua, porte, oggetti, versi dei gatti e del villaggio: anche questi nascono da un calcolo.
+// Passi, acqua, porte, oggetti, voci e versi del villaggio: anche questi nascono da un calcolo.
 import { TAU, caso, curva, gradino, filtra, bianco, soffio, modale, fischio, bolla, unisci, norma, anello } from './sintesi.js';
 const { sin, cos, exp, min, max, floor, sqrt, PI, abs } = Math, S = 24000, vuoto = d => new Float32Array(floor(d * S));
 
-// ---- voci dei gatti: armoniche scolpite da tre risonanze che si muovono -------------------------------------------
+// ---- voci: armoniche scolpite da tre risonanze che si muovono -------------------------------------------
 /** f0(t), forza(t), forma(t) → [f1,f2,f3], bocca(t) 0…1 (0 = chiusa, "m") */
 function gola(dur, { f0, forza, forma, bocca = () => 1, aria = .05, trillo = 0, seme = 1, sr = S }) {
   const N = floor(dur * sr), y = new Float32Array(N), r = caso(seme), Q = 48, K = 22, A = new Float32Array(K), D = new Float32Array(K), P = new Float32Array(K), L = [110, 170, 260]; for (let k = 0; k < K; k++) P[k] = r() * .6; let p = 0, f = 0, df = 0, tr = 0;
@@ -14,8 +14,7 @@ function gola(dur, { f0, forza, forma, bocca = () => 1, aria = .05, trillo = 0, 
 }
 const passa = P => { const F = [0, 1, 2].map(j => curva(P.map(q => [q[0], q[1][j]]))); return t => F.map(f => f(t)); };
 const VOC = { a: [1080, 1750, 3300], e: [660, 2350, 3500], i: [430, 2900, 3900], o: [640, 1120, 3100], u: [460, 920, 3000], m: [330, 1250, 2700] };
-const miao = (dur, H, V, s, trillo = 0) => norma(gola(dur, { f0: curva(H), forza: curva([[0, 0], [.07, .55], [.22, 1], [.62, .85], [.86, .35], [1, 0]]), forma: passa(V), bocca: curva([[0, 0], [.05, .1], [.24, 1], [.74, .9], [1, .15]]), aria: .06, trillo, seme: s }), .8, .02, S);
-const V2 = [[0, VOC.m], [.14, [480, 2700, 3800]], [.40, [1150, 2050, 3500]], [.72, [900, 1500, 3200]], [1, [560, 1000, 2900]]];
+const detta = (dur, H, V, B, s) => norma(gola(dur, { f0: curva(H), forza: curva([[0, 0], [.08, .8], [.3, 1], [.7, .72], [1, 0]]), forma: passa(V), bocca: curva(B), aria: .045, seme: s }), .74, .018, S);
 
 // ---- acqua --------------------------------------------------------------------------------------------------------
 /** spruzzo: rumore che si chiude più tante bolle */
@@ -29,17 +28,14 @@ export const RUMORI = {
   p_legno: { n: 4, fa: i => { const f = [172, 188, 160, 181][i], y = modale(f, .15, S, [[1, 1, .085], [2.31, .5, .05], [3.9, .22, .03], [6.7, .08, .018]], { colpo: .5, tono: 1800, seme: 140 + i, att: .0018 }); return norma(y, .75, .02, S); } },
   p_pietra: { n: 4, fa: i => { const r = caso(160 + i), y = modale(410 + 34 * i, .085, S, [[1, .6, .03], [2.7, .5, .02], [5.1, .25, .012]], { colpo: .9, tono: 3400, seme: 161 + i, att: .001 }); unisci(y, soffio(.05, S, r, () => 2900, .8, t => exp(-t * 6)), .004, S, .35); return norma(unisci(y, modale(105, .07, S, [[1, 1, .05]], { att: .003 }), 0, S, .5), .6, .015, S); } },
   p_acqua: { n: 4, fa: i => norma(spruzzo(.24, 180 + i, { alto: 3600, basso: 900, n: 7, forte: .8, ton: 760 }), .55, .03, S) },
-  p_zampa: { n: 3, fa: i => norma(modale(300 + 40 * i, .05, S, [[1, 1, .03], [2.2, .3, .015]], { colpo: .5, tono: 1500, seme: 190 + i, att: .003 }), .45, .012, S) },
   salto: { n: 2, fa: i => norma(unisci(soffio(.20, S, caso(200 + i), t => 500 + 1500 * t, .8, t => gradino(0, .25, t) * (1 - t) ** 1.6), fischio(.16, S, t => 210 + 230 * t, t => sin(PI * min(1, t * 1.02)) * .6, .2), 0, S, .7), .5, .03, S) },
   terra: { n: 2, fa: i => norma(unisci(modale(84 - 6 * i, .18, S, [[1, 1, .13], [2.1, .25, .05]], { colpo: .4, tono: 700, seme: 210 + i, att: .003 }), soffio(.17, S, caso(212 + i), t => 1500 - 800 * t, .6, t => gradino(0, .06, t) * exp(-t * 6)), 0, S, .5), .85, .03, S) },
   tuffo: { n: 2, fa: i => { const y = spruzzo(.85, 220 + i, { n: 34, alto: 6200, basso: 520, forte: 1.1 }); unisci(y, fischio(.30, S, t => 170 - 95 * t, t => gradino(0, .04, t) * exp(-t * 4), 0), 0, S, .8); return norma(y, .9, .08, S); } },
   spruzzo: { n: 2, fa: i => norma(spruzzo(.5, 230 + i, { n: 18, alto: 5600, basso: 900 }), .7, .05, S) },
   bracciata: { n: 3, fa: i => norma(filtra(soffio(.42, S, caso(240 + i), t => 700 + 1500 * sin(PI * t), .6, t => sin(PI * t) ** 1.5), S, 'lp', 3600).map((v, k) => v + 0 * k), .42, .06, S) },
   siede: { n: 2, fa: i => norma(unisci(soffio(.20, S, caso(250 + i), t => 900 - 400 * t, .6, t => gradino(0, .15, t) * exp(-t * 4)), modale(118, .12, S, [[1, 1, .08], [2.4, .2, .03]], { att: .004 }), .01, S, .6), .6, .03, S) },
-  // gatti
-  miao: { n: 5, fa: i => [() => miao(.55, [[0, 470], [.3, 690], [.6, 640], [1, 420]], V2, 1), () => miao(.36, [[0, 560], [.35, 820], [1, 600]], V2, 2), () => miao(.78, [[0, 430], [.25, 610], [.55, 650], [.8, 520], [1, 360]], V2, 3), () => miao(.46, [[0, 520], [.4, 600], [.8, 780], [1, 800]], V2, 4), () => miao(.62, [[0, 600], [.2, 760], [.5, 700], [1, 470]], V2, 5)][i]() },
-  prrt: { n: 2, fa: i => norma(gola(.34 + .08 * i, { f0: curva([[0, 330], [.6, 480 + 60 * i], [1, 640]]), forza: curva([[0, 0], [.12, 1], [.7, .9], [1, 0]]), forma: passa([[0, VOC.m], [1, [700, 1900, 3300]]]), bocca: t => .15 + .5 * t, trillo: .85, seme: 9 + i }), .7, .03, S) },
-  fusa: { n: 1, giro: 1, fa: () => { const T = 2.4, N = T * S, y = new Float32Array(N), r = caso(300), Q = 26 * T, n = 62; for (let k = 0; k < n; k++) { const t0 = k / n * T, su = k < n * .52, a = (su ? 1 : .72) * (.85 + .3 * r()) * sin(PI * (su ? k / (n * .52) : (k - n * .52) / (n * .48))) ** .35; const g = modale((su ? 78 : 66) * (.96 + .08 * r()), .07, S, [[1, 1, .05], [2.4, .5, .03], [5.2, .22, .018]], { colpo: .5, tono: su ? 1100 : 800, seme: 301 + k, att: .003 }); for (let i = 0; i < g.length; i++) y[(floor(t0 * S) + i) % N] += g[i] * a; } const d = new Float32Array(2 * N); d.set(y); d.set(y, N); filtra(d, S, 'hp', 75, .7); return norma(d.slice(N), .7, 0, S); } },
+  // voci brevi: mm, ehi, oh, ah ah, oh! (l'altezza la dà chi parla)
+  voce: { n: 5, fa: i => [() => detta(.24, [[0, 262], [.6, 300], [1, 336]], [[0, VOC.m], [1, VOC.m]], [[0, .1], [1, .16]], 1), () => detta(.36, [[0, 262], [.22, 342], [.58, 306], [1, 236]], [[0, VOC.e], [.38, VOC.e], [.72, VOC.i], [1, VOC.i]], [[0, .2], [.14, 1], [.8, .8], [1, .2]], 2), () => detta(.52, [[0, 282], [.3, 266], [1, 184]], [[0, VOC.o], [1, VOC.u]], [[0, .2], [.16, .9], [1, .25]], 3), () => detta(.44, [[0, 300], [.18, 402], [.42, 326], [.58, 432], [1, 352]], [[0, VOC.a], [1, VOC.a]], [[0, .1], [.12, 1], [.40, .5], [.46, .16], [.56, 1], [.86, .8], [1, .1]], 4), () => detta(.27, [[0, 322], [.3, 486], [1, 398]], [[0, VOC.o], [1, VOC.a]], [[0, .2], [.2, 1], [1, .5]], 5)][i]() },
   // sillabe: una per vocale, due intonazioni; l'altezza la dà chi parla
   ...Object.fromEntries('aeiou'.split('').map((v, j) => ['s_' + v, { n: 3, fa: i => norma(gola(.115 + .012 * i, { f0: curva([[[0, 300], [.5, 330], [1, 300]], [[0, 322], [1, 288]], [[0, 292], [1, 345]]][i]), forza: curva([[0, 0], [.10, .9], [.35, 1], [.72, .7], [1, 0]]), forma: passa([[0, i === 1 ? VOC.i : VOC.m], [.30, VOC[v]], [1, VOC[v]]]), bocca: curva([[0, .1], [.24, 1], [1, .8]]), aria: .04, seme: 320 + j * 7 + i }), .7, .016, S) }])),
   // interfaccia: legnetti e bolle

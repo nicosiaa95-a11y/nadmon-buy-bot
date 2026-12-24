@@ -1,11 +1,11 @@
 // Che cosa sanno gli altri di chi gioca, in meno di mezzo kilobyte: posizione, aspetto, gesti e frasi pronte.
 // Qui si scrive e si controlla. Quello che arriva da fuori non è fidato: nel gioco entra solo ciò che esce da leggi().
-import { encode, decode, ORDER } from '../data/wardrobe.js';
+import { codice, daCodice } from '../data/aspetto.js';
 import { IDS } from '../data/furniture.js';
 import { cleanHome } from '../state.js';
 import { hashStr } from '../core/util.js';
-export const VP = 1; // versione del protocollo: chi ne parla un'altra non si vede
-export const EMO = ['saluta', 'balla', 'gioia', 'pensa', 'applaude', 'prende', 'mostra', 'spavento', 'dorme', 'miao'], UMORI = ['calmo', 'felice', 'triste', 'arrabbiato'];
+export const VP = 2; // versione del protocollo: chi ne parla un'altra non si vede
+export const EMO = ['saluta', 'balla', 'gioia', 'pensa', 'applaude', 'prende', 'mostra', 'spavento', 'dorme'], UMORI = ['calmo', 'felice', 'triste', 'arrabbiato'];
 /** che cosa sta facendo: l'icona sopra la testa e le parole nell'elenco */
 export const FA = [null, ['chat', 'Sta parlando con qualcuno'], ['menu', 'Guarda il menu'], ['sofa', 'Sta arredando'], ['shirt', 'Si sta cambiando'], ['moon', 'Torna subito']];
 /** richieste rivolte a una persona sola */
@@ -15,7 +15,7 @@ export const FRASI = [
   ['ciao', 'Ciao!'], ['ciao', 'Che bello averti qui!'], ['ciao', 'Come va?'], ['ciao', 'Bello vederti!'], ['ciao', 'A presto!'], ['ciao', 'Devo andare, ciao!'], ['ciao', 'Grazie!'], ['ciao', 'Scusa!'],
   ['idee', 'Vieni con me!'], ['idee', 'Aspettami!'], ['idee', 'Seguimi, ti faccio vedere un posto.'], ['idee', 'Facciamo una corsa?'], ['idee', 'Un tuffo?'], ['idee', 'Ci sediamo un po’?'], ['idee', 'Andiamo al molo!'], ['idee', 'Andiamo a sentire Eco!'], ['idee', 'Vieni a casa mia?'], ['idee', 'Posso venire a casa tua?'], ['idee', 'Una foto insieme?'],
   ['poi', 'Sì!'], ['poi', 'No, grazie.'], ['poi', 'Magari dopo.'], ['poi', 'Arrivo!'], ['poi', 'Che bello!'], ['poi', 'Ah ah ah!'], ['poi', 'Davvero?'], ['poi', 'Non lo so.'], ['poi', 'Un momento.'],
-  ['rift', 'Guarda il lago!'], ['rift', 'Che cielo!'], ['rift', 'Il lago sta salendo.'], ['rift', 'Il lago sta scendendo.'], ['rift', 'Il pianeta è vicinissimo!'], ['rift', 'Bei vestiti!'], ['rift', 'Bello il tuo zaino!'], ['rift', 'Che bella casa!'], ['rift', 'Hai visto dov’è Nebula?'], ['rift', 'Ho trovato un seme di luce!'], ['rift', 'Non trovo più la strada.'], ['rift', 'Questo è il mio posto preferito.'],
+  ['rift', 'Guarda il lago!'], ['rift', 'Che cielo!'], ['rift', 'Il lago sta salendo.'], ['rift', 'Il lago sta scendendo.'], ['rift', 'Il pianeta è vicinissimo!'], ['rift', 'Bei vestiti!'], ['rift', 'Bello il tuo zaino!'], ['rift', 'Che bella casa!'], ['rift', 'Hai già scritto il post di oggi?'], ['rift', 'Ho trovato un seme di luce!'], ['rift', 'Non trovo più la strada.'], ['rift', 'Questo è il mio posto preferito.'],
 ];
 export const GRUPPI = [['ciao', 'Saluti', 'hand'], ['idee', 'Proposte', 'flag'], ['poi', 'Risposte', 'chat'], ['rift', 'Il Rift', 'aurora']];
 const intero = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, cl = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -42,7 +42,7 @@ export function leggiCasa(s) {
 }
 /** il numero che cambia quando cambia la casa; '0' = chiusa alle visite */
 export const siglaCasa = s => (hashStr(s) || 1).toString(36);
-export const lookCorto = encode;
+export const lookCorto = codice;
 
 const LUOGO = /^(m|c:[a-z0-9]{4,12}|p:[a-z]{2,16})$/, SEQ = 1e9, vuoto = [];
 const coppia = (v, max) => Array.isArray(v) && intero(v[0], 0, max) && intero(v[1], 1, SEQ) ? v : null;
@@ -50,7 +50,7 @@ const coppia = (v, max) => Array.isArray(v) && intero(v[0], 0, max) && intero(v[
 export function leggi(r, era = null) {
   if (!r || typeof r !== 'object' || r.v !== VP) return null; const g = era?.g || vuoto, id = idPulito(r.i), luogo = typeof r.d === 'string' && LUOGO.test(r.d) ? r.d : null; if (!id || !luogo) return null;
   const p = era && r.p === g.p && r.d === g.d ? era.p : leggiPos(r.p, luogo !== 'm'); if (!p) return null; const o = { g: r, id, luogo, p };
-  o.nome = era && r.n === g.n ? era.nome : nomePulito(typeof r.n === 'string' ? r.n.slice(0, 80) : '') || 'Ospite'; o.lk = typeof r.l === 'string' && r.l.length === ORDER.length * 2 ? r.l : ''; o.look = era && era.lk === o.lk ? era.look : decode(o.lk);
+  o.nome = era && r.n === g.n ? era.nome : nomePulito(typeof r.n === 'string' ? r.n.slice(0, 80) : '') || 'Ospite'; o.lk = typeof r.l === 'string' && r.l[0] === 'P' && r.l.length <= 400 ? r.l : ''; o.look = era && era.lk === o.lk ? era.look : daCodice(o.lk);
   o.umore = intero(r.u, 0, UMORI.length - 1) ? UMORI[r.u] : 'calmo'; o.fa = intero(r.a, 0, FA.length - 1) ? r.a : 0; o.casa = typeof r.o === 'string' && /^[0-9a-z]{1,7}$/.test(r.o) ? r.o : '0';
   o.e = coppia(r.e, EMO.length - 1); o.durata = o.e && intero(r.e[2], 1, 99) ? r.e[2] / 10 : 2.4; o.f = coppia(r.f, FRASI.length - 1); o.r = Array.isArray(r.r) && typeof r.r[0] === 'string' && r.r[0].length < 40 && intero(r.r[1], 1, 3) && intero(r.r[2], 1, SEQ) ? r.r : null; o.h = typeof r.h === 'string' && r.h.length <= 600 ? r.h : null; return o;
 }

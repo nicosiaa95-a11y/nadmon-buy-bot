@@ -1,5 +1,6 @@
 // Gli abitanti del Rift: escono di casa, seguono la loro giornata, si siedono, corrono, suonano, salutano e dicono la loro sull'andamento.
 import { PEOPLE, IDP } from '../data/people.js';
+import { GENTE } from '../data/gente.js';
 import { VISITE, casaDi } from '../data/homes.js';
 import { G, cleanHome } from '../state.js';
 import { ui } from '../ui/ui.js';
@@ -10,7 +11,7 @@ import { Passante, porta } from './passante.js';
 import { sedute, libero } from './sedute.js';
 const RAD = Math.PI / 180, cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, R = Math.random, pesca = L => L[Math.floor(R() * L.length)];
 class Abitante extends Passante {
-  constructor(V, id, i) { const d = PEOPLE[id]; super(V, d.look, { seme: i * 7.31 + 2, passo: d.passo, scala: id === 'cometa' ? .94 : id === 'bullone' ? 1.05 : id === 'pixel' ? .96 : 1 }); this.id = id; this.d0 = d; this.edificio = V.W.posti[d.casa]; this.att = null; this.i = 0; this.t = 0; this.tG = 4 + R() * 9; this.frase = null; this.tF = 0; this.stato = ''; this.saluto = 0; this.g.umore = 'calmo'; }
+  constructor(V, id, i) { const d = PEOPLE[id]; super(V, GENTE[id], { seme: i * 7.31 + 2, passo: d.passo }); this.id = id; this.d0 = d; this.edificio = V.W.posti[d.casa]; this.att = null; this.i = 0; this.t = 0; this.tG = 4 + R() * 9; this.frase = null; this.tF = 0; this.stato = ''; this.saluto = 0; this.g.umore = 'calmo'; }
   /** che cosa deve fare a quest'ora */
   adesso(ora) { const g = this.d0.giorno, s = this.d0.secca; let k = g.length - 1; for (let i = 0; i < g.length; i++) if (ora >= g[i][0]) k = i; if (s && g[k][1] === 'sta' && this.V.W.yLago < .1 - (this.att === s ? 0 : .35)) return s; return g[k]; }
   /** ore di sonno: in casa, ma non apre */
@@ -23,7 +24,7 @@ class Abitante extends Passante {
   prossimo() {
     const { f, P } = this.cosa(); if (f === 'casa') { const o = this.edificio, q = porta(o); this.vai(q.fuori.x, q.fuori.z, { yaw: q.yaw + Math.PI, fn: () => this.varca(o, true) }); return; }
     const p = P[this.i % P.length]; if (f === 'panca') { const s = libero(this.V.sedute, p[0], p[1]); if (!s) { this.vai(p[0] + 1.1, p[1] + .9, { yaw: R() * 6 }); return; } this.vai(s.ux, s.uz, { fn: () => { if (!s.chi) this.siedi(s); } }); return; }
-    this.vai(p[0], p[1], { yaw: p[2] === undefined ? null : p[2] * RAD, v: f === 'corre' ? 4.1 : 0, fn: () => { this.t = p[3] ?? 0; if (f === 'ascolta') this._ascolta(p); if (f === 'palco') this.stato = 'suona'; } });
+    this.vai(p[0], p[1], { yaw: p[2] === undefined ? null : p[2] * RAD, v: f === 'corre' ? 5.4 : 0, fn: () => { this.t = p[3] ?? 0; if (f === 'ascolta') this._ascolta(p); if (f === 'palco') this.stato = 'suona'; } });
   }
 }
 export class Abitanti {

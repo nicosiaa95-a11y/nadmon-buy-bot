@@ -1,7 +1,7 @@
 // Arredare la casa: il catalogo con le miniature vere, le finiture, i colori di fuori, lo spazio. La stanza resta viva accanto al pannello; ciò che non è pagato torna al negozio quando si chiude.
 // In fondo il telescopio: si guarda il villaggio di fuori, si gira e si avvicina.
 import { h, icon, ui, sheet, tabs } from './ui.js';
-import { gemme } from './vestiario.js';
+import { gemme } from './pannelli.js';
 import { LUOGHI } from './mappa.js';
 import { G, spend, save } from '../state.js';
 import { I } from '../core/input.js';

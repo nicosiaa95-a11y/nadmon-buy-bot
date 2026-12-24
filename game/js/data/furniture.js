@@ -1,7 +1,7 @@
 // Arredi della casa. w,d = ingombro in metri; t: 'f' a terra, 'r' tappeto, 'w' a muro, 's' piccolo (sta anche sopra i mobili); h = altezza; su = quota del piano d'appoggio
 const A = (n, t, w, d, h, p, o = {}) => ({ n, t, w, d, h, p, ...o });
 export const MOBILI = {
-  cuccia: A('Cuccia di Nebula', 'f', 1, 1, .4, 0, { q: 'Conosci tutti gli abitanti e torna da Orione', c: 4, uso: 'neb', cat: 'riposo' }),
+  cuccia: A('Cuscinone', 'f', 1, 1, .4, 16, { c: 4, uso: 'siedi', cat: 'riposo' }),
   letto: A('Letto capsula', 'f', 1.5, 2, 1.1, 40, { c: 14, uso: 'dormi', cat: 'riposo' }),
   amaca: A('Amaca', 'f', 2, 1, 1.2, 55, { c: 7, uso: 'dormi', cat: 'riposo' }),
   divano: A('Divano', 'f', 2, 1, .9, 45, { c: 4, uso: 'siedi', cat: 'riposo' }),
@@ -32,7 +32,7 @@ export const MOBILI = {
   telescopio: A('Telescopio', 'f', 1, 1, 1.5, 45, { c: 10, uso: 'guarda', cat: 'speciali' }),
   jukebox: A('Jukebox', 'f', 1, .5, 1.5, 65, { c: 5, uso: 'musica', luce: [1, .3, 1], cat: 'speciali' }),
   specchio: A('Specchio', 'f', .5, .5, 1.7, 18, { c: 10, uso: 'vesti', cat: 'contenitori' }),
-  tiragraffi: A('Tiragraffi', 'f', 1, 1, 1.7, 26, { c: 0, uso: 'neb2', cat: 'riposo' }),
+  tiragraffi: A('Appendiabiti', 'f', 1, 1, 1.7, 26, { c: 4, uso: 'vesti', cat: 'contenitori' }),
   chitarra: A('Chitarra su cavalletto', 'f', .5, .5, 1.1, 0, { q: 'Suona con Eco, di sera al palco', c: 8, uso: 'suona', cat: 'speciali' }),
   coppa: A('Coppa della spiaggia', 's', .3, .3, .45, 0, { q: 'Vinci la corsa sulla spiaggia', c: 10, cat: 'speciali' }),
   casco: A('Elmetto in teca', 's', .5, .5, .5, 0, { q: 'Porta quattro rottami a Ruggine', c: 10, cat: 'speciali' }),

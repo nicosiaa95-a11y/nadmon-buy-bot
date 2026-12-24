@@ -310,8 +310,8 @@ def cuoci(uscita, solo=None, operai=4):
     import multiprocessing as mp
     os.makedirs(DISP, exist_ok=True); N = [n for n in PEZZI if not solo or n in solo or not os.path.exists(f'{DISP}/{n}.pk')]; [sfondo(s) for s in {PEZZI[n][1] for n in N} if s]
     with mp.get_context('fork').Pool(operai) as q: Q = dict(q.imap_unordered(_fai, sorted(N, key=lambda n: -len(n)), 1))
-    A = Pacco(); A.dati('ossa', OSSA.astype('f4'), padre=PADRE_R, nomi=NOMI)
-    for n in PEZZI: L = Q.get(n) or pickle.load(open(f'{DISP}/{n}.pk', 'rb')); A.mesh(n, *L, reticolo=RET, **EXTRA[n]); print(n, [len(m.t) for m in L], end='  ' if n not in Q else ' *  ')
-    print(); return A.scrivi(uscita)
+    A, F = Pacco(), Pacco(); A.dati('ossa', OSSA.astype('f4'), padre=PADRE_R, nomi=NOMI) # due pacchi: forme leggere (si parte subito), poi i dettagli fini da vicino
+    for n in PEZZI: L = Q.get(n) or pickle.load(open(f'{DISP}/{n}.pk', 'rb')); A.mesh(n, *L[1:], reticolo=RET, da=1, **EXTRA[n]); F.mesh(n, L[0], reticolo=RET); print(n, [len(m.t) for m in L], end='  ' if n not in Q else ' *  ')
+    print(); return A.scrivi(uscita), F.scrivi(uscita.replace('.txt', '_fini.txt'))
 if __name__ == '__main__':
     import time; t0 = time.time(); import persone, chiome, abiti, accessori; print(persone.cuoci(sys.argv[1], sys.argv[2:] or None), round(time.time() - t0, 1), 's')

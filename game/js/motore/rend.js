@@ -6,9 +6,9 @@ import { materiaOmbra, UO, UST, qualitaOmbre } from './materia.js';
 
 // Tre livelli. px = pixel massimi disegnati (milioni); il regolatore automatico scende e risale da solo dentro questi limiti.
 export const LIVELLI = {
-  bassa: { nome: 'Leggera', dpr: 1, px: .75, msaa: 2, om: 1024, tap: 0, raggio: 20, rif: 0, verde: .55, mat: .5, lontano: 58, det: .55 },
-  media: { nome: 'Media', dpr: 1.5, px: 1.35, msaa: 4, om: 1536, tap: 1, raggio: 23, rif: .33, verde: .8, mat: 1, lontano: 74, det: .85 },
-  alta: { nome: 'Alta', dpr: 2, px: 2.6, msaa: 4, om: 2048, tap: 2, raggio: 26, rif: .5, verde: 1, mat: 1, lontano: 95, det: 1.25 },
+  bassa: { nome: 'Leggera', dpr: 1, px: .75, msaa: 2, om: 1024, tap: 0, raggio: 20, rif: 0, verde: .55, mat: .5, lontano: 58, det: .55, vicini: 1 },
+  media: { nome: 'Media', dpr: 1.5, px: 1.35, msaa: 4, om: 1536, tap: 1, raggio: 23, rif: .33, verde: .8, mat: 1, lontano: 74, det: .85, vicini: 2 },
+  alta: { nome: 'Alta', dpr: 2, px: 2.6, msaa: 4, om: 2048, tap: 2, raggio: 26, rif: .5, verde: 1, mat: 1, lontano: 95, det: 1.25, vicini: 4 },
 };
 const QV = `precision highp float; out vec2 u; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);u=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
 const quadro = (f, un, def, extra) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: QV, fragmentShader: 'precision highp float; in vec2 u; out vec4 o;\n' + f, uniforms: un, defines: def || {}, depthTest: false, depthWrite: false, ...extra });

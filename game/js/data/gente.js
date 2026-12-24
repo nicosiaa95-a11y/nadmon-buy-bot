@@ -1,5 +1,6 @@
-// L'aspetto dei nove abitanti e i completi già pronti. Ogni persona parte da BASE e cambia solo ciò che la distingue.
+// L'aspetto dei nove abitanti, i completi già pronti e le persone a caso. Ogni persona parte da BASE e cambia solo ciò che la distingue.
 import { BASE, TURCHESE } from './aspetto.js';
+import { FAMIGLIE, PELLI, CHIOME } from './tinte.js';
 const E = (a, b = a, c, d) => ({ iSA: a, iSB: b, iDA: c ?? a, iDB: d ?? b }), H = (a, p = a, q = 0, s = a, o) => ({ caA: a, caP: p, caQ: q, caS: s, soC: o ?? a }), V = (s, n, a = 0xffffff, b = 0xffffff, c = 0xffffff, f = 0, p = 0) => ({ [s]: n, [s + 'A']: a, [s + 'B']: b, [s + 'C']: c, [s + 'F']: f, [s + 'P']: p });
 const P = (...x) => Object.assign({ ...BASE }, ...x);
 export const GENTE = {
@@ -11,7 +12,7 @@ export const GENTE = {
   cometa: P({ alt: 28, cor: 60, tes: 56, pel: 0xffd3b2, guC: 0xf28a8a, guQ: 75, occ: 5, pup: 0, sop: 2, soC: 0xc9c4d4, boc: 0, nas: 4, caF: 3, caD: 2, caX: 5, orn: 2, orC: 0xb9f2ff }, E(0x7a6ad0, 0xc9bcff), H(0xe3dfea, 0xd9c8f0, 25), V('eye', 1, 0xe8b4a0), V('top', 9, 0xd8628e, 0xfff1e0, 0x7a4fc0), V('leg', 5, 0x6a5a86, 0x4a3a66), V('fee', 6, 0xc98aa0, 0xfff3ec, 0xfff3ec)),
   pixel: { ...TURCHESE },
   eco: P({ alt: 64, cor: 36, gam: 60, pel: 0x9a6240, guQ: 15, guC: 0xb04a50, occ: 5, pup: 2, lus: 1, sop: 1, boc: 5, nas: 2, caF: 10, caD: 7, orn: 5, orC: 0xc9d3e0, seg: 0 }, E(0x9945ff, 0xe0b0ff), H(0x1b1822, 0x9945ff, 55, 0x7b2bff), V('top', 7, 0x1b1a2a, 0xf6f0ff, 0x8a2ff0, 0, 2), V('leg', 6, 0x1b1a2a, 0x111020, 0xc9d3e0), V('fee', 4, 0x111014, 0x0a0a0f), V('nec', 5, 0x8a2ff0, 0xf5c542), V('bac', 6, 0xc9853a, 0x3a2415, 0x8a2ff0)),
-  ruggine: P({ alt: 50, spa: 56, pel: 0xd49a6c, guC: 0xc8553a, guQ: 50, occ: 3, pup: 0, sop: 7, boc: 6, nas: 1, seg: 3, seL: 1, bar: 1, baC: 0x5a3520, caF: 9, caD: 7 }, E(0xc8693c, 0xffc27a), H(0xa8481f, 0x5a2410, 35), V('hat', 11, 0xc8693c, 0x3a3d46, 0xffffff), V('eye', 5, 0x29221f, 0xf5c542), V('top', 6, 0x7a5a3a, 0x3a2a1c, 0xf5c542), V('leg', 0, 0x4a4238, 0x2e2822, 0xc9d3e0), V('fee', 2, 0x5a3a22, 0x2a1a10, 0xc8693c), V('glo', 2, 0x3a2a1c, 0xc8693c), V('bac', 1, 0x6b5a3a, 0x4a3a24, 0xc8693c), { luc: 0xffd27a }),
+  ruggine: P({ alt: 50, spa: 56, pel: 0xd49a6c, guC: 0xc8553a, guQ: 50, occ: 3, pup: 0, sop: 7, boc: 6, nas: 1, seg: 3, seL: 1, seC: 0xb0705a, bar: 1, baC: 0x5a3520, caF: 9, caD: 7 }, E(0xc8693c, 0xffc27a), H(0xa8481f, 0x5a2410, 35), V('hat', 11, 0xc8693c, 0x3a3d46, 0xffffff), V('eye', 5, 0x29221f, 0xf5c542), V('top', 6, 0x7a5a3a, 0x3a2a1c, 0xf5c542), V('leg', 0, 0x4a4238, 0x2e2822, 0xc9d3e0), V('fee', 2, 0x5a3a22, 0x2a1a10, 0xc8693c), V('glo', 2, 0x3a2a1c, 0xc8693c), V('bac', 1, 0x6b5a3a, 0x4a3a24, 0xc8693c), { luc: 0xffd27a }),
 };
 // completi pronti: cambiano solo i vestiti, mai il corpo e il viso
 const VUOTO = { ...V('hat', 0), ...V('eye', 0), ...V('nec', 0), ...V('glo', 0), ...V('bac', 0) }, Q = (...x) => Object.assign({ ...VUOTO }, ...x);
@@ -31,3 +32,13 @@ export const COMPLETI = [
   { n: 'Re del meme', o: Q(V('hat', 6, 0xf5c542, 0xea3943, 0x39dcff), V('eye', 7, 0x111014, 0xffffff), V('top', 9, 0x9945ff, 0xf5c542, 0xffffff), V('leg', 2, 0xf5c542, 0x9945ff, 0xffffff), V('fee', 3, 0xf5c542, 0x9945ff, 0xffffff), V('nec', 3, 0xf7931a, 0xfff3c4)) },
   { n: 'Giardino zen', o: Q(V('top', 8, 0x16c784, 0xfff6e6, 0x1b5e45, 0, 11), V('leg', 5, 0x1f3a33), V('fee', 3, 0x5a3a22, 0x2a1a10, 0xf5c542), V('hat', 10, 0xfff6e6, 0x16c784)) },
 ];
+/** una persona a caso, ma ben vestita: corpo e viso vari, un completo pronto oppure pezzi di una stessa famiglia di tinte */
+export function aCaso(R = Math.random) {
+  const p = L => L[Math.floor(R() * L.length)], n = (a, b) => Math.round(a + R() * (b - a)), si = q => R() < q, tinta = f => p(f.c)[1], scuro = (c, k) => [16, 8, 0].reduce((v, s) => v | Math.round((c >> s & 255) * k) << s, 0), F = p(FAMIGLIE.slice(0, 6)), G = si(.5) ? FAMIGLIE[6] : p(FAMIGLIE);
+  const pelle = si(.86) ? p(PELLI.slice(0, 10))[1] : p(PELLI.slice(10))[1], ca = si(.62) ? p(CHIOME.slice(0, 11))[1] : p(CHIOME.slice(11))[1], pu = si(.35) ? tinta(F) : ca, donna = si(.5), o = { ...BASE, alt: n(26, 74), cor: n(30, 72), tes: n(42, 58), spa: n(36, 66), gam: n(38, 64), pel: pelle, guC: scuro(pelle, .82) | 0x300000, guQ: n(20, 65), gua: p([1, 1, 1, 2, 3]) };
+  Object.assign(o, { occ: n(0, 8), ocG: n(40, 60), ocI: n(35, 65), cig: donna ? n(50, 85) : n(25, 55), iri: n(0, 4), pup: si(.75) ? 0 : n(1, 10), lus: n(0, 5), sop: n(0, 8), nas: n(0, 4), boc: p([0, 1, 2, 2, 5, 6]), len: si(.2) ? n(1, 2) : 0, seg: si(.14) ? n(1, 14) : 0, seL: n(0, 1), seC: tinta(F), ore: si(.06) ? 1 : 0, orn: si(donna ? .5 : .15) ? n(1, 5) : 0, orC: tinta(FAMIGLIE[3]) }, E(tinta(F), tinta(p(FAMIGLIE.slice(0, 5)))), H(ca, pu, pu === ca ? 0 : n(25, 65), si(.3) ? pu : ca, scuro(ca, .62)));
+  Object.assign(o, donna ? { caF: p([0, 2, 3, 4, 5, 8, 10]), caD: p([2, 3, 4, 5, 6, 7]), caX: si(.45) ? p([3, 4, 5, 6, 8]) : 0 } : { caF: p([1, 2, 3, 6, 7, 8, 9]), caD: p([0, 1, 2, 7, 8, 9]), caX: si(.12) ? p([1, 2, 7]) : 0 }); if (!donna && si(.3)) Object.assign(o, { bar: n(1, 4), baC: scuro(ca, .9) });
+  if (si(.6)) return Object.assign(o, p(COMPLETI).o); const a = tinta(F), b = tinta(G), c = tinta(si(.5) ? F : FAMIGLIE[3]), sc = tinta(FAMIGLIE[6]), m = (s, k, x, y, z, f = 0, q = 0) => Object.assign(o, V(s, k, x, y, z, f, q));
+  m('top', p([0, 1, 1, 2, 3, 4, 5, 7, 9, 13, 14, 16, ...(donna ? [12, 12, 8] : [6])]), a, b, c, si(.15) ? n(1, 7) : 0, si(.35) ? n(1, 14) : 0); m('leg', p([0, 0, 1, 1, 2, 4, 5, 6, 7, ...(donna ? [3, 3] : [])]), si(.6) ? sc : b, scuro(sc, .7), a); m('fee', p([0, 0, 1, 1, 2, 3, 4, 5, 6]), si(.5) ? a : 0xf4efe9, scuro(sc, .6), c);
+  if (si(.34)) m('hat', p([1, 1, 2, 3, 4, 7, 9, 10, 13, 15]), b, a, c); if (si(.24)) m('eye', p([1, 1, 2, 3, 7]), p([0x16151a, 0xf5c542, a]), c, 0x16151a); if (si(.24)) m('nec', p([1, 1, 3, 5, 6, 8]), b, c, a); if (si(.2)) m('glo', p([2, 3, 4]), sc, c); if (si(.26)) m('bac', p([1, 1, 2, 6]), b, scuro(b, .6), c); o.luc = tinta(FAMIGLIE[4]); return o;
+}

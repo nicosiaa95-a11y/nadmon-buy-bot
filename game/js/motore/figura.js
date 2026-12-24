@@ -38,12 +38,14 @@ export class Figura {
     this.acc = 0; this.frena = 0; this.fermoDa = 0; this.vp = 0; this.mo = { cx: [0, 0], cz: [0, 0], lx: [0, 0], lz: [0, 0], sx: [0, 0], pi: [0, 0], ro: [0, 0] };
     const j = sarta.pk.j.testa, un = this.un = { ...U, ...UG, uRiga: { value: this.riga }, uQ: { value: new T.Vector4(...j.o, j.q) }, uVis: { value: new T.Vector4(0, 0, 0, .2) }, uSgu: { value: new T.Vector4(0, 0, 1, 0) }, uCig: { value: new T.Vector4(0, 0, 0, 0) }, uOgg: { value: new T.Vector4(0, 0, 0, 0) }, uSfu: { value: 0 }, ...this.proprie() };
     const mat = this.mat = registra(new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, defines: { OSSA: 1, OMBRE: OPZ.OMBRE }, uniforms: un })); mat.userData.v = { OSSA: 1 }; mat.userData.ombra = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: OVS, fragmentShader: OFS, defines: { OSSA: 1 }, uniforms: { ...U, ...UO, uOssa: UG.uOssa, uRiga: un.uRiga, uQ: un.uQ }, side: T.DoubleSide, colorWrite: false });
-    this.mesh = new T.Mesh(new T.BufferGeometry(), mat); this.mesh.matrixAutoUpdate = false; this.mesh.userData.gatto = this; this.G = []; this.l = -1; this.vesti(aspetto); R.metti(this.mesh, { om, rif: true });
+    this.mesh = new T.Mesh(new T.BufferGeometry(), mat); this.mesh.matrixAutoUpdate = false; this.mesh.userData.figura = this; this.G = []; this.l = -1; this.vesti(aspetto); R.metti(this.mesh, { om, rif: true });
   }
   proprie() { return {}; }
   /** i livelli di dettaglio si cuciono solo quando servono; il 2 fa anche ombra e riflesso */
   vesti(L) { const v = this.G; this.look = L; this.G = [null, null, this.sarta.geo(L, 2)]; const l = this.l; this.l = -1; this.lod(l < 0 ? 2 : l); v.forEach(g => g && this.sarta.lascia(g)); }
   lod(l) { if (l === this.l) return; this.l = l; this.mesh.geometry = this.G[l] ??= this.sarta.geo(this.look, l); const u = this.mesh.userData; if (u.gem) u.gem.geometry = this.G[2]; if (u.spe) u.spe.geometry = this.G[2]; }
+  /** ricuce il livello più ricco (sono arrivati i dettagli fini) */
+  rifinisci() { const v = this.G[0]; if (!v) return false; this.G[0] = null; if (this.l === 0) { this.l = -1; this.lod(0); } this.sarta.lascia(v); return true; }
   via() { this.R.togli(this.mesh); this.G.forEach(g => g && this.sarta.lascia(g)); libere.push(this.riga); Ombrine.unica?.metti(this.riga, 0, 0, 0, 0, 0); this.mat.dispose(); this.mat.userData.ombra.dispose(); }
   fai(e, durata = 2.4) { this.emo = e; this.emoT = 0; this.emoD = durata; }
   /** avanza animazione, viso e ossa. st: {vel, aria, vy, siede, nuota, tiene} */

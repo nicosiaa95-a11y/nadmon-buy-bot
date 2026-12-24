@@ -3,8 +3,8 @@ import { D, SALUTI, CHIACCHIERE, PACCHI } from '../data/dialogues.js';
 const OP = { '=': (a, b) => String(a ?? '') === b, '!=': (a, b) => String(a ?? '') !== b, '>=': (a, b) => (+a || 0) >= +b, '<=': (a, b) => (+a || 0) <= +b, '>': (a, b) => (+a || 0) > +b, '<': (a, b) => (+a || 0) < +b };
 export const parseCond = c => c ? c.split(' & ').map(t => { const m = t.trim().match(/^(!?)([a-z]+(?:\.[a-zA-Z]+)?)(?:(!=|>=|<=|=|>|<)([\w-]+))?$/); if (!m || (m[1] && m[3])) throw new Error('condizione non valida: ' + c); return { no: !!m[1], v: m[2], op: m[3], b: m[4] }; }) : [];
 export const check = (c, vars) => parseCond(c).every(t => { const v = vars(t.v); return t.op ? OP[t.op](v, t.b) : !!v !== t.no; });
-export const VARS = ['fase', 'fascia', 'aurora', 'luna', 'arc', 'nome', 'noti', 'mancano', 'semi', 'gemme', 'dest', 'oggi', 'consegna', 'pacchi', 'pronto', 'giu', 'record', 'suona'], GRUPPI = ['a', 'n', 'q', 'f'];
-export const COMANDI = ['q', 'dai', 'gemme', 'semi', 'prendi', 'segna', 'apri', 'pacco', 'consegna', 'gara', 'arc', 'mobile'];
+export const VARS = ['fase', 'fascia', 'aurora', 'luna', 'arc', 'nome', 'noti', 'mancano', 'semi', 'gemme', 'dest', 'oggi', 'consegna', 'pacchi', 'pronto', 'giu', 'record', 'suona', 'missione'], GRUPPI = ['a', 'n', 'q', 'f'];
+export const COMANDI = ['q', 'gemme', 'semi', 'prendi', 'segna', 'apri', 'pacco', 'consegna', 'gara', 'arc', 'mobile'];
 const dette = new Map(); // ultime frasi sentite, per non ripetersi
 export function frase(id, che, vars, R = Math.random) {
   let L; if (che === 'saluto') { const s = SALUTI[id], f = vars('fascia'), k = f === 'mattina' || f === 'alba' ? 'mattina' : f === 'pomeriggio' ? 'giorno' : 'sera'; L = [...(s[k] || s.giorno), ...(vars('a.' + id) >= 3 ? s.amico || [] : [])]; }
