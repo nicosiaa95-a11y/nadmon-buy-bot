@@ -1,5 +1,7 @@
 // Avvio: carica il villaggio, mostra il titolo, poi tiene il ritmo dei fotogrammi.
 import { Villaggio } from './gioco/scena.js';
+import { chi, investi } from './rete/chi.js';
+import { CAPO } from './data/aspetto.js';
 import { Partita } from './gioco/partita.js';
 import { Ritmo } from './gioco/ritmo.js';
 import { Ritratti } from './motore/ritratto.js';
@@ -86,7 +88,7 @@ let avviando = false;
 async function entra(fn) { if (avviando) return; avviando = true; await ui.fade(true, 420); fn(); $('title').classList.add('via'); document.body.classList.remove('titolo'); avviando = false; await ui.fade(false, 520); }
 function gioco(p) { regia = null; V.occ.gira(null); V.occ.k = 0; V.occ.scarto = [0, 0]; V.occ.sc = [0, 0]; const s = V.pl.seduto; if (s) V.pl.alzati(); V.pl.g.atterra(0); if (p) { V.pl.metti(p[0], p[2], p[1], p[3]); V.occ.giro = V.occ.g = p[3] + Math.PI; V.occ.subito(V.pl.p); } ui.cine = null; ui.sync(); G.scena = 'mondo'; ui.suggerimenti(true); setTimeout(() => ui.suggerimenti(false), 42000); }
 const PIAZZA = [-20.6, 2, 6.4, Math.PI * .92];
-function continua() { entra(() => { gioco(G.s.pos || PIAZZA); ui.banner('Giorno ' + G.giorno() + ', ' + fascia(V.ora), 'Il Rift ti aspettava'); emit('gemme'); }); }
+function continua() { entra(() => { investi(); gioco(G.s.pos || PIAZZA); ui.banner('Giorno ' + G.giorno() + ', ' + fascia(V.ora), 'Il Rift ti aspettava'); emit('gemme'); }); }
 // ---- partita nuova: chi sei, dove abiti, la firma ----------------------------------------------------------
 // Si può tornare indietro a ogni passo. La partita di prima resta salvata finché non si firma il registro.
 /** la luce scelta in posa: il cielo ci scivola per la via più corta, e alla fine torna all'ora vera */
@@ -94,7 +96,7 @@ function luce(dt) { const s = G.posa?.ora ?? null; if (s === null && V.luce == n
 let prima = null, cambiando = false, passoN = '', oraN = 9.6, buioN = 0;
 async function nuova() {
   if (avviando || G.s.nome && !await ui.ask('Ricominciare da capo?', 'La partita di ' + G.s.nome + ' verrà sostituita appena firmi il registro della colonia.', 'Ricomincia', 'Annulla', true)) return;
-  prima = G.s; if (prima.nome) { G.s = fresh(); G.s.opz = prima.opz; } entra(() => { V.pl.alzati(); V.pl.g.vesti({ ...G.s.look }); G.scena = 'crea'; ui.cine = null; oraN = 9.6; buioN = 0; partita.nido.modello(); PASSI.chi(); });
+  prima = G.s; if (prima.nome) { G.s = fresh(); G.s.opz = prima.opz; if (G.admin) G.s.look = { ...CAPO }; } entra(() => { V.pl.alzati(); V.pl.g.vesti({ ...G.s.look }); G.scena = 'crea'; ui.cine = null; oraN = 9.6; buioN = 0; partita.nido.modello(); PASSI.chi(); });
 }
 const PASSI = {
   chi() { passoN = 'chi'; V.pl.metti(-20.9, 6.2, 2, .5); regia = regiaPersona(); ui.open('creatore', { nuovo: 1, avanti: () => vai('casa'), indietro: lascia }); },
@@ -111,7 +113,7 @@ async function lascia() { if (cambiando || !await ui.ask('Tornare al titolo?', '
 /** firmato: un saluto e si comincia, davanti alla propria casa */
 function inizia() {
   ui.cine = {}; ui.closeAll(); ui.sync(); V.occ.scarto = [0, 0]; V.pl.g.fai('saluta', 1.6); setTimeout(() => {
-    const s = G.s, g = regia.gradi() * RAD, o = V.occ; s.nato = Date.now(); s.sfas = s.sf0 = oraDi(oraN); regia = null; o.gira(null); o.giro = g; o.alto = 33 * RAD; o.dist = 9.6; o.subito({ x: V.pl.p.x, y: V.pl.y, z: V.pl.p.z }); G.scena = 'mondo'; ui.cine = null; ui.sync(); ui.suggerimenti(true); setTimeout(() => ui.suggerimenti(false), 42000); save(true); emit('gemme'); emit('inizio'); ui.banner(MODELLI[s.casa.mod].n, 'Da oggi abiti qui, ' + s.nome); G.casine?.via(); G.casine = null;
+    const s = G.s, g = regia.gradi() * RAD, o = V.occ; s.nato = Date.now(); if (G.admin) s.capo = 1; s.sfas = s.sf0 = oraDi(oraN); regia = null; o.gira(null); o.giro = g; o.alto = 33 * RAD; o.dist = 9.6; o.subito({ x: V.pl.p.x, y: V.pl.y, z: V.pl.p.z }); G.scena = 'mondo'; ui.cine = null; ui.sync(); ui.suggerimenti(true); setTimeout(() => ui.suggerimenti(false), 42000); save(true); emit('gemme'); emit('inizio'); ui.banner(MODELLI[s.casa.mod].n, 'Da oggi abiti qui, ' + s.nome); G.casine?.via(); G.casine = null;
   }, 1500);
 }
 
@@ -136,7 +138,7 @@ async function avvio() {
   await V.carica(passi); V.gioca({ ...s.look }); applica('segue'); applica('moto'); G.ritratti = new Ritratti(V.R, V.S); partita = G.partita = new Partita(V); trend.update(0, true); G.audio = window.AudioContext && (!test || P.has('audio')) ? new Regia(V, partita) : null; initInput($('c'), $('stick'), ui); window.I = I; window.G = G; window.ui = ui;
   addEventListener('visibilitychange', () => { if (document.hidden) partita.salva(true); }); addEventListener('pagehide', () => partita.salva(true)); await document.fonts?.ready;
   window.__passo = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) passo(dt); }; window.__disegna = (dt = .016) => { disegna(dt); return { ...V.R.st }; };
-  if (P.get('dove') === 'mondo') { gioco(PIAZZA); G.s.nome ||= 'Prova'; $('title').classList.add('via'); document.body.classList.remove('titolo'); } else titolo(); passo(.016); await V.prepara(); emit('gemme'); document.body.classList.remove('carica'); if (nota === 'riserva') ui.toast({ t: 'Partita recuperata', s: 'Ho usato la copia di riserva.', ic: 'check' }); if (nota === 'corrotto') ui.toast({ t: 'Salvataggio illeggibile', s: 'Si riparte da capo.', ic: 'info' }); if (nota === 'nuovo') ui.toast({ t: 'Salvataggio più recente', s: 'Ricarica la pagina per avere l’ultima versione del gioco.', ic: 'info', ms: 9000 }); window.__pronto = 1; G.audio?.prepara(); window.claude?.hot?.snapshot?.(() => { partita.salva(true); return { dove: G.scena }; }); if (!test) ciclo(); if (ripresa && G.s.nome && G.scena === 'titolo') continua();
+  if (P.get('dove') === 'mondo') { gioco(PIAZZA); G.s.nome ||= 'Prova'; $('title').classList.add('via'); document.body.classList.remove('titolo'); } else titolo(); passo(.016); await V.prepara(); emit('gemme'); document.body.classList.remove('carica'); if (nota === 'riserva') ui.toast({ t: 'Partita recuperata', s: 'Ho usato la copia di riserva.', ic: 'check' }); if (nota === 'corrotto') ui.toast({ t: 'Salvataggio illeggibile', s: 'Si riparte da capo.', ic: 'info' }); if (nota === 'nuovo') ui.toast({ t: 'Salvataggio più recente', s: 'Ricarica la pagina per avere l’ultima versione del gioco.', ic: 'info', ms: 9000 }); window.__pronto = 1; chi(); G.audio?.prepara(); window.claude?.hot?.snapshot?.(() => { partita.salva(true); return { dove: G.scena }; }); if (!test) ciclo(); if (ripresa && G.s.nome && G.scena === 'titolo') continua();
 }
 // se la pagina viene aggiornata mentre si gioca, si riparte da dove si era
 const via = st => { ripresa = st && st.dove === 'mondo' ? 1 : 0; avvio().catch(e => { window.__err = e.stack || String(e); console.error(e); errore('Qualcosa è andato storto', 'Non sono riuscito a caricare il villaggio. Controlla la connessione e riprova.'); }); }, hot = window.claude?.hot; if (hot?.ready) hot.ready(via); else via(hot?.data);

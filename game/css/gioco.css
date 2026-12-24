@@ -603,7 +603,7 @@ a.btn{text-decoration:none}.btn[aria-disabled=true]{filter:saturate(.3) opacity(
   .registro .cammeo{width:6rem;height:7.15rem}
   .lato>.editor{width:100%;max-height:58dvh}
   .medaglie{right:auto;left:0;width:100%;top:-2.1rem;transform:none;display:flex;justify-content:center;gap:.2rem}.medaglie button[aria-selected=true]{transform:translateY(-.3rem) scale(1.14)}.medaglie span{display:none}
-  .editor>header{padding-top:1.3rem}.lato>.editor>footer{top:1.35rem}.editor.nuovo>header .x{right:auto;left:.3rem;top:auto;bottom:calc(100% + .7rem)}
+  .editor>header{padding-top:1.3rem}.lato>.editor>footer{top:1.35rem}.editor.nuovo>header .x{position:fixed;right:auto;left:calc(.8rem + var(--sl));top:calc(.8rem + var(--st))}
   .aiuto{right:auto;left:50%;transform:translateX(-50%);bottom:calc(100% + 2.6rem);max-width:min(22rem,88vw);text-align:center}
 }
 /* missioni sul telefono */

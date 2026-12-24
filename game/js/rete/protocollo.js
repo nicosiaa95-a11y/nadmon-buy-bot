@@ -5,7 +5,7 @@ import { IDS } from '../data/furniture.js';
 import { cleanHome } from '../state.js';
 import { hashStr } from '../core/util.js';
 export const VP = 2; // versione del protocollo: chi ne parla un'altra non si vede
-export const EMO = ['saluta', 'balla', 'gioia', 'pensa', 'applaude', 'prende', 'mostra', 'spavento', 'dorme', 'eroe', 'fianchi'], UMORI = ['calmo', 'felice', 'triste', 'arrabbiato'];
+export const EMO = ['saluta', 'balla', 'gioia', 'pensa', 'applaude', 'prende', 'mostra', 'spavento', 'dorme', 'eroe', 'fianchi'], UMORI = ['calmo', 'felice', 'triste', 'arrabbiato', 'sorpreso', 'dubbio'];
 /** che cosa sta facendo: l'icona sopra la testa e le parole nell'elenco */
 export const FA = [null, ['chat', 'Sta parlando con qualcuno'], ['menu', 'Guarda il menu'], ['sofa', 'Sta arredando'], ['shirt', 'Si sta cambiando'], ['moon', 'Torna subito']];
 /** richieste rivolte a una persona sola */

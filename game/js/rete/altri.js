@@ -141,7 +141,7 @@ export class Altri {
   mostra(scelto) {
     const V = this.V, pl = V.pl; if (this.pa.gente.parlante) return; const T_G = (a, y, o) => { const s = V.schermo(a.x, y, a.z); if (!s || s.x < -80 || s.x > V.R.L + 80 || s.y < 0 || s.y > V.R.A + 60) return; o(s); };
     for (const p of this.P.values()) { const a = p.a; if (!a || a.d > 26) continue; const q = p.q, f = FA[q.fa]; T_G(a.p, a.y + (a.st.siede === 1 ? 1.2 : a.st.siede ? 1.28 : a.st.nuota ? 1.62 : 1.52) * a.g.scala + (q.look.hat ? .16 : 0), s => ui.tag(a.id, { n: scelto === 'gioc' && this.vic === a ? '' : a.nome, r: f && a.d < 9 ? f[1] : '', say: a.frase, cls: 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1), a: cl((a.frase ? 30 : 25) - a.d) })); }
-    if (this.io) T_G(pl.p, pl.y + (pl.seduto ? 1.2 : 1.52) * pl.g.scala + (G.s.look.hat ? .16 : 0), s => ui.tag('io', { say: this.io.t, cls: 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1) }));
+    if (this.io || G.admin) T_G(pl.p, pl.y + (pl.seduto ? 1.2 : 1.52) * pl.g.scala + (G.s.look.hat ? .16 : 0), s => ui.tag('io', { say: this.io?.t, n: G.admin ? G.s.nome : '', r: G.admin && !this.io ? 'Admin' : '', cls: G.admin ? 'ad' : 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1) })); // la propria targa la vede solo chi amministra
   }
   /** chi c'è attorno, per la vista periferica */
   vicini() { const l = this.luogo(); return this.lista().filter(p => p.q.luogo === l && p.buf.length).slice(0, 24).map(p => { const s = p.a ? p.a.p : p.buf.at(-1); return { id: p.k, x: s.x, z: s.z, look: p.q.look }; }); }
