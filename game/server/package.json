@@ -1,0 +1,10 @@
+{
+  "name": "nebula-cat-rift-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Server del Rift: serve i file del gioco e mette in contatto chi gioca nello stesso momento",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs", "test": "node --test" },
+  "dependencies": { "ws": "^8.18.0" }
+}
