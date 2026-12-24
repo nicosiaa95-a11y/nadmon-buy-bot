@@ -27,7 +27,13 @@ export class Villaggio {
   gioca(look, x = -20.6, z = 5.4, yaw = .2) { this.pl = new Giocatore(this.R, this.S, this.F, this.fx, look); this.pl.metti(x, z, 2, yaw); this.neb = new Compagna(this.R, this.N, this.F, this.fx); this.neb.metti(x - 1, z - .6, 2, yaw); this.pl.g.primo = this.neb.g.primo = true; this.occ.subito(this.pl.p); return this; }
   lago(a) { this.acqua = a; const y = LAGO(a); if (Math.abs(y - this.lagoY) > .0015) { this.lagoY = y; this.W.quotaLago(y); } }
   passo(dt, I, look) {
-    this.t += dt; if (this.dentro) return this.dentro.passo(dt, I, look); const { pl, neb, occ, F } = this; pl.passo(dt, I, occ.g); neb.passo(dt, pl); this.cammini.passo(); for (const e of this.extra) e.passo(dt, this); scosta(this); occ.passo(dt, { x: pl.p.x, y: pl.y, z: pl.p.z }, { yaw: pl.yaw, vel: pl.vel, aria: pl.aria, seduto: pl.seduto && pl.seduto.tipo === 1 }, look, F); this.fx.passo(dt);
+    this.t += dt; if (this.dentro) { this.neb.g.un.uSfu.value = 0; return this.dentro.passo(dt, I, look); } const { pl, neb, occ, F } = this; pl.passo(dt, I, occ.g); neb.passo(dt, pl); this.cammini.passo(); for (const e of this.extra) e.passo(dt, this); scosta(this); occ.passo(dt, { x: pl.p.x, y: pl.y, z: pl.p.z }, { yaw: pl.yaw, vel: pl.vel, aria: pl.aria, seduto: pl.seduto && pl.seduto.tipo === 1 }, look, F); this._sfuma(dt); this.fx.passo(dt);
+  }
+  /** chi finisce addosso all'obiettivo svanisce in una retina; durante un dialogo anche chi passa davanti ai due che parlano */
+  _sfuma(dt) {
+    const C = this.R.cam, P = C.position, r = this.occ.ripresa, k = 1 - Math.exp(-9 * dt); let D = 0, ux = 0, uy = 0, uz = 0, lg = 0; if (r?.chi) { ux = r.c[0] - P.x; uy = r.c[1] - P.y; uz = r.c[2] - P.z; D = Math.hypot(ux, uy, uz) || 1; ux /= D; uy /= D; uz /= D; lg = Math.tan(C.fov * Math.PI / 360) * C.aspect; }
+    const f = (g, x, y, z, salvo) => { const dx = x - P.x, dy = y + .7 - P.y, dz = z - P.z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2), u = g.un.uSfu; let v = Math.max(0, Math.min(1, (2.9 - d) / 1.3)); if (D && !salvo) { const t = dx * ux + dy * uy + dz * uz; if (t > 0 && t < D - .45 && Math.sqrt(Math.max(0, d2 - t * t)) < t * lg + .5) v = 1; } if (u.value !== v) u.value = Math.abs(v - u.value) < .01 ? v : u.value + (v - u.value) * k; };
+    for (const a of this.gente) if (!a.dentro) f(a.g, a.p.x, a.y, a.p.z, a.g === r?.chi); f(this.neb.g, this.neb.p.x, this.neb.p.y, this.neb.p.z, true);
   }
   /** punto del mondo → pixel dello schermo, con la stessa curvatura dello shader; null se è fuori vista */
   schermo(x, y, z) { const C = this.R.cam, K = U.uCur.value, D = U.uCurD.value, d = Math.max((x - K.x) * D.x + (z - K.y) * D.y, 0); PV.set(x, y - d * d * K.z, z).applyMatrix4(C.matrixWorldInverse); const pr = -PV.z; if (pr < .4) return null; PV.applyMatrix4(C.projectionMatrix); return { x: (PV.x * .5 + .5) * this.R.L, y: (.5 - PV.y * .5) * this.R.A, d: pr }; }

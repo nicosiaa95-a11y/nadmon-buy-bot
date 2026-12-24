@@ -13,6 +13,7 @@ import './ui/diario.js';
 import './ui/arreda.js';
 import { G, load, save, fresh, wipe } from './state.js';
 import { trend } from './world/trend.js';
+import { Regia } from './audio/regia.js';
 import { on, emit, damp } from './core/util.js';
 const P = new URLSearchParams(location.search), $ = id => document.getElementById(id), test = G.test = P.get('test') === '1', RAD = Math.PI / 180;
 let V, ri, partita, regia = null, ripresa = 0;
@@ -21,6 +22,7 @@ let V, ri, partita, regia = null, ripresa = 0;
 const OPZ = {
   q: v => { if (!ri || test) return; ri.auto = v === 'auto'; V.R.scala = 1; if (v !== 'auto') V.R.livello(v); else ri.riparti(); }, hz: v => { if (ri) ri.limite = v; }, testo: v => document.documentElement.style.setProperty('--testo', v), moto: v => document.body.classList.toggle('quieto', !v),
   sens: v => { I.sens = v; }, inv: v => { I.inv = v ? -1 : 1; }, segue: v => { if (V?.occ) V.occ.auto = v; }, fps: v => { if (!v) ui.fps(null); },
+  musica: () => G.audio?.volumi('musica'), suoni: () => G.audio?.volumi('suoni'), parlato: () => G.audio?.volumi('parlato'),
 }; const applica = k => OPZ[k]?.(G.s.opz[k]);
 on('opz', applica);
 
@@ -58,7 +60,7 @@ async function nuova() {
 // ---- fotogramma --------------------------------------------------------------------------------------------
 function passo(dt) {
   pollInput(dt, ui); const look = takeLook(); trend.update(dt); const v = trend.view; V.lago(P.has('lago') ? +P.get('lago') : v.water); V.aurora = P.has('aurora') ? +P.get('aurora') : v.aurora; V.pianeta = P.has('pianeta') ? +P.get('pianeta') : v.planet; V.pl.leggero = v.gravity; V.ora = P.has('ora') ? +P.get('ora') : G.scena === 'titolo' ? 18.9 : ((oreRift() % 24) + 24) % 24;
-  specchio(); regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
+  specchio(); regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); G.audio?.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
 }
 function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo' && !G.primoPiano) { if (V.dentro) V.dentro.mostra(); else { partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); } } ui.tagsEnd(); }
 function ciclo() {
@@ -73,10 +75,10 @@ async function avvio() {
   const { s, nota } = load(); G.s = s; const passi = orme(); ui.init(); for (const k of ['testo', 'moto', 'sens', 'inv']) applica(k); const fisso = P.get('q') || (s.opz.q !== 'auto' ? s.opz.q : null);
   try { V = G.vill = window.V = new Villaggio($('c'), fisso || 'media'); } catch (e) { console.error(e); return errore('Qui il mondo 3D non si apre', 'Serve un browser con WebGL 2 e l’accelerazione grafica accesa. Prova con l’ultima versione di Chrome, Edge, Firefox o Safari.'); }
   if (!fisso) { const l = Ritmo.primo(V.R.gl); if (l !== 'media') V.R.livello(l); } ri = G.ritmo = window.ri = new Ritmo(V.R, { auto: !test && !fisso }); ri.limite = s.opz.hz; $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); save(true); document.body.classList.add('titolo'); $('title').classList.remove('via'); errore('La scheda grafica si è fermata', 'Capita quando il dispositivo è sotto sforzo. La partita è salva: ricarica per continuare.'); });
-  await V.carica(passi); V.gioca({ ...s.look }); applica('segue'); G.ritratti = new Ritratti(V.R, V.S); partita = G.partita = new Partita(V); trend.update(0, true); initInput($('c'), $('stick'), ui); window.I = I; window.G = G; window.ui = ui;
+  await V.carica(passi); V.gioca({ ...s.look }); applica('segue'); G.ritratti = new Ritratti(V.R, V.S); partita = G.partita = new Partita(V); trend.update(0, true); G.audio = window.AudioContext && (!test || P.has('audio')) ? new Regia(V, partita) : null; initInput($('c'), $('stick'), ui); window.I = I; window.G = G; window.ui = ui;
   addEventListener('visibilitychange', () => { if (document.hidden) partita.salva(true); }); addEventListener('pagehide', () => partita.salva(true)); await document.fonts?.ready;
   window.__passo = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) passo(dt); }; window.__disegna = (dt = .016) => { disegna(dt); return { ...V.R.st }; };
-  if (P.get('dove') === 'mondo') { gioco(PIAZZA); G.s.nome ||= 'Prova'; $('title').classList.add('via'); document.body.classList.remove('titolo'); } else titolo(); passo(.016); await V.prepara(); emit('gemme'); document.body.classList.remove('carica'); if (nota === 'riserva') ui.toast({ t: 'Partita recuperata', s: 'Ho usato la copia di riserva.', ic: 'check' }); if (nota === 'corrotto') ui.toast({ t: 'Salvataggio illeggibile', s: 'Si riparte da capo.', ic: 'info' }); if (nota === 'nuovo') ui.toast({ t: 'Salvataggio più recente', s: 'Ricarica la pagina per avere l’ultima versione del gioco.', ic: 'info', ms: 9000 }); window.__pronto = 1; window.claude?.hot?.snapshot?.(() => { partita.salva(true); return { dove: G.scena }; }); if (!test) ciclo(); if (ripresa && G.s.nome && G.scena === 'titolo') continua();
+  if (P.get('dove') === 'mondo') { gioco(PIAZZA); G.s.nome ||= 'Prova'; $('title').classList.add('via'); document.body.classList.remove('titolo'); } else titolo(); passo(.016); await V.prepara(); emit('gemme'); document.body.classList.remove('carica'); if (nota === 'riserva') ui.toast({ t: 'Partita recuperata', s: 'Ho usato la copia di riserva.', ic: 'check' }); if (nota === 'corrotto') ui.toast({ t: 'Salvataggio illeggibile', s: 'Si riparte da capo.', ic: 'info' }); if (nota === 'nuovo') ui.toast({ t: 'Salvataggio più recente', s: 'Ricarica la pagina per avere l’ultima versione del gioco.', ic: 'info', ms: 9000 }); window.__pronto = 1; G.audio?.prepara(); window.claude?.hot?.snapshot?.(() => { partita.salva(true); return { dove: G.scena }; }); if (!test) ciclo(); if (ripresa && G.s.nome && G.scena === 'titolo') continua();
 }
 // se la pagina viene aggiornata mentre si gioca, si riparte da dove si era
 const via = st => { ripresa = st && st.dove === 'mondo' ? 1 : 0; avvio().catch(e => { window.__err = e.stack || String(e); console.error(e); errore('Qualcosa è andato storto', 'Non sono riuscito a caricare il villaggio. Controlla la connessione e riprova.'); }); }, hot = window.claude?.hot; if (hot?.ready) hot.ready(via); else via(hot?.data);
