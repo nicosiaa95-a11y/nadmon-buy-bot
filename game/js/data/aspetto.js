@@ -14,6 +14,8 @@ export const CAMPI = [
   // vestiti: modello, tre colori, finitura, fantasia
   ...['hat', 'eye', 'nec', 'top', 'glo', 'leg', 'fee', 'bac'].flatMap(s => [[s, 'n', 0], [s + 'A', 'c', 0xffffff], [s + 'B', 'c', 0xffffff], [s + 'C', 'c', 0xffffff], [s + 'F', 'n', 0], [s + 'P', 'n', 0]]),
   ['cal', 'c', 0xf2ece6], ['luc', 'c', 0x39dcff], ['fer', 'c', 0xc9ccd4],
+  // disegno sulla pelle e suo colore, bianco dell'occhio, pupilla
+  ['peP', 'n', 0], ['pe2', 'c', 0x39dcff], ['ocB', 'c', 0xffffff], ['puC', 'c', 0x130806],
 ];
 export const TIPO = Object.fromEntries(CAMPI.map(([k, t]) => [k, t])), BASE = Object.fromEntries(CAMPI.map(([k, , d]) => [k, d]));
 /** il personaggio dell'amministratore, ricalcato dalla sua immagine */

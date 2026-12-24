@@ -6,16 +6,18 @@ import { Persona } from './persona.js';
 import { codice } from '../data/aspetto.js';
 const RAD = Math.PI / 180, Q = 900; // sta lassù, fuori dalle ombre del villaggio
 // vista: [altezza del punto guardato, distanza, giro, inclinazione, di lato]
-const VISTE = { viso: [1.04, 2.14, 19, 2], occhi: [.965, 1.25, 12, 1], bocca: [.90, 1.05, 14, 1], testa: [1.10, 2.65, 26, 6], nuca: [1.05, 2.7, 206, 6], orecchio: [.97, 1.15, 74, 2], collo: [.76, 1.75, 14, 4], busto: [.60, 2.25, 18, 6], mani: [.50, 1.25, 38, 6, .28], gambe: [.31, 1.95, 20, 8], piedi: [.12, 1.4, 32, 18], schiena: [.66, 2.9, 206, 8], tutto: [.71, 4.0, 22, 7] };
+const VISTE = { viso: [1.04, 2.14, 19, 2], occhi: [.985, .86, 9, 0], bocca: [.885, .78, 13, 1], testa: [1.10, 2.65, 26, 6], nuca: [1.05, 2.7, 206, 6], orecchio: [.97, 1.15, 74, 2], collo: [.76, 1.75, 14, 4], busto: [.60, 2.25, 18, 6], mani: [.50, 1.25, 38, 6, .28], gambe: [.31, 1.95, 20, 8], piedi: [.12, 1.4, 32, 18], schiena: [.66, 2.9, 206, 8], tutto: [.71, 4.0, 22, 7] };
 export class Ritratti {
   constructor(R, S, n = 160) {
     this.R = R; this.n = n; this.sc = new T.Scene(); this.sc.matrixWorldAutoUpdate = false; this.cam = new T.PerspectiveCamera(24, 1, .2, 40); this.lastre = {}; this.coda = []; this.fatti = new Map(); this.S = S; this.g = null;
   }
-  /** tela che si riempie appena il ritratto è pronto; fondo = colore della casella, n = lato in punti, umore = la faccia che fa */
-  chiedi(look, vista = 'viso', fondo = 0x45327c, { n = this.n, umore = 'calmo' } = {}) { const k = codice(look) + vista + fondo + (n !== this.n ? '@' + n : '') + (umore !== 'calmo' ? umore : ''), c = document.createElement('canvas'); c.width = c.height = n; const f = this.fatti.get(k); if (f) c.getContext('2d').putImageData(f, 0, 0); else this.coda.push({ k, look, vista, fondo, c, n, umore }); return c; }
+  /** tela che si riempie appena il ritratto è pronto; fondo = colore della casella, n = lato in punti, umore = la faccia che fa, c = tela da ridipingere (tiene la vecchia immagine finché la nuova non è pronta) */
+  chiedi(look, vista = 'viso', fondo = 0x45327c, { n = this.n, umore = 'calmo', c } = {}) { const k = codice(look) + vista + fondo + (n !== this.n ? '@' + n : '') + (umore !== 'calmo' ? umore : ''); if (c) this.coda = this.coda.filter(o => o.c !== c); else { c = document.createElement('canvas'); c.width = c.height = n; } const f = this.fatti.get(k); if (f) c.getContext('2d').putImageData(f, 0, 0); else this.coda.push({ k, look, vista, fondo, c, n, umore }); return c; }
   _lastra(n) { return this.lastre[n] ||= { rt: new T.WebGLRenderTarget(n, n, { samples: 4, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false }), buf: new Uint8Array(n * n * 4) }; }
   pronto(look, vista, fondo) { return this.fatti.has(codice(look) + vista + fondo); }
-  /** dimentica le richieste di caselle non più a schermo */
+  /** lascia perdere le tele di una griglia che non c'è più */
+  scorda(C) { this.coda = this.coda.filter(o => !C.includes(o.c)); }
+  /** uno per fotogramma; le caselle non più a schermo si saltano */
   passo() { let o; while ((o = this.coda.shift()) && o.vivo && !o.c.isConnected); if (!o) return; if (!o.c.isConnected && !o.vivo) { o.vivo = 1; this.coda.push(o); return; } const f = this.fatti.get(o.k) || this._fai(o); this.fatti.set(o.k, f); if (this.fatti.size > 160) this.fatti.delete(this.fatti.keys().next().value); o.c.getContext('2d').putImageData(f, 0, 0); }
   _fai({ look, vista, fondo, n, umore }) {
     const { rt, buf } = this._lastra(n), r = this.R.r, C = this.cam, finto = { metti: m => (this.sc.add(m), m), togli: m => m.removeFromParent() }; if (!this.g) { this.g = new Persona(finto, this.S, look, { seme: 1.7, om: false }); this.g.occhi.t = this.g.occhi.tg = 1e9; } const g = this.g; g.mesh.visible = false; g.vesti(look); g.lod(1); g.scala = 1; g.pos.set(0, Q, 0); g.umore = umore; for (let i = 0; i < 6; i++) g.passo(.1, {}); g.mesh.visible = true;

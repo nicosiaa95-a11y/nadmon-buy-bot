@@ -9,7 +9,7 @@ const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '');
 
 export function initInput(canvas, stick, ui) {
   addEventListener('keydown', e => {
-    if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && ui.top?.()?.p.annulla) { e.preventDefault(); ui.top().p.annulla(ui.top().api); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; setDevice('kb');
+    if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; } if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && ui.top?.()?.p.annulla) { e.preventDefault(); ui.top().p.annulla(ui.top().api, e.shiftKey || e.code === 'KeyY'); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; setDevice('kb');
     if (I.lock) { if (!e.repeat || e.code.startsWith('Arrow') && ui.top?.()?.p.nav) ui.key(e.code, e); return; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; K.add(e.code); if (KEY[e.code]) press[KEY[e.code]] = true; ui.key(e.code, e);
   });

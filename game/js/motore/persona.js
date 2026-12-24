@@ -13,7 +13,7 @@ uniform sampler2DArray uMat; in vec3 vW; in vec3 vN; in vec4 vC; in vec4 vE; in 
 uniform float uSfu; uniform vec4 uVis,uSgu,uCig,uOgg; // palpebre, bocca, sorriso · sguardo, pupilla, occhi felici · sopracciglia dell'umore · tinta sovrapposta
 uniform vec4 uEa,uEb,uEc,uEd,uEe; // palpebra: quota, centro, curva dentro, curva fuori · inclinazione, spessore, coda, ciuffetto · bianco rx ry cy, fine fuori · posto x y, scala, ciglia sotto · fine dentro, piega, contorno
 uniform vec4 uIg,uIf,uPu; uniform vec3 uIa[2],uIb[2],uBb; // iride: posto e raggi · taglio, sfumo, ventaglio, mezzaluna · pupilla: tipo, misura, riflesso, bagliore · colori sopra e sotto (0 sinistro, 1 destro)
-uniform vec4 uCl,uOb,uSa,uSb,uSc,uBa,uBc,uGa,uNa,uSg,uSl,uPe,uCp; // ciglia · ombretto · sopracciglia (dentro x, fuori x, y, y) · (arco, spessori, taglio) · colore · bocca (tipo, larghezza, quota, rossetto) · colore · guance · naso, lentiggini, barba rasata, tipo guance · segno · lato e tipo · pelle · capelli
+uniform vec4 uCl,uOb,uSa,uSb,uSc,uBa,uBc,uGa,uNa,uSg,uSl,uPe,uCp; uniform vec4 uPt,uBi,uPc; // disegno sulla pelle, bianco dell'occhio, pupilla (a: prende un po' della tinta dell'iride) · ciglia · ombretto · sopracciglia (dentro x, fuori x, y, y) · (arco, spessori, taglio) · colore · bocca (tipo, larghezza, quota, rossetto) · colore · guance · naso, lentiggini, barba rasata, tipo guance · segno · lato e tipo · pelle · capelli
 float sEl(vec2 p,vec2 r){float a=length(p/r),b=length(p/(r*r));return a*(a-1.)/max(b,1e-3);}
 float bor(float d,float w){return smoothstep(w,-w,d);}
 float gau(float x){return exp(-x*x);} float smn(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -61,7 +61,7 @@ void viso(inout vec3 g,inout float occ,inout float vero,float f){
  // bianco dell'occhio e contorno
  vec2 k=vec2(e.x-.10*(e.y-uEc.z),e.y-uEc.z); float de=sEl(k,uEc.xy),d=max(de,e.y-lid),ap=(1.-step(.95,bl))*(1.-step(.5,feli));
  float bw=mix(0.,mix(.0024,.0098,smoothstep(-.045,.004,e.y)),smoothstep(-.030,.058,e.x)); float fa=max(max(de-bw,-de),e.y-lid); g=mix(g,mix(vec3(.30,.115,.080),vec3(.37,.150,.115),smoothstep(-.05,-.005,e.y)),bor(fa,pe)*smoothstep(-.034,.0,e.x)*.92*uEe.z*ap*f);
- vec3 bi=mix(vec3(.975,.950,.930),vec3(.80,.72,.70),smoothstep(-.030,.0,e.y-lid+.004)); bi=mix(bi,vec3(.86,.77,.72),smoothstep(-.012,.0,de));
+ vec3 bi=mix(vec3(.975,.950,.930),vec3(.80,.72,.70),smoothstep(-.030,.0,e.y-lid+.004)); bi=mix(bi,vec3(.86,.77,.72),smoothstep(-.012,.0,de))*uBi.rgb;
  // iride
  vec2 i=vec2(e.x-uIg.x-uSgu.x*dx,e.y-uIg.y-uSgu.y); float ir=sEl(i,uIg.zw),v=i.y/uIg.w; bool az=q.x>0.; vec3 A=az?uIa[0]:uIa[1],Bc=az?uIb[0]:uIb[1];
  vec3 ic=A*mix(1.13,.46,smoothstep(-.28,.72,v)); ic=mix(ic,min(A*1.12+vec3(.10,.09,.05),1.),smoothstep(uIf.x+.55,uIf.x+.05,v)*.42); float sot=smoothstep(uIf.x+uIf.y,uIf.x-uIf.y,v-.10*pow(abs(i.x)/uIg.z,2.)+.035*sin(i.x*430.+1.)+.02*sin(i.x*910.)); vec3 lo=Bc*mix(1.,.80,smoothstep(-.62,-1.,v));
@@ -69,7 +69,7 @@ void viso(inout vec3 g,inout float occ,inout float vero,float f){
  if(uIf.z>1.5){ float c=0.; for(int j=0;j<6;j++){ float w=float(j); vec2 p=vec2(sin(w*2.4+1.),cos(w*3.7))*uIg.zw*.72; c=max(c,bor(stl(i-p,.0034+.0026*hsh(vec2(w,1.))),pe)); } ic=mix(ic,vec3(1.),c*.9); } // iride stellata
  if(uIf.w>1.5)ic=mix(ic,min(Bc*1.1+.1,1.),bor(abs(length(i/uIg.zw)-.62)-.07,pe*22.)*.75); // iride ad anello
  ic=mix(ic,mix(A*.24,Bc*.50,sot),smoothstep(-.0062,-.0008,ir)*.86); ic*=mix(1.,.50,smoothstep(-.020,.002,e.y-lid)*.75);
- int tp=int(uPu.x+.5); vec2 h=(i-vec2(0.,.0015))/(uPu.y*mix(1.,uSgu.z,.6)); float ser=pupi(h,tp)*uPu.y; ic=mix(ic,vec3(.075,.030,.022)*mix(vec3(1.),A*1.6+.2,.4),bor(ser,pe)); ic=mix(ic,vec3(1.),rifl(vec2(i.x*dx,i.y),int(uPu.z+.5),pe)*.96);
+ int tp=int(uPu.x+.5); vec2 h=(i-vec2(0.,.0015))/(uPu.y*mix(1.,uSgu.z,.6)); float ser=pupi(h,tp)*uPu.y; ic=mix(ic,uPc.rgb*mix(vec3(1.),A*1.6+.2,.4*uPc.a),bor(ser,pe)); ic=mix(ic,vec3(1.),rifl(vec2(i.x*dx,i.y),int(uPu.z+.5),pe)*.96);
  vec3 oc=mix(bi,ic,bor(ir,pe)); float K=bor(d,pe)*ap; g=mix(g,oc,K*f); occ=K*f; vero=K*bor(ir,pe)*f;
  // ciglia di sopra (scendono con la palpebra), ciuffetto, ciglia corte di sotto
  float l0=max(lid-e.y,e.y-lid-th*mix(1.,.62,bl)); l0=max(l0,max(uEe.x-e.x,e.x-uEc.w)); if(uEb.w>.5){ float c=max(abs(e.x-.0290-(e.y-lid-th)*.62)-.0036*s01(1.-(e.y-lid-th+.002)/.0135),max(lid+th*.6-e.y,e.y-lid-th-.0115)); l0=min(l0,c); }
@@ -108,7 +108,7 @@ void main(){ if(uSfu>0.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(
   luce=luc=0.; vec3 Tn=normalize(vR); float fw=max(fwidth(vU.x),1e-5); float x=vU.x+sin(vU.y*2.1+vU.x*3.)*.012;
   float f1=sin(x*95.+sin(x*23.)*2.2),f2=sin(x*211.+sin(x*61.)*1.7+vU.y*1.2),f3=sin(x*37.+sin(x*9.)*3.); float fl=f3*.40*smoothstep(.10,.03,fw)+f1*.34*smoothstep(.040,.012,fw)+f2*.26*smoothstep(.018,.006,fw); g*=1.+fl*.042; mor=.66; vel=.62; g*=mix(vec3(1.),vec3(1.02,.90,.78),(1.-ao)*.9); ao=mix(ao,1.,.22);
   vec3 Ts=normalize(Tn+N*(fl*.10)); vec3 H=normalize(uSole+V); float th=dot(Ts,H),sh=sqrt(max(1.-th*th,0.)); float nl=s01(dot(N,uSole)*1.4+.15); spe=(uSoleC*(pow(sh,26.)*.085+pow(sh,90.)*.05)*nl+uCie*pow(sqrt(max(1.-pow(dot(Ts,normalize(V+vec3(0.,.9,0.))),2.),0.)),22.)*.050)*ao; luce=uCp.x*(.45+.55*uNotte); }
- else if(pel){ mor=.95; vel=.30; g*=mix(vec3(1.),vec3(1.04,.78,.64),(1.-ao)*.95); ao=mix(ao,1.,.55); if(uPe.x>.5&&uPe.x<1.5){ vec2 c=(a.z>a.x?vP.xy:vP.zy)/.030,i=floor(c); float s=bor(length(fract(c)-.5-.4*(vec2(hsh(i),hsh(i+5.))-.5))-.04-.08*hsh(i+3.),.03+fwidth(c.y))*step(.62,hsh(i+1.)); g=mix(g,min(g*.6+.5,1.),s); luce=max(luce,s*.7); } if(vE.y>8.)viso(g,occ,vero,smoothstep(.02,.35,vE.y/255.)); if(uPe.x>1.5)luce=max(luce,.22*(1.-occ)); }
+ else if(pel){ mor=.95; vel=.30; g*=mix(vec3(1.),vec3(1.04,.78,.64),(1.-ao)*.95); ao=mix(ao,1.,.55); if(uPe.y>.5){ float l0=0.,m=(1.-smoothstep(.0,.06,vE.y/255.))*step(vP.y,.825); g=mix(g,fantasia(g,uPt.rgb,int(uPe.y+.5),l0),m); luce=max(luce,l0*m); } if(uPe.x>.5&&uPe.x<1.5){ vec2 c=(a.z>a.x?vP.xy:vP.zy)/.030,i=floor(c); float s=bor(length(fract(c)-.5-.4*(vec2(hsh(i),hsh(i+5.))-.5))-.04-.08*hsh(i+3.),.03+fwidth(c.y))*step(.62,hsh(i+1.)); g=mix(g,min(g*.6+.5,1.),s); luce=max(luce,s*.7); } if(vE.y>8.)viso(g,occ,vero,smoothstep(.02,.35,vE.y/255.)); if(uPe.x>1.5)luce=max(luce,.22*(1.-occ)); }
  else { t=texture(uMat,vec3(vP.xy*k,st))*a.z+texture(uMat,vec3(vP.zy*k+.31,st))*a.x+texture(uMat,vec3(vP.xz*k+.57,st))*a.y; if(fa>0)g=fantasia(g,vB.rgb,fa,luce); g*=mix(vec3(1.),t.rgb*2.,st==8.?.11:st==10.?.35:.8); if(st==8.||st==15.){mor=.42;vel=.70;} else if(st==10.)vel=.15; luc*=.4+.6*smoothstep(.15,.85,t.a);
   if(fi==1){luc=max(luc,.42);vel=1.1;} else if(fi==2)luc=max(luc,.86); else if(fi==4)luce=max(luce,.85); else if(fi==5){ float n=dot(N,V); vec3 r=arco(n*1.15+vP.y*2.2+vP.x*1.3+.1); g=mix(g,g*.35+r*.75,.62); luc=max(luc,.80); } else if(fi==6){ vec2 c=(a.z>a.x?vP.xy:vP.zy)/.0052,i=floor(c); float h=hsh(i),s=step(.80,h)*bor(length(fract(c)-.5)-.40,.12+fwidth(c.y)*.5)*pow(s01(.5+.5*sin(h*90.+dot(V,vec3(31.,47.,23.)))),5.); g=mix(g,vec3(1.),s*.9); luce=max(luce,s); luc=max(luc,.30); } else if(fi==7)vel=2.3; }
  if(!cap&&!pel)g*=mix(vec3(1.),vec3(1.04,.96,.93),(1.-ao)*.8);
@@ -127,6 +127,8 @@ const HC = [0, 1.11, -.034], RASO = [.82, .885, .91], CIMA = { 7: [0, .092, .020
 export class Sarto {
   constructor(pk) { this.pk = pk; const o = pk.dati('ossa'); this.riposo = Array.from({ length: NOSSA }, (_, i) => [o[i * 3], o[i * 3 + 1], o[i * 3 + 2]]); this.padre = o.info.padre; this.cache = new Map(); const d = (a, b) => { const x = this.riposo[a], y = this.riposo[b], v = [y[0] - x[0], y[1] - x[1], y[2] - x[2]], l = Math.hypot(...v); return v.map(q => q / l); }; this.asse = d(7, 8); this.assi = { brS: d(6, 7), avS: this.asse, brD: d(9, 10), avD: d(10, 11) }; }
   info(n) { return this.pk.j[n] || {}; }
+  /** quali canali di colore ha davvero un pezzo: 3 4 5 i tre colori, 6 luci, 7 metallo, 9 calze (8, la sfumatura, usa i primi due) */
+  canali(n) { const M = this.can ??= new Map(); let c = M.get(n); if (!c) { c = new Set(this.pk.ha(n) ? this.pk.geo(n, 1).userData.slot || [] : []); if (c.has(8)) c.add(3).add(4); M.set(n, c); } return c; }
   /** arrivano i dettagli fini: chi si vede da vicino si ricuce, uno per volta */
   affina(p) { this.pk.affina(p); this.ver = 1; }
   /** [nome, colori dei canali, finitura e fantasia, secondo colore] */
@@ -187,7 +189,7 @@ function attorno(P, b, x, y, z, a) { const c = Math.cos(a), s = Math.sin(a), t =
 const IRI = [[-.40, .15, 1, 0], [-.45, .70, 0, 1], [-.25, .80, 2, 0], [-.55, .35, 0, 2], [-3, .1, 0, 0]];
 export class Persona extends Figura {
   constructor(R, sarta, look, op = {}) { super(R, sarta, look, { ...op, vs: VS, fs: FS }); }
-  proprie() { const u = {}; for (const k of ['uEa', 'uEb', 'uEc', 'uEd', 'uEe', 'uIg', 'uIf', 'uPu', 'uCl', 'uOb', 'uSa', 'uSb', 'uSc', 'uBa', 'uBc', 'uGa', 'uNa', 'uSg', 'uSl', 'uPe', 'uCp']) u[k] = { value: new T.Vector4() }; for (const k of ['uIa', 'uIb']) u[k] = { value: [new T.Vector3(), new T.Vector3()] }; u.uBb = { value: new T.Vector3() }; return u; }
+  proprie() { const u = {}; for (const k of ['uEa', 'uEb', 'uEc', 'uEd', 'uEe', 'uIg', 'uIf', 'uPu', 'uCl', 'uOb', 'uSa', 'uSb', 'uSc', 'uBa', 'uBc', 'uGa', 'uNa', 'uSg', 'uSl', 'uPe', 'uCp', 'uPt', 'uBi', 'uPc']) u[k] = { value: new T.Vector4() }; for (const k of ['uIa', 'uIb']) u[k] = { value: [new T.Vector3(), new T.Vector3()] }; u.uBb = { value: new T.Vector3() }; return u; }
   vesti(L) { this.K = this.sarta.misure(L); this.misura = mis(L.alt, .86, 1.16); this.scala = this.misura; this.viso(L); super.vesti(L); }
   /** dai campi dell'aspetto ai numeri dello shader del viso */
   viso(L) {
@@ -195,7 +197,7 @@ export class Persona extends Figura {
     s('uEa', E.a[0] + c(L.ocA) * .018, E.a[1], E.a[2], E.a[3]); s('uEb', E.b[0] + c(L.ocI) * .28, E.b[1] * mis(L.cig, .30, 1.55), E.b[2], E.b[3]); s('uEc', ...E.c); s('uEd', .1204 + c(L.ocD) * .016, .995 + c(L.ocH) * .018, mis(L.ocG, .76, 1.22), E.e[2] ? L.cgB : 0); s('uEe', E.e[0], E.e[1], E.e[2], 0); s('uIg', E.i[0], E.i[1], E.i[2] * ig, E.i[3] * ig); s('uIf', ...(IRI[L.iri] || IRI[0])); s('uPu', L.pup, mis(L.puG, .55, 1.45), L.lus, L.ocL / 100);
     u.uIa.value[0].set(...C3(L.iSA)); u.uIa.value[1].set(...C3(L.iDA)); u.uIb.value[0].set(...C3(L.iSB)); u.uIb.value[1].set(...C3(L.iDB)); u.uCl.value.copy(V4(L.cgC, 1)); u.uOb.value.copy(V4(L.omC, L.omb / 100 * .85));
     s('uSa', S.p[0], S.p[1], S.p[2] + c(L.soH) * .014, S.p[3] + c(L.soH) * .014); const sp = mis(L.soS, .45, 1.7); s('uSb', S.q[0], S.q[1] * sp, S.q[2] * sp, S.q[3]); u.uSc.value.copy(V4(L.soC, S.q[1] ? 1 : 0)); s('uBa', L.boc, B.w * mis(L.boL, .62, 1.4), B.y, L.ros / 100); u.uBc.value.copy(V4(L.roC, 1));
-    const g = C3(L.guC), p = C3(L.pel); s('uGa', ...g.map((v, i) => v * (.5 + .5 * Math.min(1, p[i] * 1.12))), L.guQ / 100); s('uNa', L.nas, L.len, L.bar === 1 ? 1 : 0, L.gua); u.uSg.value.copy(V4(L.seC, 1)); s('uSl', L.seL, L.seg, 0, 0); s('uPe', L.peF, 0, 0, 0); s('uCp', L.caL / 100, 0, 0, 0); u.uBb.value.set(...C3(L.baC));
+    const g = C3(L.guC), p = C3(L.pel); s('uGa', ...g.map((v, i) => v * (.5 + .5 * Math.min(1, p[i] * 1.12))), L.guQ / 100); s('uNa', L.nas, L.len, L.bar === 1 ? 1 : 0, L.gua); u.uSg.value.copy(V4(L.seC, 1)); s('uSl', L.seL, L.seg, 0, 0); s('uPe', L.peF, L.peP, 0, 0); u.uPt.value.copy(V4(L.pe2, 1)); u.uBi.value.copy(V4(L.ocB, 1)); u.uPc.value.copy(V4(L.puC, L.puC === 0x130806 ? 1 : 0)); s('uCp', L.caL / 100, 0, 0, 0); u.uBb.value.set(...C3(L.baC));
   }
   passo(dt, st = {}) { this._dt = Math.min(dt, .1); super.passo(dt, st); }
   /** le mani: aperte o a pugno secondo il gesto */

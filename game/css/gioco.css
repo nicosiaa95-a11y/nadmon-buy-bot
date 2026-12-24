@@ -387,6 +387,54 @@ footer .tasti{display:flex;gap:.4rem}.tasti .btn:not(.pri){padding:.5rem 1.05rem
 .misura b{display:block;font:400 1.18rem/1.2 var(--tit)}.misura>span:nth-child(2){flex:1}.misura .prezzo{padding:.16rem .7rem .24rem}
 .pianta{width:4.4rem;height:4.4rem;display:grid;place-items:center;flex:none}.pianta i{display:block;border:.14rem solid var(--oro);background:repeating-linear-gradient(90deg,rgba(214,173,95,.2) 0 .32rem,rgba(214,173,95,.08) .32rem .64rem)}
 
+/* ---- specchio: il personaggio a sinistra, l'astuccio a destra, le medaglie delle parti appese al bordo ------------------ */
+.lato>.editor{width:min(30rem,46vw);margin-top:-2.1rem}
+.editor>header{padding-top:.95rem}.editor>header h2{font-size:1.8rem}
+.editor .due{display:flex;gap:.1rem}
+.medaglie{position:absolute;right:calc(100% - 1.05rem);top:50%;transform:translateY(-50%);display:grid;gap:.42rem;z-index:4}
+.medaglie button{position:relative;width:3.7rem;height:3.7rem;display:grid;place-items:center;color:var(--oro1);border-radius:50%;background:url(../assets/ui/medaglia.svg) center/100%;filter:drop-shadow(0 .2rem .35rem rgba(8,3,24,.5)) brightness(.86);transition:transform .22s var(--molla),filter .15s}
+.medaglie button:hover{filter:drop-shadow(0 .2rem .35rem rgba(8,3,24,.5)) brightness(1.1)}
+.medaglie button[aria-selected=true]{transform:translateX(-.35rem) scale(1.24);filter:drop-shadow(0 .25rem .5rem rgba(8,3,24,.6)) brightness(1.14);z-index:1}
+.medaglie .ic{width:1.6rem;height:1.6rem}
+.medaglie span{position:absolute;right:calc(100% + .4rem);top:50%;transform:translateY(-50%);padding:.2rem .7rem .3rem;background:rgba(19,12,41,.9);border-radius:.25rem;font:700 1rem/1.2 "Alegreya Sans";color:var(--tx);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+.medaglie button:hover span,.medaglie button:focus-visible span{opacity:1}
+.editor>.parti{margin:.1rem 1.6rem 0;align-self:center;flex:none;justify-content:center;max-width:calc(100% - 2.6rem)}.editor>.parti button{padding:.26rem .66rem .34rem}
+.editor>.aspetti{align-self:center;flex:none;margin:.55rem 0 0;background:none;border:0;padding:0;gap:.3rem}.editor>.aspetti button{min-height:2rem;padding:.12rem .8rem .24rem;border-bottom:.13rem solid transparent}.editor>.aspetti button[aria-pressed=true]{background:rgba(104,78,172,.35);color:var(--oro1);border-bottom-color:var(--oro)}
+.editor .capo .nome{opacity:0;transition:opacity .1s;pointer-events:none}.editor .capo:hover .nome,.editor .capo:focus-visible .nome,.editor .capo[aria-pressed=true] .nome,.editor .griglia.alta .nome{opacity:1}
+.lato>.editor>.body{padding:.6rem 1.6rem 1rem;margin:0}
+.scheda-parte{display:grid;gap:.75rem}.scheda-parte>.pasti{justify-self:start;margin:0}
+.pasti button[disabled]{opacity:.4;cursor:default}
+.avviso{color:var(--oro1);line-height:1.25;padding:.1rem .1rem 0;text-wrap:pretty}
+.cursori{display:grid;gap:.1rem;min-width:0}
+.cursore{display:grid;grid-template-columns:8rem minmax(0,1fr);align-items:center;gap:.9rem;font-weight:700}
+.cursore input[type=range]{width:100%;height:2.3rem}
+.cursore.centro{background:radial-gradient(circle at calc(8.9rem + (100% - 8.9rem)/2) 50%,var(--oro) 0 .1rem,transparent .11rem) 0 .85rem/100% 100% no-repeat}
+.breve{display:grid;gap:.35rem;font-weight:700}.breve .pasti{margin:0;justify-self:start}
+.tavolozza{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;margin:0 1.4rem;padding:.75rem .1rem .55rem;border-top:.07rem solid var(--riga);min-width:0}
+.tavolozza[hidden]{display:none}.tavolozza>.vuoto{padding:.35rem .4rem .5rem;margin:0}
+.canali{display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none;padding:.12rem;touch-action:pan-x}.canali::-webkit-scrollbar,.famiglie::-webkit-scrollbar{display:none}
+.canale{flex:0 0 auto;display:flex;align-items:center;gap:.5rem;padding:.3rem .8rem .34rem .4rem;border-radius:.35rem;background:rgba(10,5,26,.42);text-align:left;box-shadow:inset 0 0 0 .07rem rgba(214,173,95,.28);transition:box-shadow .12s}
+.canale:hover{box-shadow:inset 0 0 0 .07rem var(--oro)}
+.canale i{flex:none;width:2rem;height:2rem;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.55),transparent 34%),var(--c);box-shadow:0 0 0 .07rem #5a3c17,0 0 0 .18rem #c79c52}
+.canale b{display:block;font-weight:800;line-height:1.1;white-space:nowrap}.canale small{display:block;line-height:1.15;white-space:nowrap;max-width:9.5rem;overflow:hidden;text-overflow:ellipsis}
+.canale[aria-pressed=true]{background:rgba(104,78,172,.6);box-shadow:inset 0 0 0 .13rem #f0cf86}
+.famiglie{display:flex;gap:.1rem;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:0 -.1rem}
+.famiglie button{flex:none;padding:.22rem .72rem .3rem;font-weight:700;color:var(--tx2);border-radius:.25rem;min-height:2.1rem;border-bottom:.13rem solid transparent}
+.famiglie button:hover{color:var(--tx)}.famiglie button[aria-pressed=true]{color:var(--oro1);border-bottom-color:var(--oro);background:rgba(104,78,172,.35)}
+.famiglie .arco{position:sticky;left:0;z-index:1;display:flex;align-items:center;gap:.4rem;background:#1b1138;color:var(--tx)}.famiglie .arco[aria-pressed=true]{background:#342663}.famiglie .arco::before{content:"";width:1.15rem;height:1.15rem;border-radius:50%;background:conic-gradient(#ff4b4b,#ffe14b,#48e06a,#3fdcff,#5a6bff,#ff52d9,#ff4b4b);box-shadow:0 0 0 .07rem #5a3c17,0 0 0 .14rem #c79c52}
+.poi{mask-image:linear-gradient(90deg,#000 calc(100% - 2.6rem),transparent)}.prima:not(.famiglie){mask-image:linear-gradient(90deg,transparent,#000 2.2rem)}.poi.prima:not(.famiglie){mask-image:linear-gradient(90deg,transparent,#000 2.2rem calc(100% - 2.6rem),transparent)}
+.posto-tinte{min-height:5.75rem;min-width:0}
+.tavolozza .colori{gap:.5rem;padding:.32rem .3rem}.tavolozza .colori button{width:2.3rem;height:2.3rem}
+.libero{display:grid;grid-template-columns:minmax(0,1fr) 6.6rem;gap:.2rem 1.1rem;align-items:center}
+.libero .cursore{grid-template-columns:4.4rem minmax(0,1fr);gap:.6rem}.libero input[type=range]{height:1.95rem}.libero input[type=range]::-webkit-slider-runnable-track{height:.8rem}.libero input[type=range]::-moz-range-track{height:.72rem}.libero input[type=range]::-webkit-slider-thumb{margin-top:-.42rem}
+.codice{display:grid;gap:.45rem}.campione{height:2.5rem;border-radius:.35rem;box-shadow:inset 0 0 0 .1rem rgba(247,227,174,.55),0 0 0 .07rem #5a3c17}
+.codice input{padding:.34rem .4rem .42rem;text-align:center;font-weight:800;font-variant-numeric:lining-nums tabular-nums}.codice input.male{border-color:#ff8b9b;box-shadow:0 0 0 .1rem #ff8b9b}
+.lato>.editor>footer{padding:.55rem .2rem 1.25rem;margin:0 1.5rem;border-top:0;flex-wrap:nowrap}.editor>footer .btn{padding:.5rem 1.15rem .6rem}.editor>footer .pri{margin-left:auto;padding:.5rem 1.7rem .6rem}
+.capo.piu small{color:inherit;font-weight:700}
+.capo>canvas{grid-area:1/1}
+.aiuto{position:absolute;right:calc(100% + 5.2rem);bottom:1.2rem;width:max-content;max-width:min(24rem,32vw);padding:.5rem 1.2rem .62rem;background:url(../assets/ui/pergamena.webp) 0 0/20rem;color:var(--ink);font-weight:700;line-height:1.25;border-radius:.2rem;box-shadow:0 .25rem .7rem rgba(8,3,24,.45);transition:opacity .4s;pointer-events:none;white-space:pre-line}
+.aiuto.via{opacity:0}
+
 /* ---- telescopio ---------------------------------------------------------------------------------------------------- */
 .tele .che b:empty{display:none}
 .tele{position:absolute;inset:0;pointer-events:none}.tele>*{pointer-events:auto;position:absolute}.tele .x{top:calc(var(--st) + 1rem);right:calc(var(--sr) + 1rem);width:3.3rem;height:3.3rem}
@@ -445,6 +493,26 @@ body.carica #title{background:radial-gradient(120% 100% at 30% 40%,transparent,r
   .orolo .globo{width:5.3rem;height:6.9rem}.orolo .ora{margin-top:1.1rem}
   #title{padding-top:calc(var(--st) + 1rem)}#title h1{max-width:min(26rem,60vw)}#menu{margin-top:.5rem;gap:.35rem}#menu .btn{min-height:3rem;min-width:15rem;font-size:1.15rem}
   .banner{top:14%}
+}
+/* specchio sul telefono: i pulsanti del piede salgono in testata, le caselle hanno tutto lo spazio che resta */
+@media (max-height:470px),(max-width:860px) and (orientation:portrait){
+  .lato>.editor{width:min(31rem,50vw);margin-top:0}
+  .editor>header{padding:.5rem 1rem .1rem;grid-template-columns:auto 1fr auto}.editor>header::after{display:none}.editor>header h2{font-size:1.4rem;text-align:left;padding-left:.5rem}.editor>header .dx{width:9.1rem;height:2.6rem}.editor>header .x{display:none}.editor .tondo{width:2.5rem;height:2.5rem}
+  .lato>.editor>footer{position:absolute;right:1rem;top:.55rem;margin:0;padding:0;gap:.15rem}.editor>footer .btn{width:2.9rem;min-height:2.5rem;padding:0 0 .1rem}.editor>footer .btn span{display:none}.editor>footer .pri{margin:0;padding:0 0 .1rem}
+  .medaglie{gap:.12rem;right:calc(100% - .8rem)}.medaglie button{width:3.1rem;height:3.1rem}.medaglie button[aria-selected=true]{transform:translateX(-.15rem) scale(1.14)}.medaglie .ic{width:1.35rem;height:1.35rem}
+  .editor>.parti{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;justify-content:flex-start;margin:0 1.1rem;max-width:calc(100% - 2.2rem);align-self:flex-start}.editor>.parti button{flex:none;min-height:2.1rem;padding:.18rem .75rem .26rem}
+  .editor>.aspetti{margin:.25rem 1.1rem 0;align-self:flex-start}.editor>.aspetti button{min-height:1.9rem}
+  .lato>.editor>.body{padding:.45rem 1.1rem .7rem}.scheda-parte{gap:.5rem}
+  .tavolozza{margin:0 1.05rem;gap:.28rem;padding:.4rem 0 .85rem}.canale{padding:.16rem .6rem .2rem .3rem}.canale i{width:1.6rem;height:1.6rem}.canale small{max-width:7.5rem}.famiglie button{min-height:1.9rem;padding:.12rem .6rem .2rem}
+  .posto-tinte{min-height:0;min-width:0}.tavolozza .colori{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin:0;padding:.3rem}.tavolozza .colori button{flex:none}
+  .libero input[type=range]{height:1.75rem}.cursore{grid-template-columns:6.4rem minmax(0,1fr)}.cursore.centro{background-image:none}
+  .aiuto{right:calc(100% + 3.4rem);bottom:.4rem;max-width:14rem;font-size:.98rem;padding:.35rem .8rem .45rem;white-space:normal}
+}
+@media (max-width:860px) and (orientation:portrait){
+  .lato>.editor{width:100%;max-height:58dvh}
+  .medaglie{right:auto;left:0;width:100%;top:-2.1rem;transform:none;display:flex;justify-content:center;gap:.2rem}.medaglie button[aria-selected=true]{transform:translateY(-.3rem) scale(1.14)}.medaglie span{display:none}
+  .editor>header{padding-top:1.3rem}.lato>.editor>footer{top:1.35rem}
+  .aiuto{right:auto;left:50%;transform:translateX(-50%);bottom:calc(100% + 2.6rem);max-width:min(22rem,88vw);text-align:center}
 }
 @media (max-width:760px) and (orientation:portrait){.pasti.scorri{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.pasti.scorri button{flex:none}.misure{gap:.4rem}.misura{padding:.35rem .8rem}.pianta{width:3.4rem;height:3.4rem}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}}

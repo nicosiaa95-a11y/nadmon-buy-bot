@@ -1,15 +1,15 @@
 // I nomi di tutto ciò che si può scegliere per il proprio personaggio, nell'ordine dei modelli. Il primo numero di ogni voce è lo stesso dell'aspetto (vedi aspetto.js):
-// le voci si aggiungono solo in fondo. p = prezzo in cristalli dei pochi pezzi da collezione: tutto il resto è libero.
-const L = s => s.split('|').map(x => { const [n, p] = x.trim().split('@'); return p ? { n, p: +p } : { n }; });
+// le voci si aggiungono solo in fondo. Tutto è libero: per vestirsi non serve nessun cristallo.
+const L = s => s.split('|').map(n => ({ n: n.trim() }));
 export const CAPI = {
-  hat: { n: 'Copricapo', ic: 'cappello', v: L('Niente|Cappellino|Berretto col pompon|Cuffie|Basco|Cappello di stelle|Corona@240|Cerchietto luna|Ghirlanda di cristalli|Antenne|Bandana|Elmetto da fondale|Casco esploratore|Fiocco grande|Cilindro a ingranaggi|Berretto da investigatore') },
+  hat: { n: 'Copricapo', ic: 'cappello', v: L('Niente|Cappellino|Berretto col pompon|Cuffie|Basco|Cappello di stelle|Corona|Cerchietto luna|Ghirlanda di cristalli|Antenne|Bandana|Elmetto da fondale|Casco esploratore|Fiocco grande|Cilindro a ingranaggi|Berretto da investigatore') },
   eye: { n: 'Occhiali', ic: 'occhiali', v: L('Niente|Tondi|Visore neon|Da sole|Monocolo|Benda|Mascherina|A pixel') },
   nec: { n: 'Collo', ic: 'fiocco', v: L('Niente|Sciarpa|Papillon|Catena con moneta|Medaglia|Foulard|Collana di cristalli|Chiave|Cravatta') },
-  top: { n: 'Sopra', ic: 'shirt', v: L('Maglietta|Felpa col cappuccio|Tuta sportiva|Maglione|Giubbotto pilota|Camicia e gilet|Cappotto da investigatore|Completo elegante|Kimono|Poncho|Armatura di cristallo@320|Canotta|Vestito|Salopette|Impermeabile|Tunica stellata|Giacca college') },
+  top: { n: 'Sopra', ic: 'shirt', v: L('Maglietta|Felpa col cappuccio|Tuta sportiva|Maglione|Giubbotto pilota|Camicia e gilet|Cappotto da investigatore|Completo elegante|Kimono|Poncho|Armatura di cristallo|Canotta|Vestito|Salopette|Impermeabile|Tunica stellata|Giacca college') },
   glo: { n: 'Mani e polsi', ic: 'hand', v: L('Niente|Guanti|Mezzi guanti|Orologio|Bracciali') },
   leg: { n: 'Sotto', ic: 'gruccia', v: L('Cargo|Jeans dritti|Pantaloncini|Gonna a pieghe|Tecnici|Larghi|Eleganti|Tuta con banda') },
   fee: { n: 'Scarpe', ic: 'stivale', v: L('Sneakers basse|Sneakers alte|Stivali|Sandali|Eleganti|Antigravità|Pelosi|A piedi nudi') },
-  bac: { n: 'Schiena', ic: 'zaino', v: L('Niente|Zaino|Mantello|Jetpack|Ali di cristallo@360|Lanterna|Chitarra|Mantello d’aurora@280') },
+  bac: { n: 'Schiena', ic: 'zaino', v: L('Niente|Zaino|Mantello|Jetpack|Ali di cristallo|Lanterna|Chitarra|Mantello d’aurora') },
 };
 export const SPAZI = Object.keys(CAPI);
 export const CAPELLI = {
