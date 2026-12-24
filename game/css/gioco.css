@@ -316,6 +316,7 @@ body.carica #title{background:none}body.carica canvas#c{visibility:hidden}
 claude-share{display:block;margin:.2rem 0 .8rem}.pagina{display:flex;flex-wrap:wrap;gap:0 .6rem;justify-content:center}.pagina>*{display:block;margin:1rem 0 0}
 p.vuoto[role=status]{margin:.1rem 0 .8rem;padding:0;max-width:none;text-align:left}
 @media (pointer:coarse){.volto .tondo{width:2.75rem;height:2.75rem;min-width:44px;min-height:44px}.scelta button{min-height:44px;min-width:44px}.frasi button,.tabs button{min-height:44px}}
+.modal.attesa .row{animation:attesa .9s linear}@keyframes attesa{0%,70%{opacity:.35}100%{opacity:1}}
 .sheet .body>.btn.pri{margin:0 0 .8rem}
 .tasti3{display:flex;gap:.35rem}.volti+.riga{margin-top:.6rem}.riga{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .9rem}
 
