@@ -29,7 +29,7 @@ export class Ospite {
   }
   passo(dt) {
     const { a, V } = this, g = a.g, pl = V.pl, C = pl.p, parla = this.casa.pa.gente.parlante === a; a.passo(dt); g.guarda = a.d < 3.6 ? { x: C.x, y: pl.y + .98 * pl.g.scala, z: C.z } : null; if (a.frase && (a.tF -= dt) <= 0) a.frase = null; if (parla) { this.t = Math.max(this.t, 5); return; }
-    if (this.primo && this.casa.pronta) { this.primo = 0; g.fai('saluta', 1.8); g.umore = 'felice'; a.tU = 5; this.tB = 2.4; emit('ciao', a); } // prima il nome della casa, poi le parole if (this.fa === 'accoglie') a.volto = Math.atan2(C.x - a.p.x, C.z - a.p.z); if (a.tU > 0 && (a.tU -= dt) <= 0) g.umore = 'calmo';
+    if (this.primo && this.casa.pronta) { this.primo = 0; g.fai('saluta', 1.8); g.umore = 'felice'; a.tU = 5; this.tB = 2.4; emit('ciao', a); } /* prima il nome della casa, poi le parole */ if (this.fa === 'accoglie') a.volto = Math.atan2(C.x - a.p.x, C.z - a.p.z); if (a.tU > 0 && (a.tU -= dt) <= 0) g.umore = 'calmo';
     if (!a.cammina && !a.salto && (this.t -= dt) <= 0) { this.fa = ''; a.volto = null; this._scegli(); } if (this.dire.length && !a.frase && !this.primo && (this.tB -= dt) < 0) { this.tB = 14; this._dice(this.dire.shift()); }
   }
   _dice(t) { const a = this.a; if (!t) return; a.frase = t; a.tF = 2.8 + t.length * .055; a.g.parla = 1 + t.length * .02; emit('battuta', a); }

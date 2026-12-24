@@ -39,7 +39,7 @@ export class Abitanti {
     if (a.dentro) ui.sub('', pesca(['«Avanti, è aperto!»', '«Entra, entra!»', '«Chi è? Anzi, non importa: vieni!»']), 1800); this.pa.nido.entra({ ...VISITE[a.id], id: a.id, nome: n, o: a.edificio, casa: cleanHome(casaDi(a.id, G.s.side)), ospite: a.dentro ? a : null, dove: this.dove(a) });
   }
   /** dove si trova, in parole */
-  dove(a) { if (a.dentro) return a.dorme() ? 'In casa, dorme.' : 'In casa: bussa pure.'; const p = a.p, D = [['in piazza', -22, 0, 8], ['davanti alla colonia', -22, -11, 5], ['alla sartoria', -24.7, 11.6, 4], ['all’emporio', -24.4, 20.5, 6], ['al molo', -1, 32, 9], ['vicino all’Approdo', -18, 38, 7], ['sulle Terrazze', -44, 4, 15], ['al palco', 37, -18, 8], ['al Grande Arco', 42, 5, 10], ['sulla spiaggia a est', 52, 18, 13], ['all’Osservatorio', 24, -48, 9], ['sul fondale del lago', 16, 8, 12], ['sulla riva', -14, 7, 6]]; let b = 'a passeggio', q = 1; for (const [t, x, z, r] of D) { const d = Math.hypot(p.x - x, p.z - z) / r; if (d < q) { q = d; b = t; } } return 'È ' + b + '.'; }
+  dove(a) { if (a.dentro) return a.dorme() ? 'In casa, dorme.' : 'In casa: bussa pure.'; return zona(a.p); }
   passo(dt, V) {
     const ora = V.ora, fase = trend.phase?.id || 'piena', pl = V.pl, C = pl.p, vivo = G.scena === 'mondo'; if (this.era === null || Math.abs(ora - this.era) > .6 && Math.abs(ora - this.era) < 23.4) this.colloca(); this.era = ora;
     for (const a of this.L) {
@@ -60,5 +60,8 @@ export class Abitanti {
   segni() { return this.L.filter(a => !a.dentro).map(a => [a.id, a.p.x, a.p.z, a.d0.tinta]); }
 }
 /** chi gioca non passa attraverso le persone: si spostano un po' tutti e due */
-export function scosta(V) { const c = V.pl.c, p = c.p; if (V.pl.seduto || c.aria) return; for (const a of V.gente) { if (a.dentro || a.sede || a.d > 1.2 || Math.abs(a.y - p.y) > 1) continue; const dx = p.x - a.p.x, dz = p.z - a.p.z, d = Math.hypot(dx, dz), m = .56; if (d >= m || d < 1e-4) continue; const e = (m - d) / d, k = a.cammina ? .7 : 1; p.x += dx * e * k; p.z += dz * e * k; V.F.spingi(p, c.r, c.h, c.gradino, true); if (a.cammina) { a.p.x -= dx * e * .3; a.p.z -= dz * e * .3; } } }
+const ZONE = [['in piazza', -22, 0, 8], ['davanti alla colonia', -22, -11, 5], ['alla sartoria', -24.7, 11.6, 4], ['all’emporio', -24.4, 20.5, 6], ['al molo', -1, 32, 9], ['vicino all’Approdo', -18, 38, 7], ['sulle Terrazze', -44, 4, 15], ['al palco', 37, -18, 8], ['al Grande Arco', 42, 5, 10], ['sulla spiaggia a est', 52, 18, 13], ['all’Osservatorio', 24, -48, 9], ['sul fondale del lago', 16, 8, 12], ['sulla riva', -14, 7, 6]];
+/** un punto del Rift, in parole */
+export const zona = p => { let b = 'a passeggio', q = 1; for (const [t, x, z, r] of ZONE) { const d = Math.hypot(p.x - x, p.z - z) / r; if (d < q) { q = d; b = t; } } return 'È ' + b + '.'; };
+export function scosta(V) { const c = V.pl.c, p = c.p; if (V.pl.seduto || c.aria) return; for (const a of V.gente) { if (a.dentro || a.remoto || a.sede || a.d > 1.2 || Math.abs(a.y - p.y) > 1) continue; const dx = p.x - a.p.x, dz = p.z - a.p.z, d = Math.hypot(dx, dz), m = .56; if (d >= m || d < 1e-4) continue; const e = (m - d) / d, k = a.cammina ? .7 : 1; p.x += dx * e * k; p.z += dz * e * k; V.F.spingi(p, c.r, c.h, c.gradino, true); if (a.cammina) { a.p.x -= dx * e * .3; a.p.z -= dz * e * .3; } } }
 export { wrap };

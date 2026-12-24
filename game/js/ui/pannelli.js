@@ -5,14 +5,23 @@ import { G, save, wipe, exportSave, importSave, KEY } from '../state.js';
 import { I } from '../core/input.js';
 import { emit, clamp, fmtTime } from '../core/util.js';
 import { trend, PHASE, CYCLE, ARC, SERIE } from '../world/trend.js';
+import { FRASI, GRUPPI } from '../rete/protocollo.js';
 
 // ---- menu ------------------------------------------------------------------------------------------
-const TESSERE = [['vestiario', 'Vestiti', 'shirt', 'V', '#f7d5ea'], ['mappa', 'Mappa', 'map', 'M', '#cdeccf'], ['andamento', 'Andamento', 'chart', 'P', '#c4eff2'], ['diario', 'Diario', 'book', 'J', '#fde6b8'], ['gesti', 'Gesti', 'smile', 'C', '#e3dafb'], ['persone', 'Persone', 'users', 'O', '#ffd9cc'], ['casa', 'A casa', 'home', 'H', '#d8e2ff'], ['opzioni', 'Opzioni', 'gear', '', '#eadfcc']];
+const TESSERE = [['vestiario', 'Vestiti', 'shirt', 'V', '#f7d5ea'], ['mappa', 'Mappa', 'map', 'M', '#cdeccf'], ['andamento', 'Andamento', 'chart', 'P', '#c4eff2'], ['diario', 'Diario', 'book', 'J', '#fde6b8'], ['gesti', 'Gesti e frasi', 'smile', 'C', '#e3dafb'], ['persone', 'Persone', 'users', 'O', '#ffd9cc'], ['casa', 'A casa', 'home', 'H', '#d8e2ff'], ['opzioni', 'Opzioni', 'gear', '', '#eadfcc']];
 ui.panels.menu = { make: () => sheet('Che cosa facciamo?', 'paw', {}, h('div.tessere', TESSERE.filter(t => ui.panels[t[0]] || t[0] === 'casa' && G.puoCasa).map(([id, t, ic, k, c], i) => h('button.tessera', { vars: { t: c }, 'data-focus': i ? null : '', onclick: () => { if (id === 'casa' || ui.panels[id].lato) ui.closeAll(); if (id === 'casa') emit('casa', 1); else ui.open(id); } }, icon(ic, 40), h('span', t), k && h('kbd', k))))) };
 
-// ---- gesti -----------------------------------------------------------------------------------------
+// ---- gesti e frasi pronte: con gli altri giocatori si parla così, senza testo libero ----------------------
 export const GESTI = [['saluta', 'Ciao!', 'hand'], ['gioia', 'Evviva', 'star'], ['balla', 'Balla', 'music'], ['applaude', 'Applausi', 'spark'], ['pensa', 'Penso', 'info'], ['spavento', 'Ooh!', 'eye'], ['siedi', 'Siediti', 'sofa'], ['dorme', 'Pisolino', 'bed'], ['felice', 'Contento', 'smile'], ['triste', 'Triste', 'wave'], ['arrabbiato', 'Broncio', 'fall'], ['calmo', 'Calmo', 'leaf']];
-ui.panels.gesti = { make: () => sheet('Gesti', 'smile', { cls: 'stretta' }, h('div.gesti', GESTI.map(([id, t, ic], i) => h('button', { 'data-focus': i ? null : '', onclick: () => { ui.closeAll(); emit('emote', i); } }, icon(ic, 30), h('span', t))))), key(c) { if (/^Digit[1-9]$/.test(c)) { ui.closeAll(); emit('emote', +c[5] - 1); return true; } } };
+let ultima = 'gesti';
+ui.panels.gesti = {
+  make(api) {
+    const A = G.partita?.altri, p = api.args?.chi ? A?.P.get(api.args.chi) : null, corpo = h('div'), fai = (e, i) => { ui.closeAll(); emit(e, i); }, con = (t, ic, fn) => h('button.btn', { onclick: () => { ui.closeAll(); fn(); } }, icon(ic, 20), t);
+    const VISTE = { gesti: () => [h('div.gesti', GESTI.map(([id, t, ic], i) => h('button', { onclick: () => fai('emote', i) }, icon(ic, 30), h('span', t))))],
+      frasi: () => [p && p.q && h('div.row.insieme', p.q.id !== G.s.id && A.luogo() !== 'c:' + G.s.id && con('Invita a casa mia', 'home', () => A.invita(p)), p.q.id !== G.s.id && p.q.casa !== '0' && A.luogo() !== 'c:' + p.q.id && con('Vai a casa di ' + p.q.nome, 'door', () => A.visita(p))), !p && !A?.lista().length && h('p.vuoto', 'Adesso ti sente solo Nebula. Quando c’è qualcun altro nel Rift, legge quello che dici sopra la testa del tuo gatto.'), ...GRUPPI.map(([g, t]) => h('section.frasi', h('h3.cap', t), h('div', FRASI.map((f, i) => f[0] === g && h('button', { onclick: () => fai('frase', i) }, f[1])))))] };
+    const vai = t => { api.t = ultima = t; corpo.replaceChildren(...VISTE[t]().filter(Boolean)); }; vai(api.args?.t || ultima); return sheet(p?.q ? p.q.nome : 'Gesti e frasi', 'smile', { cls: 'media', tabs: tabs([['gesti', 'Gesti', 'smile'], ['frasi', 'Frasi', 'chat']], api.t, vai) }, corpo);
+  }, key(c, e, api) { if (/^Digit[1-9]$/.test(c) && api.t === 'gesti') { ui.closeAll(); emit('emote', +c[5] - 1); return true; } if (c === 'Enter' && document.activeElement?.tagName === 'BUTTON') return true; },
+};
 
 // ---- andamento -------------------------------------------------------------------------------------
 const NS = 'http://www.w3.org/2000/svg', sv = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -40,10 +49,10 @@ ui.panels.andamento = {
 };
 
 // ---- opzioni ---------------------------------------------------------------------------------------
-const scelta = (k, L, fn) => { const o = G.s.opz, el = h('div.scelta', { role: 'group' }), d = () => el.replaceChildren(...L.map(([v, t]) => h('button', { 'aria-pressed': String(o[k] === v), onclick: () => { o[k] = v; d(); emit('opz', k); save(true); fn?.(v); el.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); } }, t))); d(); return el; };
+export const scelta = (k, L, fn) => { const o = G.s.opz, el = h('div.scelta', { role: 'group' }), d = () => el.replaceChildren(...L.map(([v, t]) => h('button', { 'aria-pressed': String(o[k] === v), onclick: () => { o[k] = v; d(); emit('opz', k); save(true); fn?.(v); el.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); } }, t))); d(); return el; };
 const cursore = (k, a, b, p, t) => { const r = h('input', { type: 'range', min: a, max: b, step: p, 'aria-label': t }); r.value = G.s.opz[k]; r.addEventListener('input', () => { G.s.opz[k] = +r.value; emit('opz', k); }); r.addEventListener('change', () => save(true)); return r; };
-const voce = (t, s, c) => h('div.voce', h('span', t, s && h('small', s)), c);
-const TASTI = [['Camminare', 'W A S D', 'pollice a sinistra'], ['Correre', 'Maiusc', 'pollice fino in fondo'], ['Saltare', 'Spazio', 'freccia in su'], ['Interagire', 'E', 'mano'], ['Girare la vista', 'trascina il mouse', 'pollice a destra'], ['Avvicinare la vista', 'rotella', 'due dita'], ['Chiamare Nebula', 'Q', 'zampa'], ['Gesti', '1 … 9', 'faccina'], ['Mappa', 'M', 'menu'], ['Andamento', 'P', 'menu'], ['Vestiti', 'V', 'menu'], ['Chat', 'Invio', 'menu']];
+export const voce = (t, s, c) => h('div.voce', h('span', t, s && h('small', s)), c);
+const TASTI = [['Camminare', 'W A S D', 'pollice a sinistra'], ['Correre', 'Maiusc', 'pollice fino in fondo'], ['Saltare', 'Spazio', 'freccia in su'], ['Interagire', 'E', 'mano'], ['Girare la vista', 'trascina il mouse', 'pollice a destra'], ['Avvicinare la vista', 'rotella', 'due dita'], ['Chiamare Nebula', 'Q', 'zampa'], ['Gesti', '1 … 9', 'faccina'], ['Frasi', 'Invio', 'faccina'], ['Mappa', 'M', 'menu'], ['Andamento', 'P', 'menu'], ['Vestiti', 'V', 'menu']];
 const SEZ = {
   gioco: () => [voce('Testi più grandi', null, cursore('testo', .85, 1.4, .05, 'Grandezza dei testi')), voce('Velocità dei dialoghi', null, scelta('voci', [[0, 'Lenta'], [1, 'Normale'], [2, 'Subito']])), voce('Movimenti dello schermo', 'Riduci se ti danno fastidio', scelta('moto', [[1, 'Normali'], [0, 'Ridotti']])), voce('Velocità della vista', null, cursore('sens', .3, 2.5, .1, 'Velocità della vista')), voce('Su e giù', null, scelta('inv', [[0, 'Normale'], [1, 'Invertito']])), voce('La vista segue i tuoi passi', null, scelta('segue', [[1, 'Sì'], [0, 'No']]))],
   grafica: () => [voce('Qualità', G.ritmo ? 'Adesso: ' + G.ritmo.R.q.nome.toLowerCase() : null, scelta('q', [['auto', 'Automatica'], ['bassa', 'Leggera'], ['media', 'Media'], ['alta', 'Alta']])), voce('Fluidità', 'Oltre 60 consuma più batteria', scelta('hz', [[60, '60 fps'], [0, 'Massima']])), voce('Mostra i fotogrammi al secondo', null, scelta('fps', [[0, 'No'], [1, 'Sì']]))],
