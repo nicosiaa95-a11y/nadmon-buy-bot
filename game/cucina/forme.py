@@ -10,7 +10,7 @@ from embreex.mesh_construction import TriangleMesh
 import mapbox_earcut as earcut
 
 # strati della texture condivisa (vedi tessuti.py)
-PIENO, ERBA, LASTRE, TERRA, ROCCIA, LEGNO, CORTECCIA, INTONACO, STOFFA, FOGLIA, METALLO, TEGOLE, SABBIA, PELO, CARTA, LANA = range(16)
+PIENO, ERBA, LASTRE, TERRA, ROCCIA, LEGNO, CORTECCIA, INTONACO, STOFFA, FOGLIA, METALLO, TEGOLE, SABBIA, PELO, CARTA, LANA, FRONDA = range(17)
 
 def hx(h):
     if isinstance(h, str): h = h.lstrip('#'); return np.array([int(h[i:i+2], 16) for i in (0, 2, 4)], 'f8') / 255

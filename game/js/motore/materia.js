@@ -6,21 +6,20 @@ import { COMUNE, VERT, LUCE } from './glsl.js';
 const VS = `${COMUNE}${VERT}
 in vec4 color; in vec4 extra; in vec2 uv; out vec3 vW; out vec3 vN; out vec4 vC; out vec4 vE; out vec2 vU;
 #ifdef VELO
-invariant gl_Position; out float vV;
+invariant gl_Position; out vec2 vV;
 #endif
 #ifdef OGG
 uniform vec4 uOgg;
 #endif
 void main(){ mat3 R; vec3 w=mondo(position,R,extra.y/255.); vW=w; vN=R*normal; vC=color; vE=extra;
-#ifdef IST
- vC.rgb*=aTinta.rgb;
-#endif
 #ifdef VELO
 #ifdef IST
- vV=aTinta.a;
+ vV=aTinta.ar; /* qui la tinta porta quanto velo c'è e quanto è già svanito tutto */
 #else
- vV=1.;
+ vV=vec2(1.,0.);
 #endif
+#elif defined(IST)
+ vC.rgb*=aTinta.rgb;
 #endif
 #ifdef SUOLO
  vU=extra.y>.5?uv*(1./1024.):w.xz*.25;
@@ -35,7 +34,7 @@ uniform sampler2DArray uMat; uniform highp sampler2D uRumo; in vec3 vW; in vec3 
 uniform vec4 uOgg; // tinta sovrapposta (rgb) e quanto
 #endif
 #ifdef VELO
-uniform vec4 uBuco; in float vV; // centro e raggio in pixel, profondità di chi gioca; quanto è entrato il velo
+uniform vec4 uBuco; in vec2 vV; // centro e raggio in pixel, profondità di chi gioca; quanto è entrato il velo, quanto svanisce tutto intero
 #endif
 #ifdef STANZA
 uniform sampler2D uPav,uMur; uniform highp sampler2D uRifl; uniform vec4 uPavi; uniform vec2 uPx; // riflesso del pavimento, griglia, c'è il riflesso
@@ -73,7 +72,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
  float vetro=step(.97,luce)*step(.75,luc)*step(luc,.85); if(vetro>.5){ // finestre: di giorno vetro celeste con un riflesso, di notte luce calda
   float q=fract((vW.x+vW.z)*.62+vW.y*.55),ri=smoothstep(.0,.05,q)*smoothstep(.30,.25,q)*.55+smoothstep(.36,.39,q)*smoothstep(.46,.43,q)*.40; g=mix(mix(vec3(.50,.74,.93),vec3(.66,.88,.98),s01(N.y+.5+ri*.4))+ri*.30,g,smoothstep(.15,.6,uNotte)); luce*=.12+.88*smoothstep(.15,.6,uNotte); }
  vec3 alb=lin(clamp(g,0.,1.)); float mor=.30,vel=.35,tra=0.;
- if(st==9.){mor=.55;vel=.55;tra=.55;} else if(st==1.){mor=.35;vel=.5;} else if(st==13.||st==15.||st==8.){mor=.45;vel=.95;} else if(st==10.){vel=.15;}
+ if(st==9.||st==16.){mor=.55;vel=.55;tra=.55;} else if(st==1.){mor=.35;vel=.5;} else if(st==13.||st==15.||st==8.){mor=.45;vel=.95;} else if(st==10.){vel=.15;}
  luc*=smoothstep(.15,.85,t.a)*.6+.4; vec3 c=illumina(alb,N,V,vW,ao,mor,vel,luc,tra);
 #ifdef SUOLO
  if(sott>0.){ vec2 z=vW.xz*.13; float ca=min(texture(uRumo,z+uT*.013).a,texture(uRumo,z*1.21-uT*.011+.4).a); c+=alb*uSoleC*ca*1.1*exp(-sott*.7)*smoothstep(0.,.25,sott); }
@@ -85,11 +84,11 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
 #ifdef VELO // davanti a chi gioca: gli alberi si velano tutti, pareti e tetti si aprono in un cerchio sfumato; ciò che è addosso alla telecamera svanisce
  vec2 bq=(gl_FragCoord.xy-uBuco.xy)/max(uBuco.z,1.); float via=smoothstep(6.4,3.2,1./gl_FragCoord.w)*.96;
 #if VELO==2
- via=max(via,vV*.76);
+ via=max(via,vV.x*.76);
 #else
- if(gl_FragCoord.z<uBuco.w)via=max(via,vV*.93*(1.-smoothstep(.22,1.,dot(bq,bq))));
+ if(gl_FragCoord.z<uBuco.w)via=max(via,vV.x*(1.-smoothstep(.62,1.,dot(bq,bq))));
 #endif
- o.a=1.-via;
+ o.a=1.-max(via,vV.y);
 #endif
 }`;
 export const OVS = `${COMUNE}${VERT} in vec4 extra; uniform mat4 uOmM2; void main(){mat3 R; vec3 w=mondo(position,R,extra.y/255.);

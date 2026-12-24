@@ -43,7 +43,7 @@ export function tingi(g, cols) {
 }
 export async function immagine(url) { const r = await fetch(url); if (!r.ok) throw new Error('Non trovo ' + url); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
 /** colonna di N quadrati (colore + altezza) → texture a strati */
-export async function strati(base, n = 16, mezzo = false) {
+export async function strati(base, n = 17, mezzo = false) {
   const [a, b] = await Promise.all([immagine(base + 'materiali.webp'), immagine(base + 'altezze.webp')]), s0 = a.width, s = mezzo ? s0 / 2 : s0, c = document.createElement('canvas'); c.width = s; c.height = s * n; const g = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); g.drawImage(a, 0, 0, s, s * n); const A = g.getImageData(0, 0, s, s * n).data; g.clearRect(0, 0, s, s * n); g.drawImage(b, 0, 0, s, s * n); const B = g.getImageData(0, 0, s, s * n).data; for (let i = 0; i < A.length; i += 4) A[i + 3] = B[i]; a.close(); b.close(); c.width = c.height = 1;
   const t = new T.DataArrayTexture(new Uint8Array(A.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; return t;
 }

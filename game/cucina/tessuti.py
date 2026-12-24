@@ -1,4 +1,4 @@
-# Dipinge le texture dei materiali: 16 strati ripetibili, tutti originali e fatti a codice.
+# Dipinge le texture dei materiali: 17 strati (i primi 16 ripetibili, l'ultimo è una foglia sola), tutti originali e fatti a codice.
 # Sono quasi neutri (medio 0.5 = colore del vertice invariato) così lo stesso legno o la stessa roccia prende ogni tinta.
 # Canale alfa = altezza, usata per il rilievo e il lucido.
 import numpy as np, math, sys, os
@@ -105,10 +105,16 @@ def sabbia():
     Y, X = np.mgrid[0:S, 0:S] / S; a = .5 + .011 * std(fbm(4, 90, 3)) + .013 * std(blur(rum(200, 91), .6)) + .009 * np.sin((Y * 11 + .35 * fbm(3, 92, 3) * 4) * 2 * math.pi); r = np.random.default_rng(6); m = 110; s = np.zeros((S, S)); s[r.integers(0, S, m), r.integers(0, S, m)] = 1; a = a + .42 * blur(s, .8); return tinta(a, .03), np.clip(a, 0, 1)
 def pelo():
     r = np.random.default_rng(12); m = 15000; A = pennella(.5 + .02 * std(fbm(5, 93, 3)), r.integers(0, S, m).astype('f8'), r.integers(0, S, m).astype('f8'), math.pi / 2 + r.normal(0, .35, m), 7 + 6 * r.random(m), 1.2 + 1.2 * r.random(m), .5 + r.normal(0, .05, m), np.full(m, .5)); return tinta(A), np.clip(A, 0, 1)
+def fronda():
+    """una foglia sola: base in alto (v=0), punta in basso; scura dove sta sotto quella di sopra, nervature e bordo chiari"""
+    from scipy.interpolate import PchipInterpolator as Pc
+    Y, X = (np.mgrid[0:S, 0:S] + .5) / S; x = np.abs(X - .5) * 2; v = Y; h = np.clip(Pc([0, .05, .20, .38, .60, .80, .93, 1], [.02, .46, .84, .98, .90, .60, .26, .0])(v), .012, 1); d = (h - x) * .5; sm_ = lambda a, b, q: sm(a, b, q)
+    a = .5 + .20 * (sm_(0, .80, v) - .60) + .060 * np.exp(-(d / .030) ** 2) - .025 * np.exp(-((d - .075) / .035) ** 2); a += (.085 * np.exp(-(x / .034) ** 2) - .035 * np.exp(-((x - .085) / .045) ** 2)) * sm_(1., .75, v); q = ((v - .42 * x) * 6.6 + .15) % 1; lon = np.minimum(q, 1 - q); f = sm_(.03, .14, x) * sm_(1.0, .72, x / h) * sm_(.98, .80, v)
+    a += f * (.040 * np.exp(-(lon / .075) ** 2) + .030 * (np.sin(q * math.pi) - .6)); a += .010 * std(fbm(7, 96, 3)); return tinta(a, .05), np.clip(.5 + (a - .5) * 1.6, 0, 1)
 def carta(): a = .5 + .012 * std(fbm(6, 94, 4)); return tinta(a), np.clip(a, 0, 1)
 def lana():
     Y, X = np.mgrid[0:S, 0:S] / S; k = 22; u = (X * k) % 1; v = (Y * k * 1.3 + np.abs(u - .5) * 1.1) % 1; h = np.sin(np.clip(v, 0, 1) * math.pi) ** .6 * np.sin(u * math.pi * 2) ** 2; a = .44 + .14 * h + .015 * std(rum(200, 95)); return tinta(a), h
-LISTA = [('pieno', lambda: (tinta(.5 + .006 * std(rum(120, 1))), np.full((S, S), .5))), ('erba', erba), ('lastre', lastre), ('terra', terra), ('roccia', roccia), ('legno', legno), ('corteccia', corteccia), ('intonaco', intonaco), ('stoffa', stoffa), ('foglia', foglia), ('metallo', metallo), ('tegole', tegole), ('sabbia', sabbia), ('pelo', pelo), ('carta', carta), ('lana', lana)]
+LISTA = [('pieno', lambda: (tinta(.5 + .006 * std(rum(120, 1))), np.full((S, S), .5))), ('erba', erba), ('lastre', lastre), ('terra', terra), ('roccia', roccia), ('legno', legno), ('corteccia', corteccia), ('intonaco', intonaco), ('stoffa', stoffa), ('foglia', foglia), ('metallo', metallo), ('tegole', tegole), ('sabbia', sabbia), ('pelo', pelo), ('carta', carta), ('lana', lana), ('fronda', fronda)]
 def rumore_acqua(n=256):
     """increspature: due pendenze (r,g) e altezza (b), schiuma cellulare (a)"""
     h = np.zeros((n, n)); r = np.random.default_rng(21); Y, X = np.mgrid[0:n, 0:n] / n
@@ -118,7 +124,7 @@ if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); L = []
     for n, f in LISTA: c, h = f(); c = c * (.5 / c.reshape(-1, 3).mean(0)); L.append(np.dstack([np.clip(c, 0, 1), np.clip(h, 0, 1)]))
     A = np.concatenate(L); im = (A * 255 + .5).astype('u1')
-    # due immagini: colore (senza perdita visibile) e altezza in scala di grigi, una colonna di 16 quadrati
+    # due immagini: colore (senza perdita visibile) e altezza in scala di grigi, una colonna di quadrati
     Image.fromarray(im[..., :3]).save(out + '/materiali.webp', quality=88, method=6); Image.fromarray(im[..., 3]).save(out + '/altezze.webp', quality=80, method=6); w = (np.clip(rumore_acqua(), 0, 1) * 255 + .5).astype('u1'); Image.fromarray(w).save(out + '/acqua.webp', lossless=True, exact=True); print({f: os.path.getsize(out + '/' + f) for f in os.listdir(out) if f.endswith('.webp')})
     if len(sys.argv) > 2:
         t = np.concatenate([np.concatenate([im[k * S:(k + 1) * S, :, :3] for k in range(j, j + 4)], 1) for j in range(0, 16, 4)]); Image.fromarray(t).resize((1536, 1536), 3).save(sys.argv[2])
