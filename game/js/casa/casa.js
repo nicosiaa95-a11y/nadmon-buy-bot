@@ -1,4 +1,4 @@
-// La casa di chi gioca: la porta, la tendina a cerchio, la stanza al posto del villaggio, la veduta viva dalle finestre, che cosa si fa con i mobili.
+// Le case: la porta, la tendina a cerchio, la stanza al posto del villaggio, la veduta viva dalle finestre, che cosa si fa con i mobili. La propria si arreda, quelle degli altri si visitano.
 import * as T from '../../vendor/three.js';
 import { U } from '../motore/base.js';
 import { Rend } from '../motore/rend.js';
@@ -20,6 +20,8 @@ import { G, save, fatto, segna } from '../state.js';
 import { I } from '../core/input.js';
 import { ui, fascia } from '../ui/ui.js';
 import { emit, clamp, fmtTime } from '../core/util.js';
+import { Ospite } from './ospite.js';
+import { scosta } from '../gioco/abitanti.js';
 const RAD = Math.PI / 180, C = new T.Vector3(), FERMO = { yaw: Math.PI, vel: 0, aria: false, seduto: false }, NULLA = [0, 0, 0];
 /** il villaggio visto dalle finestre: pianeta sul lago, ponte di corda, colonia */
 export const VISTA = { p: [-6.2, 5.2, 31.5], v: [5, 9.6, -20], fov: 44, asp: 2 };
@@ -42,39 +44,46 @@ const INIZIO = [['tappeto', 0, .1, 0, 4], ['amaca', -.1, -2.35, 0, 7], ['lampada
 
 export class Casa {
   constructor(V, pa) {
-    this.V = V; this.pa = pa; this.az = new Azioni(V); this.st = null; this.occupato = false; this.suona = 0; const o = V.W.posti.casa1, q = this.q = porta(o); this.uscio = { x: q.fuori.x, y: o.p[1], z: q.fuori.z, yaw: q.yaw }; G.puoCasa = true;
+    this.V = V; this.pa = pa; this.az = new Azioni(V); this.st = null; this.occupato = false; this.suona = 0; this.v = null; this.osp = null; this.sedili = []; const o = V.W.posti.casa1; this.mia = { q: porta(o), y: o.p[1] }; this._uscio(this.mia); G.puoCasa = true;
     this.orig = o.c.map(c => typeof c === 'string' ? parseInt(c, 16) : c); if (G.s.casa.est.some(i => i >= 0)) this.dipingi();
     V.vestiti?.then(() => carica(V.base)).catch(() => { });
   }
+  /** da quale porta si entra e si esce: la propria, quella di chi si visita, o il punto in cui si era */
+  _uscio({ q, y }) { this.q = q; this.uscio = { x: q.fuori.x, y, z: q.fuori.z, yaw: q.yaw }; }
+  get dati() { return this.v ? this.v.casa : G.s.casa; }
   /** tendina a cerchio attorno a chi gioca; con i movimenti ridotti una dissolvenza */
   _iride(apre) {
     const { V } = this, { pl, R } = V; emit('iride', apre); if (!G.s.opz.moto) return ui.fade(!apre, 240); const s = V.schermo(pl.p.x, pl.y + .7, pl.p.z); return R.iride(apre, apre ? 640 : 480, s ? clamp(s.x / R.L, .08, .92) : .5, s ? clamp(s.y / R.A, .12, .88) : .55);
   }
   /** tasto H, menu, pulsante: dentro si arreda, fuori si torna a casa da dovunque */
   async tasto(sicuro) {
-    const { V, pa } = this, p = V.pl.p; if (this.occupato || G.scena !== 'mondo') return; if (this.st) return ui.open('arreda'); if (pa.gara.viva) return ui.toast({ t: 'Prima finisci la corsa', s: 'Pixel ti aspetta alla prossima bandierina.', ic: 'flag' });
+    const { V, pa } = this, p = V.pl.p; if (this.occupato || G.scena !== 'mondo') return; if (this.st) { if (!this.v) return ui.open('arreda'); if (pa.dialogo.a || !await ui.ask('Torni a casa tua?', 'Saluti e prendi la scorciatoia di Nebula.', 'A casa', 'Resto qui')) return; return this.esci(() => this.entra()); } if (pa.gara.viva) return ui.toast({ t: 'Prima finisci la corsa', s: 'Pixel ti aspetta alla prossima bandierina.', ic: 'flag' });
     if (!sicuro && Math.hypot(p.x - this.uscio.x, p.z - this.uscio.z) > 9 && !await ui.ask('Torni a casa?', 'Nebula conosce una scorciatoia. Uscendo ti ritrovi davanti alla porta.', 'A casa', 'Resto qui')) return; this.entra();
   }
-  async entra() {
-    const { V, pa, q } = this, { pl, neb } = V; if (this.occupato || V.dentro || G.scena !== 'mondo') return false; this.occupato = true; ui.cine = {}; ui.sync(); pl.blocco = true; pa.az.fermo = 1.5; pa.meta = null; neb.guida(null); if (pl.seduto) pl.alzati();
-    if (Math.hypot(pl.p.x - q.fuori.x, pl.p.z - q.fuori.z) < 2.2) pl.verso = { x: q.dentro.x, z: q.dentro.z, max: 1.2 }; emit('porta', null); this._primo(); const pronto = Promise.all([carica(V.base), quadri(G.s.casa.mobili)]); pronto.catch(() => { });
+  /** v = visita {t, s, casa, nome, o: edificio, ospite, in, via, dove, porta}; senza v si entra in casa propria */
+  async entra(v = null) {
+    const { V, pa } = this, { pl, neb } = V; if (this.occupato || V.dentro || G.scena !== 'mondo' || pa.gara.viva) return false; this.occupato = true; this.v = v; if (v) this._uscio(v.o ? { q: porta(v.o), y: v.o.p[1] } : { q: { fuori: { x: pl.p.x, z: pl.p.z }, dentro: { x: pl.p.x, z: pl.p.z }, yaw: pl.yaw }, y: pl.y }); const q = this.q, casa = this.dati; ui.cine = {}; ui.sync(); pl.blocco = true; pa.az.fermo = 1.5; pa.meta = null; neb.guida(null); if (pl.seduto) pl.alzati();
+    if (Math.hypot(pl.p.x - q.fuori.x, pl.p.z - q.fuori.z) < 2.2) pl.verso = { x: q.dentro.x, z: q.dentro.z, max: 1.2 }; emit('porta', null); if (!v) this._primo(); const pronto = Promise.all([carica(V.base), quadri(casa.mobili)]); pronto.catch(() => { });
     await this._iride(false); const t = setTimeout(() => ui.fade(true, 200, 'Nebula cerca le chiavi…'), 600); let ok = true;
-    try { const [pk] = await pronto; this._monta(pk); V.disegna(.016); } catch (e) { console.error('Casa', e); ok = false; if (this.st || this.fuori) this._smonta(); ui.toast({ t: 'La porta è bloccata', s: 'I mobili non sono arrivati. Controlla la connessione e riprova.', ic: 'home' }); }
-    clearTimeout(t); ui.fade(false, 200); pl.verso = null; pl.blocco = false; await this._iride(true); ui.cine = null; ui.sync(); this.occupato = false; if (!ok) return false; pa.salva(true); emit('casa-dentro', true); this._saluto(); return true;
+    try { const [pk] = await pronto; this._monta(pk); V.disegna(.016); } catch (e) { console.error('Casa', e); ok = false; pa.az.fermo = .4; if (this.st || this.fuori) this._smonta(); else this._mia(); ui.toast({ t: 'La porta è bloccata', s: 'I mobili non sono arrivati. Controlla la connessione e riprova.', ic: 'home' }); }
+    clearTimeout(t); ui.fade(false, 200); pl.verso = null; pl.blocco = false; await this._iride(true); ui.cine = null; ui.sync(); this.occupato = false; if (!ok) return false; pa.salva(true); emit('casa-dentro', v ? v.id : true); this.pronta = 1; if (v) this._visita(); else this._saluto(); return true;
   }
+  _mia() { if (this.v) { this.v = null; this._uscio(this.mia); } }
+  /** in visita: di chi è la casa, e dove sta chi ci abita se non c'è */
+  _visita() { const v = this.v; ui.banner(v.t, v.s); if (!v.ospite && v.via) setTimeout(() => { if (this.v === v && !ui.stack.length) ui.sub('', v.nome + ' è in giro. ' + v.via, 6000); }, 2600); }
   /** la prima volta ci sono già due o tre cose, regalo della colonia */
   _primo() { const s = G.s; if (fatto('casa')) return; segna('casa'); if (s.casa.mobili.length) return; for (const m of INIZIO) { s.casa.mobili.push([...m]); const n = s.casa.mobili.filter(x => x[0] === m[0]).length; s.inv[m[0]] = Math.max(s.inv[m[0]] || 0, n); } this.nuova = 1; }
   _saluto() { if (!this.nuova) return; this.nuova = 0; ui.banner('Casa tua', 'La colonia ti ha lasciato l’essenziale'); setTimeout(() => { if (this.st && !ui.stack.length) ui.sub('', I.device === 'touch' ? 'Tocca il divano in alto per spostare e aggiungere mobili.' : 'Premi H per spostare e aggiungere mobili.', 6000); }, 3400); }
   _monta(pk) {
-    const { V } = this, { R, pl, neb, occ, fx } = V, casa = G.s.casa, B = R.ql === 'bassa'; this.era = { alto: occ.alto, dist: occ.dist, tieni: pl.tieni, t: performance.now() }; pl.tieni = null; V.fu = { suolo: U.uSuolo.value, lamp: U.uLamp.value, mappa: U.uMappa.value.clone(), F: V.F };
-    this.rV = R._rt(B ? 512 : 1024, B ? 256 : 512); this._veduta(); veduta(this.rV.texture); fx.vuota(); this.roba = [pl.g.mesh, neb.g.mesh, Ombrine.unica.mesh, fx.mesh]; this.fuori = R.insieme(Rend.scene(), this.roba); R.chiudi({ raggio: 7.6, lontano: 16, om: 640 });
-    const st = this.st = new Stanza(V, pk, casa, { art: immagineDi, porta: this.tinte()[2], schermo: (q, s) => this._schermo(q, s) }); V.usaFisica(st.F); V.dentro = this; this.t = 0; this.tM = 0; this._schermi(); pl.metti(CX, CZ + st.d / 2 - 1.05, 0, Math.PI); neb.resta(null); neb.sguardo = null; neb.metti(CX - .66, CZ + st.d / 2 - .95, 0, Math.PI); neb.ozio = 0;
-    occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = 0; occ.giro = 0; occ.alto = 33 * RAD; occ.dist = DIST[casa.misura]; occ.sed = 0; occ.scossa = 0; occ.subito(this._centro()); occ.passo(.001, this._centro(), FERMO, NULLA, st.F); st.subito(R.cam); this._usi(); ui.casa(true);
+    const { V, v } = this, { R, pl, neb, occ, fx } = V, casa = this.dati, B = R.ql === 'bassa'; this.era = { alto: occ.alto, dist: occ.dist, tieni: pl.tieni, t: performance.now() }; pl.tieni = null; V.fu = { suolo: U.uSuolo.value, lamp: U.uLamp.value, mappa: U.uMappa.value.clone(), F: V.F };
+    this.rV = R._rt(B ? 512 : 1024, B ? 256 : 512); this._veduta(); veduta(this.rV.texture); fx.vuota(); this.roba = [pl.g.mesh, neb.g.mesh, Ombrine.unica.mesh, fx.mesh, ...(v?.ospite ? [v.ospite.g.mesh] : [])]; this.fuori = R.insieme(Rend.scene(), this.roba); R.chiudi({ raggio: 7.6, lontano: 16, om: 640 });
+    const st = this.st = new Stanza(V, pk, casa, { art: immagineDi, porta: v ? v.porta ?? 0x6a4fd0 : this.tinte()[2], cerca: !!v, schermo: (q, s) => this._schermo(q, s) }); V.usaFisica(st.F); V.dentro = this; this.t = 0; this.tM = 0; this._schermi(); pl.metti(CX, CZ + st.d / 2 - 1.05, 0, Math.PI); neb.resta(null); neb.sguardo = null; neb.metti(CX - .66, CZ + st.d / 2 - .95, 0, Math.PI); neb.ozio = 0;
+    occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = 0; occ.giro = 0; occ.alto = 33 * RAD; occ.dist = DIST[casa.misura]; occ.sed = 0; occ.scossa = 0; occ.subito(this._centro()); occ.passo(.001, this._centro(), FERMO, NULLA, st.F); st.subito(R.cam); this._usi(); this.pronta = 0; if (v?.ospite) { this.osp = new Ospite(this, v.ospite, v.in); this._usi(); } ui.casa(!v);
   }
   _smonta() {
-    const { V, pa, st, era, q } = this, { R, pl, neb, occ, fx } = V, fu = V.fu; this.suona = 0; this.occhiale = null; if (pl.seduto) pl.seduto = null; pa.seduta = 0; pl.g.emo = null; neb.resta(null); neb.sguardo = null; neb.guida(null); fx.vuota(); if (st) st.via(); this.st = null; V.dentro = null; if (this.fuori) { R.insieme(this.fuori, this.roba); R.altra = null; this.fuori = null; }
+    const { V, pa, st, era, q } = this, { R, pl, neb, occ, fx } = V, fu = V.fu; this.suona = 0; this.occhiale = null; this.osp?.via(); this.osp = null; if (pl.seduto) pl.seduto = null; pa.seduta = 0; pl.g.emo = null; neb.resta(null); neb.sguardo = null; neb.guida(null); fx.vuota(); if (st) st.via(); this.st = null; V.dentro = null; if (this.fuori) { R.insieme(this.fuori, this.roba); R.altra = null; this.fuori = null; }
     R.chiudi(null); if (fu) { U.uSuolo.value = fu.suolo; U.uLamp.value = fu.lamp; U.uMappa.value.copy(fu.mappa); V.usaFisica(fu.F); } V.fu = null; veduta(null); this.rV?.dispose(); this.rV = null; R.uF.t.value.w = 1; this.az.punti = []; this.az.scelto = null; ui.prompt(null); ui.casa(false);
-    const y = this.uscio.y, s = Math.sin(q.yaw), c = Math.cos(q.yaw); pl.tieni = era.tieni; pl.metti(q.fuori.x + s * .35, q.fuori.z + c * .35, y, q.yaw); neb.metti(q.fuori.x + s * .1 + c * .75, q.fuori.z + c * .1 - s * .75, y, q.yaw); neb.ozio = 0; occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = G.s.opz.segue; occ.alto = era.alto; occ.dist = era.dist; occ.giro = q.yaw; occ.subito({ x: pl.p.x, y: pl.y, z: pl.p.z }); occ.passo(.001, { x: pl.p.x, y: pl.y, z: pl.p.z }, FERMO, NULLA, V.F);
+    const y = this.uscio.y, s = Math.sin(q.yaw), c = Math.cos(q.yaw); pl.tieni = G.s.oggi.dest ? era.tieni : null; pl.metti(q.fuori.x + s * .35, q.fuori.z + c * .35, y, q.yaw); neb.metti(q.fuori.x + s * .1 + c * .75, q.fuori.z + c * .1 - s * .75, y, q.yaw); neb.ozio = 0; occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = G.s.opz.segue; occ.alto = era.alto; occ.dist = era.dist; occ.giro = q.yaw; occ.subito({ x: pl.p.x, y: pl.y, z: pl.p.z }); occ.passo(.001, { x: pl.p.x, y: pl.y, z: pl.p.z }, FERMO, NULLA, V.F); this._mia();
   }
   /** fuori dalla porta; poi = che cosa fare appena usciti */
   async esci(poi) {
@@ -113,29 +122,30 @@ export class Casa {
   passo(dt, I_, look) {
     const { V, st } = this, { pl, neb, occ, fx, R } = V; if (!st) return; this.t += dt; if ((this.tV -= dt) < 0 || Math.abs(V.ora - this.oV) > .5) this._veduta(); if (this.occhiale) { this._guarda(dt, look); look = NULLA; }
     if (this.off) { this.off.passo(dt); if (this.esterno) this.esterno.g = clamp(this.esterno.g - look[0], -.34, .42); else this.off.regia(dt, look); look = NULLA; }
-    pl.passo(dt, I_, occ.g); neb.passo(dt, pl); st.aria(dt, fx); this._note(dt); fx.passo(dt); occ.alto = clamp(occ.alto, 15 * RAD, 62 * RAD); occ.dist = clamp(occ.dist, 6.5, DIST[st.casa.misura] + 1.5); occ.passo(dt, this._centro(), FERMO, look, V.F); st.passo(dt, V.ora, R.cam); if ((this.tM -= dt) < 0) { this.tM = 2; this._schermi(); }
-    if (!this.occupato && !pl.seduto && pl.p.z > CZ + st.d / 2 + .10) this.esci();
+    pl.passo(dt, I_, occ.g); neb.passo(dt, pl); if (this.osp) { this.osp.passo(dt); this.pa.dialogo.passo(dt); scosta(V); } st.aria(dt, fx); this._note(dt); fx.passo(dt); occ.alto = clamp(occ.alto, 15 * RAD, 62 * RAD); occ.dist = clamp(occ.dist, 6.5, DIST[st.casa.misura] + 1.5); occ.passo(dt, this._centro(), FERMO, look, V.F); st.passo(dt, V.ora, R.cam); if ((this.tM -= dt) < 0) { this.tM = 2; this._schermi(); }
+    if (!this.occupato && !pl.seduto && !this.pa.dialogo.a && pl.p.z > CZ + st.d / 2 + .10) this.esci();
   }
   disegna() {
     const { V, st } = this, { R, pl, neb } = V; if (this.off) G.miniature.passo(); if (this.esterno) return this._daFuori(); if (this.occhiale) return V.foto(this.occhiale.r, null, [.5, .5, R.L < R.A ? .24 : .46, 1]); R.taglia(); U.uT.value = V.t; mettiOra(V.ora); st.luce(V.ora); R.fuoco.set(CX, 1, CZ); R.uF.g.value.y = 1.05; R.uF.t.value.w = .5; U.uBuco.value.set(0, 0, 0, 0); R.specchio = st.pavi[0] > 0 ? 0 : null;
-    for (const k of [pl.g, neb.g]) { k.cela = !!this.via; const m = k.mesh; m.layers.mask = this.via ? 0 : 1; m.userData.noOm = m.userData.noRif = !!this.via; k.lod(0); } R.disegna();
+    for (const k of [pl.g, neb.g, ...(this.osp ? [this.osp.a.g] : [])]) { k.cela = !!this.via; const m = k.mesh; m.layers.mask = this.via ? 0 : 1; m.userData.noOm = m.userData.noRif = !!this.via; k.lod(0); } R.disegna();
   }
-  mostra() { if (!this.off && !this.occhiale) this.az.mostra(); }
+  mostra() { if (this.off || this.occhiale) return; this.az.mostra(); if (this.osp && !this.pa.dialogo.a) this.osp.mostra(this.az.scelto?.id); }
   /** l'obiettivo in alto a sinistra: solo finché non si è provato ad arredare */
-  traguardo() { return fatto('arreda') ? null : { t: 'Arreda la tua casa', d: null, a: null, nota: I.device === 'touch' ? 'Tocca il divano in alto' : 'Premi H' }; }
+  traguardo() { return this.v ? { t: this.v.t, d: null, a: null, nota: this.v.ospite ? 'In visita da ' + this.v.nome : this.v.nome + ' è fuori' } : fatto('arreda') ? null : { t: 'Arreda la tua casa', d: null, a: null, nota: I.device === 'touch' ? 'Tocca il divano in alto' : 'Premi H' }; }
   // ---- che cosa si fa con i mobili ---------------------------------------------------------------------
   /** un punto libero dove rialzarsi, il più vicino possibile al davanti */
   _sbocco(m, u, d) { const F = this.st.F; for (const [a, b] of [[u, d], [u - .5, d], [u + .5, d], [u, d + .4], [-d - .5, 0], [d + .5, 0], [u, -d - .4]]) { const [x, z] = locale(m, a, b); if (F.terreno(x, z) > 90) continue; const o = { x, y: 0, z }; F.spingi(o, .30, 1.2, .13, true); if (Math.hypot(o.x - x, o.z - z) < .06) return [x, z]; } return [CX, CZ + this.st.d / 2 - .6]; }
   /** quanto un pezzo appeso sta davanti alla parete, e il punto a terra da cui lo si usa */
   _muro(q, k = .55) { const w = this.st.pareti[q.p]; return { x: CX + w.c[0] + Math.cos(w.a) * q.u + w.nz[0] * k, z: CZ + w.c[1] - Math.sin(w.a) * q.u + w.nz[1] * k }; }
   _usi() {
-    const { V, pa, st } = this, { pl, neb } = V, A = this.az; A.punti = []; A.scelto = null; const agg = o => A.aggiungi(o); agg({ id: 'esci', x: CX, y: 0, z: CZ + st.d / 2 - .22, r: .62, h: 1.75, peso: .25, t: 'Esci', ic: 'door', fn: () => this.esci() });
+    const { V, pa, st } = this, { pl, neb } = V, A = this.az, v = this.v; this.sedili = []; A.punti = []; A.scelto = null; const agg = o => A.aggiungi(o); agg({ id: 'esci', x: CX, y: 0, z: CZ + st.d / 2 - .22, r: .62, h: 1.75, peso: .25, t: 'Esci', ic: 'door', fn: () => this.esci() });
     agg({ id: 'nebula', pos: () => neb.p, r: 1.35, h: .95, peso: .6, t: 'Accarezza Nebula', ic: 'heart', se: () => !neb.balzo && neb.vel < .4 && neb.coc <= 0 && !neb.posto, fn: () => { pl.yaw = Math.atan2(neb.p.x - pl.p.x, neb.p.z - pl.p.z); pl.g.fai('prende', 2.6); neb.coccola(3.2); emit('coccola'); } });
+    if (this.osp) { const a = this.osp.a; agg({ id: 'ospite', pos: () => ({ x: a.p.x, y: a.sede ? 0 : a.y, z: a.p.z }), r: 1.8, h: 1.75, peso: -.35, t: 'Parla con ' + a.d0.nome, ic: 'chat', se: () => !pa.gente.parlante && !a.salto, fn: () => pa.dialogo.parla(a) }); }
     st.pezzi.forEach((q, i) => {
       const { d, m, id } = q, u = d.uso, [x, z] = d.t === 'w' ? [0, 0] : [CX + m[1], CZ + m[2]], fronte = (k = 0) => locale(m, 0, d.d / 2 + k);
-      if (u === 'siedi') (SEDILI[id] || [[0, 0, .5]]).forEach((s, j, L) => { const [sx, sz] = locale(m, s[0], s[1]), yaw = m[3] * OTT; agg({ id: 'q' + i + '_' + j, x: sx, y: q.y, z: sz, r: 1.15, h: 1.25, t: 'Siediti', ic: 'sofa', se: () => Math.hypot(neb.p.x - sx, neb.p.z - sz) > .4 || !neb.posto, fn: () => { const [ux, uz] = this._sbocco(m, s[0], d.d / 2 + .34), a = L[1 - j] && locale(m, L[1 - j][0], L[1 - j][1]), P = { x: sx, y: q.y + s[2] - .222, z: sz, yaw, ux, uz, tipo: 1 }; if (a) pa.siedi({ ...P, nebula: { x: a[0], y: q.y + s[2], z: a[1], yaw, modo: 'siede' } }); else pl.siediti(P); } }); });
-      else if (u === 'dormi') agg({ id: 'q' + i, x, y: 0, z, r: 1.55, h: 1.35, t: 'Riposa', ic: 'bed', fn: () => this.dormi(q) });
-      else if (u === 'vesti') { const [a, b] = fronte(.1); agg({ id: 'q' + i, x: a, y: 0, z: b, r: 1.0, h: 1.9, fum: { x, y: 0, z }, t: id === 'specchio' ? 'Specchiati' : 'Apri l’armadio', ic: 'shirt', fn: () => ui.open('vestiario') }); }
+      if (u === 'siedi') (SEDILI[id] || [[0, 0, .5]]).forEach((s, j, L) => { const [sx, sz] = locale(m, s[0], s[1]), yaw = m[3] * OTT, S = { x: sx, y: q.y + s[2] - .2225, z: sz, yaw, tipo: 1, ay: 0, chi: null }; [S.ux, S.uz] = this._sbocco(m, s[0], d.d / 2 + .34); this.sedili.push(S); agg({ id: 'q' + i + '_' + j, x: sx, y: q.y, z: sz, r: 1.15, h: 1.25, t: 'Siediti', ic: 'sofa', se: () => !S.chi && (Math.hypot(neb.p.x - sx, neb.p.z - sz) > .4 || !neb.posto), fn: () => { const [ux, uz] = this._sbocco(m, s[0], d.d / 2 + .34), a = L[1 - j] && locale(m, L[1 - j][0], L[1 - j][1]), P = { x: sx, y: q.y + s[2] - .222, z: sz, yaw, ux, uz, tipo: 1 }; if (a && !this.sedili.some(t => t.chi && Math.hypot(t.x - a[0], t.z - a[1]) < .1)) pa.siedi({ ...P, nebula: { x: a[0], y: q.y + s[2], z: a[1], yaw, modo: 'siede' } }); else pl.siediti(P); } }); });
+      else if (u === 'dormi') { if (!v) agg({ id: 'q' + i, x, y: 0, z, r: 1.55, h: 1.35, t: 'Riposa', ic: 'bed', fn: () => this.dormi(q) }); }
+      else if (u === 'vesti') { const [a, b] = fronte(.1); if (!v || id === 'specchio') agg({ id: 'q' + i, x: a, y: 0, z: b, r: 1.0, h: 1.9, fum: { x, y: 0, z }, t: id === 'specchio' ? 'Specchiati' : 'Apri l’armadio', ic: 'shirt', fn: () => ui.open('vestiario') }); }
       else if (u === 'trend' || u === 'marea') { const p = this._muro(q), f = this._muro(q, .1); agg({ id: 'q' + i, ...p, y: 0, r: 1.1, h: q.y + d.h / 2 + .1, fum: { ...f, y: 0 }, t: u === 'trend' ? 'Leggi l’andamento' : 'Guarda la marea', ic: u === 'trend' ? 'chart' : 'clock', fn: () => u === 'trend' ? ui.open('andamento') : this.marea() }); }
       else if (u === 'guarda') agg({ id: 'q' + i, x, y: 0, z, r: 1.15, h: 1.6, t: 'Guarda fuori', ic: 'scope', fn: () => ui.open('telescopio') });
       else if (u === 'musica') { const [a, b] = fronte(.1); agg({ id: 'q' + i, x: a, y: 0, z: b, r: 1.0, h: 1.75, fum: { x, y: 0, z }, t: () => this.suona ? 'Ferma la musica' : 'Metti un disco', ic: 'music', fn: () => { this.suona = this.suona ? 0 : 1; this.jb = q; emit('jukebox', this.suona); if (this.suona) { pl.g.fai('balla', 5); neb.g.fai('gioia', 2); } } }); }

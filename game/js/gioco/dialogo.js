@@ -1,5 +1,6 @@
 // Chiacchiere con gli abitanti: la vista si avvicina, i due si voltano l'uno verso l'altro, la bocca segue le parole, i comandi del dialogo cambiano la partita.
-import { G, save, earn, give } from '../state.js';
+import { G, save, earn, give, giveItem } from '../state.js';
+import { MOBILI } from '../data/furniture.js';
 import { SLOTS } from '../data/wardrobe.js';
 import { PEOPLE, IDP } from '../data/people.js';
 import { ui, fascia } from '../ui/ui.js';
@@ -14,7 +15,7 @@ export class Dialogo {
   constructor(V, pa, ge) { this.V = V; this.pa = pa; this.ge = ge; this.a = null; ge.parla = a => this.parla(a); on('voce', () => { if (this.a) this.a.g.parla = .17; }); }
   /** le parole che i dialoghi possono leggere */
   vars(a, prima) {
-    const s = G.s, V = this.V, F = { fase: () => trend.phase?.id || 'piena', fascia: () => fascia(V.ora), aurora: () => V.aurora > .54, luna: () => !!trend.open?.luna, arc: () => trend.source === 'arc', nome: () => s.nome, noti: () => noti(s), mancano: () => elenco(IDP.filter(k => !s.amici[k]).map(k => PEOPLE[k].nome)), semi: () => s.semi, gemme: () => s.gemme, dest: () => PEOPLE[s.oggi.dest]?.nome || '', oggi: () => PEOPLE[this.pa.destinatario()]?.nome || '', consegna: () => s.oggi.dest === a.id, pacchi: () => s.oggi.pacchi, pronto: () => pronta(a.id), giu: () => V.pl.y < .4 && !V.pl.nuota, record: () => tempo(Math.min(s.gara || 999, RECORD)) };
+    const s = G.s, V = this.V, F = { fase: () => trend.phase?.id || 'piena', fascia: () => fascia(V.ora), aurora: () => V.aurora > .54, luna: () => !!trend.open?.luna, arc: () => trend.source === 'arc', nome: () => s.nome, noti: () => noti(s), mancano: () => elenco(IDP.filter(k => !s.amici[k]).map(k => PEOPLE[k].nome)), semi: () => s.semi, gemme: () => s.gemme, dest: () => PEOPLE[s.oggi.dest]?.nome || '', oggi: () => PEOPLE[this.pa.destinatario()]?.nome || '', consegna: () => s.oggi.dest === a.id, pacchi: () => s.oggi.pacchi, pronto: () => pronta(a.id), giu: () => V.pl.y < .4 && !V.pl.nuota, suona: () => a.stato === 'suona', record: () => tempo(Math.min(s.gara || 999, RECORD)) };
     return k => { const [g, n] = k.split('.'); if (!n) return F[g]?.(); return g === 'a' ? (n === a.id ? prima : s.amici[n] || 0) : g === 'n' ? s.conta[n] || 0 : g === 'q' ? s.side[n] || '' : g === 'f' ? s.fatti[n] : undefined; };
   }
   /** i comandi dei dialoghi: una lista chiusa */
@@ -22,8 +23,9 @@ export class Dialogo {
     const [k, x, y] = c.split(' '), s = G.s, V = this.V; switch (k) {
       case 'q': s.side[x] = y; if (y === 'corso') { s.segui = x; emit('richiesta', { id: x, stato: y }); this.poi.push(() => ui.toast({ t: RICHIESTE[x].t, s: 'Nuova richiesta nel diario', ic: RICHIESTE[x].ic })); } else { if (s.segui === x) s.segui = ''; s.amici[x] = Math.min(5, (s.amici[x] || 1) + 2); emit('richiesta', { id: x, stato: y }); } break;
       case 'dai': if (give(x, +y, true)) this.doni.push([x, +y]); V.pl.g.fai('mostra', 2.2); V.fx.stelle(V.pl.p.x, V.pl.y + 1.3, V.pl.p.z, 14); emit('dono'); break;
+      case 'mobile': giveItem(x, 1, true); V.pl.g.fai('mostra', 2.2); V.fx.stelle(V.pl.p.x, V.pl.y + 1.3, V.pl.p.z, 14); emit('dono'); this.poi.push(() => ui.toast({ t: MOBILI[x].n, s: 'Ti aspetta nel ripostiglio di casa', ic: 'sofa' })); break;
       case 'gemme': earn(+x, 'dono'); break; case 'semi': s.semi = Math.max(0, s.semi + +x); break; case 'prendi': s.conta[x] = Math.max(0, (s.conta[x] || 0) - +y); break; case 'segna': s.fatti[x] = 1; break;
-      case 'apri': this.poi.push(() => ui.open(x)); break; case 'pacco': this.pa.prendiPacco(); break; case 'consegna': this.pa.consegna(this.a); break; case 'gara': this.poi.push(() => emit('gara')); break; case 'arc': trend.source = x === 'on' ? 'arc' : 'sim'; break; default: console.warn('comando sconosciuto', c);
+      case 'apri': this.poi.push(() => ui.open(x)); break; case 'pacco': this.pa.prendiPacco(); break; case 'consegna': this.pa.consegna(this.a); break; case 'gara': this.poi.push(() => V.dentro ? V.dentro.esci(() => emit('gara')) : emit('gara')); break; case 'arc': trend.source = x === 'on' ? 'arc' : 'sim'; break; default: console.warn('comando sconosciuto', c);
     }
   }
   async parla(a) {
@@ -33,7 +35,7 @@ export class Dialogo {
     const di = (testo, scelte, n) => { if (this.a) { a.g.umore = n.u || 'calmo'; a.tU = 0; if (n.e) a.g.fai(n.e, n.e === 'mostra' || n.e === 'pensa' ? 2.6 : 1.8); } return ui.say({ chi: d.nome, ruolo: prima ? '' : d.ruolo, testo, tinta: d.tinta, scelte, voce: d.voce }); };
     try { await talk(id, this.vars(a, prima), di, c => this.fai(c)); if (this.doni.length) await this._indossa(); } catch (e) { console.error(e); }
     // i saluti di fine: amicizia, prossima cosa da fare
-    ui.sayEnd(); V.occ.gira(null); V.occ.scarto = [0, 0]; pl.g.guarda = null; V.neb.sguardo = null; if (!pl.seduto) { V.neb.resta(null); V.neb.ozio = .5; } a.fermo = .7; a.volto = null; if (!a.sede && !a.cammina && a.stato !== 'suona') a.gira = a.yaw; a.g.umore = 'calmo'; a.saluto = 60; ge.parlante = null; this.a = null; pa.az.fermo = .6; pa.giornata();
+    ui.sayEnd(); V.occ.gira(null); V.occ.scarto = [0, 0]; pl.g.guarda = null; V.neb.sguardo = null; if (!pl.seduto) { V.neb.resta(null); V.neb.ozio = .5; } a.fermo = .7; a.volto = null; if (!a.sede && !a.cammina && a.stato !== 'suona') a.gira = a.yaw; a.g.umore = 'calmo'; a.saluto = 60; ge.parlante = null; this.a = null; (V.dentro?.az || pa.az).fermo = .6; pa.giornata();
     if (!prima) { s.amici[id] = Math.max(1, s.amici[id] || 0); s.oggi.visti.push(id); const n = noti(s); ui.toast({ t: d.nome, s: n < IDP.length ? 'Nuova conoscenza · ' + n + ' su ' + IDP.length : 'Conosci tutto il Rift!', ic: 'heart' }); emit('conosciuto', a); } else if (!s.oggi.visti.includes(id)) { s.oggi.visti.push(id); s.amici[id] = Math.min(5, s.amici[id] + .5); }
     save(true); for (const f of this.poi) f();
   }

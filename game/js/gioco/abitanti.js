@@ -1,6 +1,7 @@
 // Gli abitanti del Rift: escono di casa, seguono la loro giornata, si siedono, corrono, suonano, salutano e dicono la loro sull'andamento.
 import { PEOPLE, IDP } from '../data/people.js';
-import { G } from '../state.js';
+import { VISITE, casaDi } from '../data/homes.js';
+import { G, cleanHome } from '../state.js';
 import { ui } from '../ui/ui.js';
 import { trend } from '../world/trend.js';
 import { emit, wrap } from '../core/util.js';
@@ -11,7 +12,9 @@ const RAD = Math.PI / 180, cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, 
 class Abitante extends Passante {
   constructor(V, id, i) { const d = PEOPLE[id]; super(V, d.look, { seme: i * 7.31 + 2, passo: d.passo, scala: id === 'cometa' ? .94 : id === 'bullone' ? 1.05 : id === 'pixel' ? .96 : 1 }); this.id = id; this.d0 = d; this.edificio = V.W.posti[d.casa]; this.att = null; this.i = 0; this.t = 0; this.tG = 4 + R() * 9; this.frase = null; this.tF = 0; this.stato = ''; this.saluto = 0; this.g.umore = 'calmo'; }
   /** che cosa deve fare a quest'ora */
-  adesso(ora) { const g = this.d0.giorno, s = this.d0.secca; let k = g.length - 1; for (let i = 0; i < g.length; i++) if (ora >= g[i][0]) k = i; if (s && k === 0 && this.V.W.yLago < .1 - (this.att === s ? 0 : .35)) return s; return g[k]; }
+  adesso(ora) { const g = this.d0.giorno, s = this.d0.secca; let k = g.length - 1; for (let i = 0; i < g.length; i++) if (ora >= g[i][0]) k = i; if (s && g[k][1] === 'sta' && this.V.W.yLago < .1 - (this.att === s ? 0 : .35)) return s; return g[k]; }
+  /** ore di sonno: in casa, ma non apre */
+  dorme(ora = this.V.ora) { const [a, b] = this.d0.sonno; return this.dentro && (a < b ? ora >= a && ora < b : ora >= a || ora < b); }
   cosa(a = this.att) { return typeof a[0] === 'number' ? { f: a[1], P: a.slice(2) } : { f: a[0], P: a.slice(1) }; }
   /** subito al suo posto (inizio partita) */
   colloca(ora) { const a = this.att = this.adesso(ora), { f, P } = this.cosa(); this.i = 0; this.t = R() * 14; this.stato = ''; this.stop(); this._lascia(); if (f === 'casa') { this.metti(this.edificio.p[0], this.edificio.p[2]); this.nascondi(); this._scrivi(); return; } this.dentro = false; const p = P[0]; this.metti(p[0], p[1], (p[2] || 0) * RAD); if (f === 'panca') { const s = libero(this.V.sedute, p[0], p[1]); if (s) { this.siedi(s); this.salto = null; this.yaw = this.g.yaw = this.g.yp = s.yaw; } } else if (f === 'ascolta') this._ascolta(p); else if (f === 'palco') this.stato = 'suona'; return a; }
@@ -26,13 +29,17 @@ class Abitante extends Passante {
 export class Abitanti {
   constructor(V, partita) {
     this.V = V; this.pa = partita; V.sedute ||= sedute(V.W); this.L = IDP.map((id, i) => { const a = new Abitante(V, id, i); V.gente.push(a); a.metti(a.edificio.p[0], a.edificio.p[2]).nascondi(); a._scrivi(); return a; }); this.per = Object.fromEntries(this.L.map(a => [a.id, a])); this.tB = 6; this.segno = () => null; this.era = null; this.parlante = null;
-    const A = partita.az; for (const a of this.L) { A.aggiungi({ id: 'p_' + a.id, pos: () => ({ x: a.p.x, y: a.sede ? a.sede.ay : a.y, z: a.p.z }), r: 2.0, h: 1.75, peso: -.35, t: () => 'Parla con ' + a.d0.nome, ic: 'chat', se: () => !a.dentro && !a.soglia && !a.occupato && !this.parlante, fn: () => this.parla?.(a) }); if (a.id !== 'orione') { const q = porta(a.edificio); A.aggiungi({ id: 'porta_' + a.id, x: q.fuori.x, y: a.edificio.p[1], z: q.fuori.z, r: 1.15, h: 1.7, peso: .5, t: 'Bussa', ic: 'door', fn: () => this.bussa(a) }); } }
+    const A = partita.az; for (const a of this.L) { A.aggiungi({ id: 'p_' + a.id, pos: () => ({ x: a.p.x, y: a.sede ? a.sede.ay : a.y, z: a.p.z }), r: 2.0, h: 1.75, peso: -.35, t: () => 'Parla con ' + a.d0.nome, ic: 'chat', se: () => !a.dentro && !a.soglia && !a.occupato && !this.parlante, fn: () => this.parla?.(a) }); const q = porta(a.edificio); A.aggiungi({ id: 'porta_' + a.id, x: q.fuori.x, y: a.edificio.p[1], z: q.fuori.z, r: 1.15, h: 1.7, peso: 0, t: () => a.dentro || !G.s.amici[a.id] ? 'Bussa' : 'Entra', ic: 'door', se: () => !a.soglia, fn: () => this.bussa(a) }); }
   }
   /** tutti al loro posto, secondo l'ora */
   colloca() { for (const a of this.L) if (!a.occupato) a.colloca(this.V.ora); this.era = this.V.ora; }
-  bussa(a) { const o = this.V.ora, n = a.d0.nome; this.V.pl.g.fai('prende', .5); emit('bussa', a); ui.sub('', a.dentro ? o < 7 || o > 21 || a.id === 'parallasse' ? pesca(['Da dentro si sente russare. Con ritmo.', '«Zzz… ancora cinque minuti…»', n + ' dorme. La luce sul comodino è rimasta accesa.']) : '«Arrivo, arrivo!»' : n + ' è in giro. ' + this.dove(a)); }
+  /** se è in casa e sveglio si entra; se è fuori, chi lo conosce trova la porta aperta */
+  bussa(a) {
+    const n = a.d0.nome, noto = G.s.amici[a.id]; this.V.pl.g.fai('prende', .5); emit('bussa', a); if (a.dorme()) return ui.sub('', pesca(['Da dentro si sente russare. Con ritmo.', '«Zzz… ancora cinque minuti…»', n + ' dorme. Meglio ripassare più tardi.'])); if (!a.dentro && !noto) return ui.sub('', n + ' è in giro. ' + this.dove(a));
+    if (a.dentro) ui.sub('', pesca(['«Avanti, è aperto!»', '«Entra, entra!»', '«Chi è? Anzi, non importa: vieni!»']), 1800); this.pa.nido.entra({ ...VISITE[a.id], id: a.id, nome: n, o: a.edificio, casa: cleanHome(casaDi(a.id, G.s.side)), ospite: a.dentro ? a : null, dove: this.dove(a) });
+  }
   /** dove si trova, in parole */
-  dove(a) { if (a.dentro) return 'In casa.'; const p = a.p, D = [['in piazza', -22, 0, 8], ['davanti alla colonia', -22, -11, 5], ['alla sartoria', -24.7, 11.6, 4], ['all’emporio', -24.4, 20.5, 6], ['al molo', -1, 32, 9], ['vicino all’Approdo', -18, 38, 7], ['sulle Terrazze', -44, 4, 15], ['al palco', 37, -18, 8], ['al Grande Arco', 42, 5, 10], ['sulla spiaggia a est', 52, 18, 13], ['all’Osservatorio', 24, -48, 9], ['sul fondale del lago', 16, 8, 12], ['sulla riva', -14, 7, 6]]; let b = 'a passeggio', q = 1; for (const [t, x, z, r] of D) { const d = Math.hypot(p.x - x, p.z - z) / r; if (d < q) { q = d; b = t; } } return 'È ' + b + '.'; }
+  dove(a) { if (a.dentro) return a.dorme() ? 'In casa, dorme.' : 'In casa: bussa pure.'; const p = a.p, D = [['in piazza', -22, 0, 8], ['davanti alla colonia', -22, -11, 5], ['alla sartoria', -24.7, 11.6, 4], ['all’emporio', -24.4, 20.5, 6], ['al molo', -1, 32, 9], ['vicino all’Approdo', -18, 38, 7], ['sulle Terrazze', -44, 4, 15], ['al palco', 37, -18, 8], ['al Grande Arco', 42, 5, 10], ['sulla spiaggia a est', 52, 18, 13], ['all’Osservatorio', 24, -48, 9], ['sul fondale del lago', 16, 8, 12], ['sulla riva', -14, 7, 6]]; let b = 'a passeggio', q = 1; for (const [t, x, z, r] of D) { const d = Math.hypot(p.x - x, p.z - z) / r; if (d < q) { q = d; b = t; } } return 'È ' + b + '.'; }
   passo(dt, V) {
     const ora = V.ora, fase = trend.phase?.id || 'piena', pl = V.pl, C = pl.p, vivo = G.scena === 'mondo'; if (this.era === null || Math.abs(ora - this.era) > .6 && Math.abs(ora - this.era) < 23.4) this.colloca(); this.era = ora;
     for (const a of this.L) {

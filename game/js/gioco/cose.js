@@ -16,7 +16,7 @@ export const COSE = {
 };
 const SEMI = 10;
 export class Cose {
-  constructor(V, partita) { this.V = V; this.pa = partita; this.t = 0; this.tS = 2; this.vic = {}; this.voli = []; this.pk = null; this.L = null; this.semi = []; apri(V.base + 'cose.txt').then(p => { this.pk = p; }, e => console.warn('Oggetti non arrivati', e)); on('nuovo-giorno', () => this.giorno()); on('pacco', a => { if (a) this.dato = { a, t: 0 }; });
+  constructor(V, partita) { this.V = V; this.pa = partita; this.t = 0; this.tS = 2; this.vic = {}; this.voli = []; this.pk = null; this.L = null; this.semi = []; apri(V.base + 'cose.txt').then(p => { this.pk = p; }, e => console.warn('Oggetti non arrivati', e)); on('nuovo-giorno', () => this.giorno()); on('pacco', a => { if (a && !V.dentro) this.dato = { a, t: 0 }; });
     for (const k in COSE) if (!COSE[k].tocco) partita.az.aggiungi({ id: 'c_' + k, pos: () => this.vic[k]?.q || LONTANO, r: 1.35, h: k === 'bacca' ? .85 : .55, peso: -.1, t: 'Raccogli ' + COSE[k].un, ic: COSE[k].ic, se: () => !!this.vic[k], fn: () => this.raccogli(this.vic[k]) }); }
   /** posti possibili: sempre gli stessi, scelti a caso una volta per tutte */
   _posti(c, seme) { const C = this.V.cammini, F = this.V.F, r = rng(seme), o = []; for (let t = 0; t < 60000 && o.length < c.pool; t++) { const i = Math.floor(r() * C.k.length); if (!C.k[i]) continue; const [x, z] = C.centro(i), y = C.y[i] / 100; if (!c.dove(C.k[i], x, y, z, C.str[i], o.length)) continue; if (o.some(p => Math.hypot(p[0] - x, p[2] - z) < c.sep)) continue; o.push([x, F.quota(x, z, y + .5), z, r() * 6.28]); } return o; }

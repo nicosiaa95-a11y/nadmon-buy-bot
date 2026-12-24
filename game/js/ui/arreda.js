@@ -23,7 +23,7 @@ const pastiglie = (nome, L, sel, fn) => { const el = h('div.colori', { role: 'gr
 const sedici = TINTE.map((c, i) => [TINTE_NOMI[i], '#' + c, i]);
 
 ui.panels.arreda = {
-  lato: 1, se: () => nido()?.st && !nido().occupato ? null : { t: 'Prima entra in casa', s: 'Si arreda da dentro, con la porta chiusa.', ic: 'home' },
+  lato: 1, se: () => nido()?.st && !nido().occupato && !nido().v ? null : { t: 'Prima entra in casa', s: 'Si arreda da dentro, con la porta chiusa.', ic: 'home' },
   make(api) {
     const N = nido(), corpo = h('div.contento'), conto = h('div.conto', { 'aria-live': 'polite' }), tasti = h('div.tasti'), gem = api.gem = gemme(), colori = h('div.tinte.mobile'); let griglia = null, scelta = G.s.casa.misura, visto = '', ultima = null;
     const off = api.off = N.cantiere(() => aggiorna()); const casa = G.s.casa;
