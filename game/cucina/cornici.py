@@ -96,3 +96,29 @@ svg('ceralacca', 120, 120, f'<path d="{goccia(52, 4.2, 3)}" fill="#6d1226"/><pat
 t = open(f'{OUT}/cornice.svg').read()
 for a, b in (('#fff0c6', '#a97b3c'), ('#d9b066', '#7d5727'), ('#8d6530', '#5a3c17'), ('#e9c983', '#a97b3c'), ('#a77a3a', '#6f4c20')): t = t.replace(a, b)
 open(f'{OUT}/cornice-carta.svg', 'w').write(t)
+# ---- francobollo: il valore (i cristalli della missione) lo scrive la pagina nella fascia in basso -------------------------
+def dentelli(w, h, p=12, r=3.3):
+    s = 'M0 0'
+    for i in range(w // p): s += f'H{R(i * p + p / 2 - r)}A{r} {r} 0 0 0 {R(i * p + p / 2 + r)} 0'
+    s += f'H{w}'
+    for i in range(h // p): s += f'V{R(i * p + p / 2 - r)}A{r} {r} 0 0 0 {w} {R(i * p + p / 2 + r)}'
+    s += f'V{h}'
+    for i in range(w // p)[::-1]: s += f'H{R(i * p + p / 2 + r)}A{r} {r} 0 0 0 {R(i * p + p / 2 - r)} {h}'
+    s += 'H0'
+    for i in range(h // p)[::-1]: s += f'V{R(i * p + p / 2 + r)}A{r} {r} 0 0 0 0 {R(i * p + p / 2 - r)}'
+    return s + 'Z'
+def francobollo():
+    stella = lambda x, y, k: f'<path d="M{R(x)} {R(y - k)}l{R(k * .26)} {R(k * .74)} {R(k * .74)} {R(k * .26)} {R(-k * .74)} {R(k * .26)} {R(-k * .26)} {R(k * .74)} {R(-k * .26)} {R(-k * .74)} {R(-k * .74)} {R(-k * .26)} {R(k * .74)} {R(-k * .26)}z"/>'
+    righe = ''.join(f'<path d="M{R(60 - 21.5 * math.sqrt(max(0, 1 - ((y - 45) / 21.5) ** 2)))} {y}H{R(60 + 21.5 * math.sqrt(max(0, 1 - ((y - 45) / 21.5) ** 2)))}"/>' for y in range(28, 66, 4))
+    return (f'<path d="{dentelli(120, 144)}" fill="#fdf6e6"/><rect x="10" y="10" width="100" height="124" fill="#efe0bf"/><rect x="10" y="10" width="100" height="92" fill="url(#n)"/>'
+        f'<g fill="#fff0c6">{stella(26, 25, 5)}{stella(94, 22, 4)}{stella(98, 62, 3)}{stella(21, 58, 3.2)}{stella(82, 74, 2.4)}</g>'
+        '<path d="M22 57C6 66 12 70 38 63l44-16c24-10 30-19 12-17" fill="none" stroke="#f7e3ae" stroke-width="3.4" stroke-linecap="round"/><circle cx="60" cy="45" r="22" fill="url(#g)"/>'
+        f'<g stroke="#ffffff" stroke-width=".9" opacity=".34">{righe}</g><path d="M37.500 63.200c14-3.700 31-9.700 44.500-16.200" fill="none" stroke="#f7e3ae" stroke-width="3.4" stroke-linecap="round"/>'
+        '<path d="M10 90c14-12 28-12 42-3s34 5 58-9v24H10Z" fill="#6a4bb0"/><path d="M10 98c18-9 40-7 56-2s30 1 44-6v12H10Z" fill="#3b2673"/><path d="M27 86l5-13 5 13-5 6zM36 88l3-8 3 8-3 4z" fill="#7be3ee" stroke="#cffaff" stroke-width=".9"/><path d="M80 90a11 11 0 0 1 22-3l0 3z" fill="#fdf0d2"/><path d="M88 90v-5a3 3 0 0 1 6 0v5z" fill="#ffb84f"/>'
+        '<rect x="10" y="10" width="100" height="124" fill="none" stroke="#8c6a34" stroke-width="1.8"/><rect x="13.500" y="13.500" width="93" height="117" fill="none" stroke="#c6a268" stroke-width=".9"/><path d="M10 102H110" stroke="#8c6a34" stroke-width="1.8"/>')
+svg('francobollo', 120, 144, francobollo(), '<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1a63"/><stop offset=".62" stop-color="#6b3fae"/><stop offset="1" stop-color="#e58fc4"/></linearGradient><radialGradient id="g" cx=".34" cy=".28" r=".85"><stop offset="0" stop-color="#e6fbff"/><stop offset=".5" stop-color="#7fd4ea"/><stop offset="1" stop-color="#3a6fb5"/></radialGradient>')
+# ---- annullo postale: due cerchi e le onde; il francobollo su cui cade è già stato usato -----------------------------------
+svg('annullo', 200, 100, '<g fill="none" stroke="#43206b" stroke-width="3" stroke-linecap="round"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="31" stroke-width="1.800"/>'
+    + ''.join(f'<path d="M97 {y}' + ''.join(f'q6.500 -7 13 0t13 0' for _ in range(4)) + '"/>' for y in (28, 42, 56, 70))
+    + '</g><g fill="#43206b">' + ''.join(f'<path d="{dentata(50 + 37.5 * math.sin(a), 50 - 37.5 * math.cos(a), 1.2, 3.2, 4, .8)}"/>' for a in [i * math.pi / 6 for i in range(12)])
+    + '<path d="M34 53 33 36 42 42a17 17 0 0 1 16 0L67 36 66 53a16 14 0 0 1-32 0Z" opacity=".85"/></g>')

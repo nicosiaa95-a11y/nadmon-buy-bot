@@ -27,7 +27,7 @@ ui.top = () => ui.stack.at(-1);
 ui.copre = () => { const t = ui.stack.at(-1); return !!t && !t.p.lato; };
 function sync() { I.lock = ui.stack.length || ui.dlg || ui.modal || ui.cine ? 1 : 0; I.keys.clear(); I.tx = I.ty = 0; const c = document.body.classList; c.toggle('panel', !!ui.stack.length); c.toggle('cine', !!(ui.dlg || ui.cine)); emit('layout'); }
 ui.sync = sync;
-function focusIn(el) { requestAnimationFrame(() => { const t = el.querySelector('[data-focus]') || [...el.querySelectorAll(FOC)].find(visibile); if (t && (I.device !== 'touch' || !/INPUT|TEXTAREA/.test(t.tagName))) t.focus({ preventScroll: true }); }); }
+function focusIn(el) { requestAnimationFrame(() => { if (el.contains(document.activeElement)) return; const t = el.querySelector('[data-focus]') || [...el.querySelectorAll(FOC)].find(visibile); if (t && (I.device !== 'touch' || !/INPUT|TEXTAREA/.test(t.tagName))) t.focus({ preventScroll: true }); }); }
 ui.focusIn = focusIn;
 // Spostamento del fuoco per vicinanza geometrica: frecce e croce del gamepad
 ui.nav = dir => {
