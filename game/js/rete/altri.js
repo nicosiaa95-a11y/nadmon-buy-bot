@@ -142,5 +142,7 @@ export class Altri {
     for (const p of this.P.values()) { const a = p.a; if (!a || a.d > 26) continue; const q = p.q, f = FA[q.fa]; T_G(a.p, a.y + (a.st.siede === 1 ? 1.2 : a.st.siede ? 1.28 : a.st.nuota ? 1.62 : 1.52) * a.g.scala + (q.look.hat ? .16 : 0), s => ui.tag(a.id, { n: scelto === 'gioc' && this.vic === a ? '' : a.nome, r: f && a.d < 9 ? f[1] : '', say: a.frase, cls: 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1), a: cl((a.frase ? 30 : 25) - a.d) })); }
     if (this.io) T_G(pl.p, pl.y + (pl.seduto ? 1.2 : 1.52) * pl.g.scala + (G.s.look.hat ? .16 : 0), s => ui.tag('io', { say: this.io.t, cls: 'pg', x: s.x, y: s.y, d: s.d, s: cl(13 / s.d, .66, 1) }));
   }
+  /** chi c'è attorno, per la vista periferica */
+  vicini() { const l = this.luogo(); return this.lista().filter(p => p.q.luogo === l && p.buf.length).slice(0, 24).map(p => { const s = p.a ? p.a.p : p.buf.at(-1); return { id: p.k, x: s.x, z: s.z, look: p.q.look }; }); }
   segni() { return this.lista().filter(p => p.q.luogo === 'm').slice(0, 40).map(p => { const s = p.a ? p.a.p : p.buf.at(-1); return ['g_' + p.k, s.x, s.z, '#12a5b8']; }); }
 }

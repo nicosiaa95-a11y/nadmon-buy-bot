@@ -67,7 +67,7 @@ export class Mondo {
   }
   /** sceglie cosa disegnare: cono visivo (con il mondo curvo), distanza, livello di dettaglio; a parte, chi fa ombra e chi si specchia. occhio = testa di chi gioca: ciò che la copre si vela con dolcezza */
   scegli(cam, fuoco, occhio = null, dt = .016) {
-    const c = cam.position, K = U.uCur.value, D = U.uCurD.value, q = this.R.q, S = U.uSole.value; cam.updateMatrixWorld(); FR.setFromProjectionMatrix(MM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lon = q.lontano, det = q.det; orizzonte(cam);
+    const c = cam.position, K = U.uCur.value, D = U.uCurD.value, q = this.R.q, S = U.uSole.value; cam.updateMatrixWorld(); FR.setFromProjectionMatrix(MM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lon = q.lontano, det = q.det * Math.min(1, .345 / Math.tan(cam.fov * Math.PI / 360)); orizzonte(cam); // campo largo: le cose sono più piccole a schermo, bastano modelli più leggeri
     const vis = (x, y, z, r) => { const d = Math.max((x - K.x) * D.x + (z - K.y) * D.y - K.w, 0); SFERA.center.set(x, y - d * d * K.z, z); SFERA.radius = r; return FR.intersectsSphere(SFERA); };
     // assi della luce: fa ombra solo chi cade nella mappa
     const su = Math.abs(S.y) > .97, l1 = Math.hypot(su ? S.y : S.z, su ? S.x : S.x) || 1, ax = su ? S.y / l1 * -1 : S.z / l1, ay = su ? S.x / l1 : 0, az = su ? 0 : -S.x / l1, bx = S.y * az - S.z * ay, by = S.z * ax - S.x * az, bz = S.x * ay - S.y * ax, Ro = q.raggio;
@@ -82,7 +82,7 @@ export class Mondo {
       for (const i of G.M) {
         const x = i.p.x, y = i.p.y, z = i.p.z, d = Math.hypot(x - c.x, y - c.y, z - c.z), r = G.r * i.s; if (d > (G.pic ? picM : maxM)) continue;
         if (G.o && ombra(x, y, z, r) && (!G.pic || d < 24)) MM.multiplyMatrices(i.m, G.o.userData.Q).toArray(G.o.instanceMatrix.array, no++ * 16);
-        if (sp && i.a && G.s && d < 64 && vis(x, 2 * this.yLago - y, z, r)) MM.multiplyMatrices(i.m, G.s.userData.Q).toArray(G.s.instanceMatrix.array, ns++ * 16);
+        if (sp && i.a && G.s && d < 56 * Math.min(1, det) && vis(x, 2 * this.yLago - y, z, r)) MM.multiplyMatrices(i.m, G.s.userData.Q).toArray(G.s.instanceMatrix.array, ns++ * 16);
         if (!vis(x, y, z, r)) { i.v = 0; continue; } if (G.b) { const k = occhio && d < 34 ? copre(i.p, i.s, G) : 0, p = 1 - Math.exp(-(k ? 9 : 6) * dt); if (k) cop = true; i.v = (i.v || 0) + ((k ? 1 : 0) - (i.v || 0)) * p; i.w = (i.w || 0) + ((k > 1 ? 1 : 0) - (i.w || 0)) * p; if (i.w > .985) continue; if (i.v > .02 && nb < 8) { G.v.array[nb * 4] = i.w * 255; G.v.array[nb * 4 + 3] = i.v * 255; MM.multiplyMatrices(i.m, G.b[0].userData.Q).toArray(G.b[0].instanceMatrix.array, nb++ * 16); continue; } }
         const e = d - r * .4; let l = e < G.d[0] * det ? 0 : e < G.d[1] * det ? 1 : 2; if (l >= nl) l = nl - 1; const m = L[l]; MM.multiplyMatrices(i.m, m.userData.Q).toArray(m.instanceMatrix.array, CNT[l]++ * 16);
       }

@@ -7,6 +7,7 @@ import { I } from '../core/input.js';
 import { emit, on, wrap } from '../core/util.js';
 import { trend } from '../world/trend.js';
 import { Azioni } from './azioni.js';
+import { Osserva } from './osserva.js';
 import { Tabellone } from './tabellone.js';
 import { Abitanti } from './abitanti.js';
 import { sedute } from './sedute.js';
@@ -32,7 +33,7 @@ export class Partita {
     { const o = W.posti.palco; if (o) A.aggiungi({ id: 'palco', x: o.p[0], y: o.p[1] + .4, z: o.p[2], r: 1.9, h: 1.9, t: 'Balla', ic: 'music', fn: () => { pl.g.fai('balla', 9); this.note = 9; } }); }
     { const o = W.posti.sartoria; if (o) A.aggiungi({ id: 'vetrina', x: o.p[0] + 3.2, y: o.p[1], z: o.p[2] + 1.9, r: 1.35, h: 1.7, peso: .5, t: 'Guarda la vetrina', ic: 'shirt', fn: () => ui.open('vestiario') }); }
     { const q = porta(W.posti.casa1); A.aggiungi({ id: 'casa', x: q.fuori.x, y: W.posti.casa1.p[1], z: q.fuori.z, r: 1.3, h: 1.8, peso: -.2, t: 'Entra in casa', ic: 'home', fn: () => this.nido.entra() }); }
-    this.gente = new Abitanti(V, this); V.extra.push(this.gente); this.dialogo = new Dialogo(V, this, this.gente); V.extra.push(this.dialogo); this.cose = new Cose(V, this); V.extra.push(this.cose); this.gara = new Gara(V, this); V.extra.push(this.gara); this.espl = new Esploratori(V, this); V.extra.push(this.espl); G.segni = () => [...this.espl.segni(), ...this.gente.segni(), ...this.altri.segni()]; this.gente.segno = id => this.segno(id); this.nido = new Casa(V, this); this.altri = new Altri(V, this);
+    this.gente = new Abitanti(V, this); V.extra.push(this.gente); this.dialogo = new Dialogo(V, this, this.gente); V.extra.push(this.dialogo); this.cose = new Cose(V, this); V.extra.push(this.cose); this.gara = new Gara(V, this); V.extra.push(this.gara); this.espl = new Esploratori(V, this); V.extra.push(this.espl); G.segni = () => [...this.espl.segni(), ...this.gente.segni(), ...this.altri.segni()]; this.gente.segno = id => this.segno(id); this.nido = new Casa(V, this); this.altri = new Altri(V, this); this.oss = new Osserva(V, this);
     this.via = [...ascolta(), on('emote', i => this.gesto(i)), on('guida', l => this.guida(l)), on('scia-arrivata', () => { this.meta = null; }), on('casa', s => this.nido.tasto(s))];
   }
   /** ogni giorno del Rift riporta oggetti, pacchi e saluti */
@@ -49,14 +50,14 @@ export class Partita {
   guida(l) { if (!l) return; const V = this.V; if (V.dentro) return void V.dentro.esci(() => this.guida(l)); const y = V.F.quota(l.x, l.z, 90); this.meta = { ...l, y, guida: 1 }; if (V.pl.seduto) V.pl.alzati(); V.scia.guida({ x: l.x, y, z: l.z }); ui.toast({ t: 'Segui la scia', s: 'Ti porta fino a: ' + l.n, ic: 'cometa' }); }
   /** traguardo in alto a sinistra: dove porta la scia, la missione di oggi, oppure il prossimo luogo da scoprire */
   traguardo() {
-    if (this.V.dentro) return this.V.dentro.traguardo(); const V = this.V, p = V.pl.p, T = (l, t, nota) => { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) + V.occ.g; return { t, d, a: wrap(a), nota }; }; const gr = this.gara.traguardo(); if (gr) return T(gr, gr.t, gr.nota); if (this.meta) return T(this.meta, 'Segui la scia: ' + this.meta.n); const s = G.s, L = this.gente.per, chi = (a, t, nota) => T(a.dentro ? { x: a.edificio.p[0], z: a.edificio.p[2] } : a.p, t, nota);
+    if (this.V.dentro) return this.V.dentro.traguardo(); const V = this.V, p = V.pl.p, T = (l, t, nota) => { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) + V.occ.g; return { t, d, a: wrap(a), nota, x: l.x, z: l.z }; }; const gr = this.gara.traguardo(); if (gr) return T(gr, gr.t, gr.nota); if (this.meta) return T(this.meta, 'Segui la scia: ' + this.meta.n); const s = G.s, L = this.gente.per, chi = (a, t, nota) => T(a.dentro ? { x: a.edificio.p[0], z: a.edificio.p[2] } : a.p, t, nota);
     if (!s.amici.orione) return chi(L.orione, 'Saluta Orione'); if (s.oggi.dest) return chi(L[s.oggi.dest], 'Porta il pacco a ' + PEOPLE[s.oggi.dest].nome);
     if (!fatta('post')) { const n = serie(); return { t: 'Missione di oggi', d: null, a: null, nota: n ? 'Un post su $NCAT · ' + n + (n === 1 ? ' giorno' : ' giorni di fila') : 'Un post su $NCAT, con parole tue', apri: 'missioni' }; }
     const m = LUOGHI.filter(l => !G.s.visti.includes(l.id)); if (!m.length) return null; let b = m[0], q = 1e9; for (const l of m) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < q) { q = d; b = l; } } return T(b, 'Scopri il Rift', (n => n + (n === 1 ? ' luogo su ' : ' luoghi su ') + LUOGHI.length)(LUOGHI.length - m.length));
   }
   passo(dt) {
     const V = this.V, pl = V.pl, s = G.s; if (G.scena !== 'mondo') { ui.prompt(null); return; } s.tempo += dt; this.altri.passo(dt); if (!this.rivisti) { this.rivisti = 1; ricordi(true); } if ((this.tG = (this.tG || 0) - dt) < 0) { this.tG = 2; this.giornata(); } if (this.seduta && !pl.seduto) { this.seduta.chi = null; this.seduta = 0; }
-    if (I.sniff && !I.lock) emit('osserva'); (V.dentro?.az || this.az).passo(dt, I); if (this.tU > 0 && (this.tU -= dt) <= 0) pl.g.umore = 'calmo'; if (this.note > 0) { this.note -= dt; if ((this.tN = (this.tN || 0) - dt) < 0) { this.tN = .55; V.fx.simbolo(T_.NOTA, pl.p.x, pl.y + 1.45, pl.p.z, [0xff8fd0, 0x7de9f5, 0xffd76a][Math.floor(Math.random() * 3)], .3); } if (pl.vel > .5) { this.note = 0; if (pl.g.emo === 'balla') pl.g.emo = null; } }
+    if (I.sniff && !I.lock) this.oss.guarda(); if (I.dietro) V.occ.dietro(pl.yaw); if (I.tocco) { const t = I.tocco; I.tocco = null; if (!I.lock) this.oss.tocca(t); } this.oss.passo(dt); (V.dentro?.az || this.az).passo(dt, I); if (this.tU > 0 && (this.tU -= dt) <= 0) pl.g.umore = 'calmo'; if (this.note > 0) { this.note -= dt; if ((this.tN = (this.tN || 0) - dt) < 0) { this.tN = .55; V.fx.simbolo(T_.NOTA, pl.p.x, pl.y + 1.45, pl.p.z, [0xff8fd0, 0x7de9f5, 0xffd76a][Math.floor(Math.random() * 3)], .3); } if (pl.vel > .5) { this.note = 0; if (pl.g.emo === 'balla') pl.g.emo = null; } }
     if (!V.dentro) for (const l of LUOGHI) if (!s.visti.includes(l.id) && Math.hypot(l.x - pl.p.x, l.z - pl.p.z) < (l.r || 6) && Math.abs(V.F.quota(l.x, l.z, 90) - pl.y) < 3) { s.visti.push(l.id); const n = LUOGHI.filter(q => s.visti.includes(q.id)).length; ui.banner(l.n, n === LUOGHI.length ? 'Hai visto tutto il Rift' : 'Luogo scoperto · ' + n + ' su ' + LUOGHI.length); earn(3); emit('scoperta', l); if (n === LUOGHI.length) { earn(50); pl.g.fai('gioia', 3); } save(true); break; }
     if (this.meta && !this.meta.guida && Math.hypot(this.meta.x - pl.p.x, this.meta.z - pl.p.z) < 3) this.meta = null; if ((this.tS += dt) > 8) { this.tS = 0; this.salva(); }
   }

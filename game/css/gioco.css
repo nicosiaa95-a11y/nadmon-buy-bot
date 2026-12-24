@@ -108,6 +108,21 @@ kbd{display:inline-grid;place-items:center;min-width:1.7rem;height:1.7rem;paddin
 .tag .say::after{content:"";position:absolute;left:50%;bottom:-.36rem;width:.8rem;height:.8rem;margin-left:-.4rem;background:inherit;border-radius:0 0 .25rem;transform:rotate(45deg)}
 .tag .mark{display:grid;place-items:center;width:2.2rem;height:2.2rem;margin:0 auto .3rem;border-radius:50%;background:var(--oro);color:#fff;box-shadow:var(--ombra);animation:su 1.1s ease-in-out infinite alternate}
 @keyframes su{to{transform:translateY(-.35rem)}}
+.tag.oss b{background:rgba(42,29,77,.9);border:.07rem solid var(--oro)}.tag.oss .mark{background:#2a1d4d;color:#f6dfa4;border:.12rem solid var(--oro);width:1.9rem;height:1.9rem;animation:nuovo .3s var(--molla)}
+.prompt small{display:flex;align-items:center;gap:.3rem;margin-left:.3rem}.prompt small kbd{height:1.35rem;min-width:1.35rem;font-size:.7rem}
+
+/* ---- vista periferica: chi e che cosa c'è fuori dall'inquadratura --------------------------------------- */
+.perif{position:absolute;inset:0;pointer-events:none}
+.bordo{position:absolute;left:-1.45rem;top:-1.45rem;width:2.9rem;height:2.9rem;will-change:transform}
+.bordo>i{position:absolute;inset:-.55rem;pointer-events:none}
+.bordo>i::before{content:"";position:absolute;left:50%;top:-.05rem;width:.95rem;height:.7rem;margin-left:-.475rem;background:var(--oro);clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%);filter:drop-shadow(0 .06rem .1rem rgba(20,10,50,.7))}
+.bordo>span{position:absolute;inset:.18rem;border-radius:50%;display:grid;place-items:center;background:#2a1d4d;color:#f6dfa4;border:.13rem solid var(--oro);box-shadow:0 .2rem .6rem rgba(20,10,50,.45);overflow:hidden}
+.bordo.oro>span{background:var(--oro);color:#2a1d4d;border-color:#fff0c8}
+.bordo.pg>span{border-color:#58dbe8}.bordo.pg>i::before{background:#58dbe8}
+.bordo.volto>span{overflow:visible}
+.bordo canvas{width:100%;height:100%;border-radius:50%;display:block}
+.bordo.volto .ic{position:absolute;right:-.35rem;bottom:-.3rem;box-sizing:content-box;padding:.16rem;border-radius:50%;background:var(--oro);color:#2a1d4d}
+.bordo small{position:absolute;left:50%;top:calc(100% + .05rem);transform:translateX(-50%);color:#fff;font-size:.7rem;white-space:nowrap;text-shadow:0 .06rem .25rem rgba(20,10,50,.95)}
 
 /* ---- dialoghi -------------------------------------------------------------------------------------- */
 #dlg{z-index:20}

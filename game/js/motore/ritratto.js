@@ -13,6 +13,7 @@ export class Ritratti {
   }
   /** tela che si riempie appena il ritratto è pronto; fondo = colore della casella */
   chiedi(look, vista = 'viso', fondo = 0xe9e0fb) { const k = codice(look) + vista + fondo, c = document.createElement('canvas'); c.width = c.height = this.n; const f = this.fatti.get(k); if (f) c.getContext('2d').putImageData(f, 0, 0); else this.coda.push({ k, look, vista, fondo, c }); return c; }
+  pronto(look, vista, fondo) { return this.fatti.has(codice(look) + vista + fondo); }
   /** dimentica le richieste di caselle non più a schermo */
   passo() { let o; while ((o = this.coda.shift()) && o.vivo && !o.c.isConnected); if (!o) return; if (!o.c.isConnected && !o.vivo) { o.vivo = 1; this.coda.push(o); return; } const f = this.fatti.get(o.k) || this._fai(o); this.fatti.set(o.k, f); if (this.fatti.size > 160) this.fatti.delete(this.fatti.keys().next().value); o.c.getContext('2d').putImageData(f, 0, 0); }
   _fai({ look, vista, fondo }) {

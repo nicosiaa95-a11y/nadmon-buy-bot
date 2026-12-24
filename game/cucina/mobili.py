@@ -43,10 +43,11 @@ def fine(m, d=.9, muro=False, mx=None):
     return ao(m, d, 48, suolo=not muro, passo=.0012, mxs=4, su=.004, extra=MURO if muro else None)
 # ---- riposo -----------------------------------------------------------------------------------------------------------
 def cuccia():
-    n = 44; a = np.linspace(0, 2 * math.pi, n + 1)[:-1]; P = [t1(tubo(np.c_[.345 * np.sin(a), .118 + .055 * (.5 - .5 * np.cos(a)), .345 * np.cos(a)], [.105, .12, .145, .15, .145, .12, .105], 14, chiuso=True), .5, .05).mat(LANA, .40)]
-    P.append(sfera(.335, 30, .095).tr(0, .105, .01).col(CR0, CR1).mat(PELO, .40)); 
-    for s in (-1, 1): P.append(orecchia(.27, .25, .12, .5, strato=LANA).rot('z', -s * 20).tr(s * .235, .225, -.31))
-    P.append(ottone(lastra(stella5(.055), .012, .004)).rot('x', -18).tr(0, .10, .447)); P.append(cuscino(.30, .11, .22).col('#ffe9f2', '#ffffff').mat(STOFFA, .4).rot('y', 14).tr(-.03, .215, -.14)); return fine(unisci(P))
+    """cuscinone da terra: trapuntato a spicchi, un bottone al centro, un guanciale appoggiato dietro"""
+    m = tornio(raccorda([(0, 0), (.37, 0), (.455, .07), (.445, .20), (.30, .285), (0, .30)], [0, .05, .06, .09, .10, 0], 4), 64, 50); x, y, z = m.p.T; r = np.hypot(x, z); a = np.arctan2(x, z); so = ss(.10, .22, y)
+    m.p[:, 1] -= so * (.030 * np.exp(-(np.abs(np.sin(a * 4)) / .13) ** 2) * ss(.02, .20, r) * ss(.47, .36, r) + .060 * np.exp(-(r / .075) ** 2)); P = [t1(m.liscia(), .5, .05).mat(STOFFA, .42)]
+    for h, k in ((.052, .455), (.205, .440)): P.append(t1(anello(k, .0135, 48, 7).rot('x', 90).tr(0, h, 0), .80, 0).mat(LANA, .3))
+    P.append(ottone(sfera(.034, 14, .016).tr(0, .247, 0))); P.append(cuscino(.36, .15, .30).col('#ffe9f2', '#ffffff').mat(STOFFA, .4).rot('x', -62).rot('y', 180).tr(.02, .40, -.30)); return fine(unisci(P))
 def letto(w=1.5, d=2.):
     P = [legno(scatola(w, .24, d - .10, .10, 3).tr(0, .07, .03), 0, .7), scatola(w - .16, .06, d - .30, .02).tr(0, .015, .03).col('#ffd9a0').luce(.75)]
     te = lastra(testa_gatto(.60, 1.20, .78, 1.42), .16, .055, seg=3); te.tr(0, .56, -d / 2); P.append(stoffa(te, .48, .5)); P.append(t1(lastra(testa_gatto(.49, 1.22, .72, 1.40), .035, .025, retro=False, seg=2).tr(0, .56, -d / 2 + .155), .60).mat(STOFFA, .5))
@@ -93,14 +94,16 @@ def pouf():
     for x, z, q in ((0, .035, .072), (-.082, -.030, .034), (-.030, -.078, .036), (.030, -.078, .036), (.082, -.030, .034)): P.append(t1(sfera(q, 12, .022).tr(x, .345 - 1.0 * (x * x + z * z), z), .80, .02).mat(STOFFA, .4))
     return fine(unisci(P), .6)
 def tiragraffi():
-    P = [stoffa(lastra(rett(.94, .84, .20, 5), .09, .03, seg=2).rot('x', -90), .46)]
-    def palo(x, z, y0, y1): n = int((y1 - y0) / .034); q = []; [q.extend([(.072, y0 + i * .034), (.082, y0 + (i + .5) * .034)]) for i in range(n)]; m = tornio(q + [(.072, y1)], 14, 60); k = np.hypot(m.p[:, 0], m.p[:, 2]); m.c = misto('#b98c5c', '#f0d2a4', ss(.072, .082, k)); return m.mat(LANA, .3).tr(x, 0, z)
-    P += [palo(-.24, -.18, .08, 1.40), palo(.26, .02, .08, .74)]
-    c = lastra(rett(.50, .44, .15, 5), .42, .04, buchi=[arco(.135, 0, 350, 22, (0, .01))[::-1]], seg=2).tr(.24, .97, -.22); P.append(stoffa(c, .5)); P.append(lastra(rett(.42, .36, .10, 3), .02, 0).tr(.24, .97, -.215).col('#3a2f5c')); P.append(t1(anello(.137, .022, 24, 7, (.24, .98, .20)), .78, 0).mat(LANA, .3)); 
-    for s in (-1, 1): P.append(orecchia(.19, .18, .09).rot('z', -s * 14).tr(.24 + s * .15, 1.155, -.02))
-    p = tornio(raccorda([(0, 0), (.25, 0), (.285, .03), (.30, .10), (.255, .10), (.24, .055), (0, .05)], [0, .02, .03, .025, .02, .03, 0], 3), 28, 50); P.append(stoffa(p, .52).tr(-.24, 1.40, -.18)); P.append(sfera(.235, 20, .045).tr(-.24, 1.45, -.18).col(CR0, CR1).mat(PELO, .3))
-    P.append(stoffa(lastra(arco(.20, 0, 360, 22)[:-1], .05, .02).rot('x', -90), .52).tr(-.24, .56, .02)); P.append(sfera(.17, 16, .022).tr(-.24, .612, .02).col(CR0, CR1).mat(PELO, .3))
-    P.append(tubo(curva([(-.46, 1.43, -.06), (-.475, 1.28, -.05), (-.46, 1.15, -.05)], 4), .007, 4).col('#fff4dd')); b = sfera(.058, 14).tr(-.46, 1.10, -.05); b.c = misto('#ff8fb8', '#ffd3e6', .5 + .5 * np.sin(b.p[:, 1] * 150 + b.p[:, 0] * 90)); P.append(b.mat(LANA, .2)); return fine(unisci(P), 1.)
+    """appendiabiti a piantana: legno tornito, ganci d'ottone, un cappello, una sciarpa e una borsa"""
+    P = [legno(tornio(raccorda([(0, 0), (.30, 0), (.30, .035), (.10, .075), (.034, .12)], [0, .012, .015, .05, 0], 3), 32, 50), 1), legno(tornio(raccorda([(.030, .10), (.030, .34), (.048, .38), (.026, .43), (.024, 1.02), (.044, 1.07), (.028, 1.13), (.028, 1.60), (.050, 1.64), (.030, 1.70), (0, 1.715)], [0, .02, .02, .02, .05, .02, .02, .02, .02, .02, 0], 3), 16, 50), 1)]
+    for i in range(6): a = math.radians(30 + 60 * i); d = np.array([math.sin(a), 0, math.cos(a)]); y0 = 1.50 if i % 2 else 1.36; P.append(ottone(tubo(curva([d * .02 + [0, y0, 0], d * .12 + [0, y0 - .035, 0], d * .19 + [0, y0 + .02, 0], d * .185 + [0, y0 + .085, 0]], 5), .0125, 8))); P.append(ottone(sfera(.021, 10).tr(*(d * .185 + [0, y0 + .095, 0]))))
+    d = np.array([math.sin(math.radians(30)), 0, math.cos(math.radians(30))]); c = tornio(raccorda([(0, .165), (.10, .165), (.112, .03), (.215, .012), (.215, -.004), (.10, .006), (0, .012)], [0, .035, .02, .006, .006, .01, 0], 3), 28, 50); P.append(stoffa(c, .44).rot('x', -14).rot('y', 30).tr(*(d * .17 + [0, 1.475, 0]))); P.append(t1(anello(.113, .012, 28, 6).rot('x', 90).tr(0, .045, 0), .82, 0).mat(STOFFA, .3).rot('x', -14).rot('y', 30).tr(*(d * .17 + [0, 1.475, 0])))
+    e = np.array([math.sin(math.radians(270)), 0, 0.])  # sciarpa a righe sul gancio di sinistra
+    for lato, L in ((-1, .74), (1, .60)):
+        def f(u, v, lato=lato, L=L): y = 1.560 - v * L; w = .105 + .012 * v; fuori = .185 + .040 * lato * ss(0, .10, v) + .014 * np.sin(v * 7 + lato); return np.c_[-(fuori + .020 * np.sin(u * 2 * math.pi) * (.3 + .7 * v)), y + .020 * (1 - ss(0, .08, v)) - .02, (u - .5) * w]
+        m = griglia(f, 10, 30).orienta(); v = (1.54 - m.p[:, 1]) / L; t1(m, .5, 0); m.c[:] = np.where(np.sin(v * 44) > .55, .86, .5)[:, None]; P.append(m.mat(LANA, .28).doppia())
+    b = np.array([math.sin(math.radians(150)), 0, math.cos(math.radians(150))]); P.append(tubo(curva([b * .19 + [-.02, 1.52, -.01], b * .21 + [-.09, 1.24, -.02], b * .21 + [-.12, 1.00, -.02]], 5), .008, 6).col('#7a4a2c', '#a56a40').mat(STOFFA, .2)); P.append(tubo(curva([b * .19 + [.02, 1.52, .01], b * .21 + [.09, 1.24, .02], b * .21 + [.12, 1.00, .02]], 5), .008, 6).col('#7a4a2c', '#a56a40').mat(STOFFA, .2))
+    P.append(scatola(.27, .22, .10, .04, 3).col('#8a5533', '#b87848').mat(STOFFA, .3).tr(*(b * .235 + [0, .80, 0]))); P.append(scatola(.275, .12, .108, .035, 3).col('#a56a40', '#cf8f5a').mat(STOFFA, .3).tr(*(b * .235 + [0, .905, 0]))); P.append(ottone(scatola(.05, .035, .012, .008, 2).tr(*(b * .235 + [0, .905, -.058])))); return fine(unisci(P), 1.)
 def coperta():
     P = []
     for i, (w, d, g) in enumerate(((.46, .38, 0), (.455, .37, 2), (.45, .365, -2))): P.append(t1(scatola(w, .066, d, .031, 4), .5 + .05 * i, .06).rot('y', g).tr(0, .062 * i, 0).mat(STOFFA, .3))
