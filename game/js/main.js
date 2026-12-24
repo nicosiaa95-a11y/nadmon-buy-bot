@@ -10,6 +10,7 @@ import './ui/pannelli.js';
 import './ui/mappa.js';
 import './ui/specchio.js';
 import './ui/missioni.js';
+import './ui/posa.js';
 import './ui/diario.js';
 import './ui/arreda.js';
 import './ui/persone.js';
@@ -56,7 +57,25 @@ function regiaNuova() {
   };
   r.modo = m => { modo = m; giro = z = 0; }; r.spunta = () => { const [x, y, w] = o.p, alt = o.g.alto; if (G.s.opz.moto) t = 0; V.fx.spruzza(x, y + .2, w, { n: 30, c: [0xffffff, 0xe9e2ff, 0xffe9f4], v: 2.4, su: 1, vita: .95, s: 1.3, s1: 1.9, a: .92, r: 2.7, h: alt * .55 }); V.fx.stelle(x + .8, y + alt * .62, w + .5, 20, [0xf7e3ae, 0x7de9f5, 0xffb3e0], 4.4); }; r.gradi = () => q.g; return r;
 }
-function specchio() { if (G.scena !== 'mondo') return; if (G.primoPiano && !regia) regia = regiaSpecchio(); else if (!G.primoPiano && regia?.mondo) { regia = null; V.occ.gira(null); V.occ.scarto = [0, 0]; } }
+function specchio() {
+  if (G.scena !== 'mondo') return; const m = G.posa ? 3 : G.primoPiano ? 1 : 0; if (regia?.mondo && (regia.mondo === 3) !== (m === 3) || !m && regia?.mondo) { regia = null; V.occ.gira(null); V.occ.scarto = [0, 0]; } if (m && !regia) regia = m === 3 ? regiaPosa() : regiaSpecchio();
+}
+/** in posa: chi gioca sta al centro della cartolina (G.posa.quadro = centro e altezza della foto in pixel). Trascinando si gira intorno; più giù del suolo l'obiettivo si alza verso il cielo */
+function regiaPosa() {
+  const q = G.posa, { pl, occ } = V, F = V.F, dentro = !!V.dentro, o = { g: occ.g, a: 9 * RAD, d: 4.1, su: 0 }, m = { ...o }; let l = 9, qa = 0, y0 = pl.yaw; m.a = occ.a; m.d = Math.min(9, occ.d);
+  // si parte da dove si guardava, a meno che lì davanti non ci sia una parete o qualcuno
+  if (!dentro) { const p = pl.p, c0 = [p.x, pl.y + .8, p.z], gente = V.gente.filter(a => !a.dentro && a.d < 6); let bc = 1e9; for (const k of [0, 18, -18, 36, -36, 60, -60, 90, -90, 125, -125, 160, -160]) { const g = occ.g + k * RAD, s = Math.sin(g), c = Math.cos(g); let q = (4.4 - Math.min(4.4, partita.dialogo._libera(c0, g, 9 * RAD, 4.4))) * 1.4 + Math.abs(k) / 75; for (const a of gente) { const x = a.p.x - p.x, z = a.p.z - p.z, t = x * s + z * c; if (t > .35 && t < 4.6 && Math.abs(x * c - z * s) < .34 + .10 * t) q += 1.5; } if (q < bc) { bc = q; o.g = g; } } }
+  const r = (dt, look) => {
+    const K = q.tasti, k = c => K.has(c) ? dt : 0; if (K.size) look = [look[0] + (k('KeyA') - k('KeyD')) * 1.7, look[1] + (k('KeyW') - k('KeyS')) * 1.1, look[2] + (k('Minus') + k('NumpadSubtract') - k('Equal') - k('NumpadAdd')) * 8];
+    if (q.lontano) { q.lontano = 0; o.d = Math.max(o.d, 5.6); } q.giro = m.g; const p = pl.p, s = q.quadro, W = innerWidth, H = innerHeight, sede = pl.seduto?.tipo === 1, basso = pl.seduto || pl.nuota; if (!s) return; o.g -= look[0]; let a = o.a + look[1] * .8; o.su = Math.max(0, Math.min(1, o.su + (a < 0 && look[1] < 0 ? -look[1] * .9 : 0))); if (look[1] > 0 && o.su > 0) { o.su = Math.max(0, o.su - look[1] * .9); a = o.a; } o.a = Math.max(-.14, Math.min(1.15, a)); o.d = Math.max(1.5, Math.min(dentro ? 9 : 15, o.d * Math.exp(look[2] * .13)));
+    const c = [p.x, pl.y + ((pl.nuota ? 1.02 : basso ? .52 : .80) + .2 * Math.max(0, Math.min(2.6, m.d - 3.4))) * pl.g.scala, p.z], lib = dentro ? 99 : partita.dialogo._libera(c, o.g, Math.max(.05, m.a), o.d) - .2; l = lib < l ? damp(l, lib, 14, dt) : damp(l, Math.min(lib, 16), 3, dt); const d = Math.max(1.3, Math.min(o.d, l)); m.g += Math.atan2(Math.sin(o.g - m.g), Math.cos(o.g - m.g)) * (1 - Math.exp(-14 * dt)); m.d = damp(m.d, d, 9, dt); m.su = damp(m.su, o.su, 9, dt);
+    const e = Math.cos(m.a) * m.d, t = F.terreno(c[0] + Math.sin(m.g) * e, c[2] + Math.cos(m.g) * e), suolo = Math.max(t > 90 ? -9 : t, dentro ? .1 : V.lagoY) + .42; qa = Math.asin(Math.max(-1, Math.min(1, (suolo - c[1]) / m.d))); m.a = damp(m.a, Math.max(o.a, qa), 11, dt); // mai sotto terra né sott'acqua
+    if (!sede) { if (q.verso === 'me') y0 = m.g; else if (q.verso === 'lato') y0 = m.g - .62; pl.yaw = y0; if (pl.seduto) pl.seduto.yaw = y0; } pl.g.umore = q.faccia; pl.g.occhi.t = Math.max(pl.g.occhi.t, .4); const f = q.fov = 34; // niente occhi chiusi nella foto
+    occ.k = Math.max(occ.k, .02); occ.scarto = [.5 - s.x / W, .5 - s.y / H];
+    occ.gira({ c: [c[0], c[1] + m.su * .24 * m.d, c[2]], giro: m.g / RAD, alto: m.a / RAD, dist: m.d / (W / H < .8 ? 1.25 : 1), fov: Math.atan(Math.tan(f * RAD / 2) * H / s.h) * 2 / RAD, terra: .2 });
+  };
+  r.mondo = 3; return r;
+}
 
 // ---- titolo ---------------------------------------------------------------------------------------------
 /** si carica l'orologio: il lago sale, l'aurora si accende, la lancetta fa il giro */
@@ -70,6 +89,8 @@ const PIAZZA = [-20.6, 2, 6.4, Math.PI * .92];
 function continua() { entra(() => { gioco(G.s.pos || PIAZZA); ui.banner('Giorno ' + G.giorno() + ', ' + fascia(V.ora), 'Il Rift ti aspettava'); emit('gemme'); }); }
 // ---- partita nuova: chi sei, dove abiti, la firma ----------------------------------------------------------
 // Si può tornare indietro a ogni passo. La partita di prima resta salvata finché non si firma il registro.
+/** la luce scelta in posa: il cielo ci scivola per la via più corta, e alla fine torna all'ora vera */
+function luce(dt) { const s = G.posa?.ora ?? null; if (s === null && V.luce == null) return; const m = s ?? V.ora, da = V.luce ?? V.ora, d = ((m - da) % 24 + 36) % 24 - 12; if (Math.abs(d) < .02) V.luce = s; else V.luce = ((da + d * (1 - Math.exp(-3.4 * dt))) % 24 + 24) % 24; }
 let prima = null, cambiando = false, passoN = '', oraN = 9.6, buioN = 0;
 async function nuova() {
   if (avviando || G.s.nome && !await ui.ask('Ricominciare da capo?', 'La partita di ' + G.s.nome + ' verrà sostituita appena firmi il registro della colonia.', 'Ricomincia', 'Annulla', true)) return;
@@ -97,9 +118,9 @@ function inizia() {
 // ---- fotogramma --------------------------------------------------------------------------------------------
 function passo(dt) {
   pollInput(dt, ui); const look = takeLook(); trend.update(dt); const v = trend.view; V.lago(P.has('lago') ? +P.get('lago') : v.water); V.aurora = P.has('aurora') ? +P.get('aurora') : v.aurora; V.pianeta = P.has('pianeta') ? +P.get('pianeta') : v.planet; V.pl.leggero = v.gravity; V.ora = P.has('ora') ? +P.get('ora') : G.scena === 'titolo' ? 18.9 : G.scena === 'crea' ? (oraN = damp(oraN, buioN ? 21.6 : 9.6, 2.4, dt)) : ((oreRift() + partita.altri.sc) % 24 + 24) % 24;
-  specchio(); regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); G.audio?.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
+  luce(dt); specchio(); regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); G.posa?.gruppo?.passo(dt, G.posa); G.audio?.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
 }
-function disegna(dt) { G.ritratti.passo(); G.casine?.passo(); V.disegna(dt); if (G.scena === 'mondo' && !G.primoPiano) { if (V.dentro) { partita.oss.mostra(); V.dentro.mostra(); } else { partita.oss.mostra(); partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); partita.altri.mostra(partita.az.scelto?.id); } } ui.tagsEnd(); }
+function disegna(dt) { G.ritratti.passo(); G.casine?.passo(); V.disegna(dt); if (G.scena === 'mondo' && !G.primoPiano && !G.posa) { if (V.dentro) { partita.oss.mostra(); V.dentro.mostra(); } else { partita.oss.mostra(); partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); partita.altri.mostra(partita.az.scelto?.id); } } ui.tagsEnd(); }
 function ciclo() {
   let u = 0, cop = 0, tF = 0; const tic = t => {
     requestAnimationFrame(tic); const ms = t - u; if (ri.limite && ri.hz > 75 && ms < 1000 / 66) return; u = t; if (!ui.copre()) ri.passo(ms); const dt = Math.min(.05, ms / 1000), a = performance.now(); passo(dt); if (ui.copre() && (cop += ms) < 170) return; cop = 0; disegna(dt); ri.lavoro(performance.now() - a);

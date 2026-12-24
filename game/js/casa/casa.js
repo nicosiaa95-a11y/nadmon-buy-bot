@@ -113,7 +113,7 @@ export class Casa {
     V.foto({ p: M.map((v, i) => v + u[i] * D), v: [M[0] + Math.cos(g) * dx, M[1] - dy, M[2] - Math.sin(g) * dx], fov, asp, curva: .002, fuoco: D * .8 });
   }
   // ---- finestre e schermi ------------------------------------------------------------------------------
-  _veduta() { const { V } = this; V.foto(VISTA, this.rV); this.oV = V.ora; this.tV = V.R.ql === 'bassa' ? 45 : 20; }
+  _veduta() { const { V } = this; V.foto(VISTA, this.rV); this.oV = V.sole; this.tV = V.R.ql === 'bassa' ? 45 : 20; }
   /** il monitor mostra l'andamento vero, come il tabellone in piazza */
   _schermo(q, st) {
     if (q.id !== 'monitor') return; if (!q.sch) { q.sch = new Schermo(this.V.R, 1.36, .78, 836, 480); st.schermi.push(q.sch); q.schermo = () => { const i = st.schermi.indexOf(q.sch); if (i >= 0) st.schermi.splice(i, 1); q.sch.via(); q.sch = null; }; } else this.V.R.scena.add(q.sch.mesh);
@@ -124,13 +124,13 @@ export class Casa {
   /** il centro dell'inquadratura segue solo in parte: la stanza resta tutta in vista */
   _centro() { const { V, st } = this, p = V.pl.p, m = DIST[st.casa.misura], v = V.R.L < V.R.A, z = clamp((m - V.occ.dist) / (m - 6.5)) * .8, k = (a) => a + (1 - a) * z; return C.set(CX + (p.x - CX) * k(v ? .86 : .45), V.pl.y * .5 - .15, CZ + (p.z - CZ) * k(v ? .6 : .42)); }
   passo(dt, I_, look) {
-    const { V, st } = this, { pl, occ, fx, R } = V; if (!st) return; this.t += dt; if ((this.tV -= dt) < 0 || Math.abs(V.ora - this.oV) > .5) this._veduta(); if (this.occhiale) { this._guarda(dt, look); look = NULLA; }
+    const { V, st } = this, { pl, occ, fx, R } = V; if (!st) return; this.t += dt; if ((this.tV -= dt) < 0 || Math.abs(V.sole - this.oV) > .5) this._veduta(); if (this.occhiale) { this._guarda(dt, look); look = NULLA; }
     if (this.off) { this.off.passo(dt); if (this.esterno) this.esterno.g = clamp(this.esterno.g - look[0], -.34, .42); else this.off.regia(dt, look); look = NULLA; }
-    pl.passo(dt, I_, occ.g); if (this.osp) { this.osp.passo(dt); this.pa.dialogo.passo(dt); scosta(V); } st.aria(dt, fx); this._note(dt); fx.passo(dt); occ.alto = clamp(occ.alto, 15 * RAD, 62 * RAD); occ.dist = clamp(occ.dist, 6.5, DIST[st.casa.misura] + 1.5); occ.passo(dt, this._centro(), FERMO, look, V.F); st.passo(dt, V.ora, R.cam); if ((this.tM -= dt) < 0) { this.tM = 2; this._schermi(); }
+    pl.passo(dt, I_, occ.g); if (this.osp) { this.osp.passo(dt); this.pa.dialogo.passo(dt); scosta(V); } st.aria(dt, fx); this._note(dt); fx.passo(dt); occ.alto = clamp(occ.alto, 15 * RAD, 62 * RAD); occ.dist = clamp(occ.dist, 6.5, DIST[st.casa.misura] + 1.5); occ.passo(dt, this._centro(), FERMO, look, V.F); st.passo(dt, V.sole, R.cam); if ((this.tM -= dt) < 0) { this.tM = 2; this._schermi(); }
     if (!this.occupato && !pl.seduto && !this.pa.dialogo.a && pl.p.z > CZ + st.d / 2 + .10) this.esci();
   }
   disegna() {
-    const { V, st } = this, { R, pl } = V; if (this.off) G.miniature.passo(); if (this.esterno) return this._daFuori(); if (this.occhiale) return V.foto(this.occhiale.r, null, [.5, .5, R.L < R.A ? .24 : .46, 1]); R.taglia(); U.uT.value = V.t; mettiOra(V.ora); st.luce(V.ora); R.fuoco.set(CX, 1, CZ); R.uF.g.value.y = 1.05; R.uF.t.value.w = .5; U.uBuco.value.set(0, 0, 0, 0); R.specchio = st.pavi[0] > 0 ? 0 : null;
+    const { V, st } = this, { R, pl } = V; if (this.off) G.miniature.passo(); if (this.esterno) return this._daFuori(); if (this.occhiale) return V.foto(this.occhiale.r, null, [.5, .5, R.L < R.A ? .24 : .46, 1]); R.taglia(); U.uT.value = V.t; mettiOra(V.sole); st.luce(V.sole); R.fuoco.set(CX, 1, CZ); R.uF.g.value.y = 1.05; R.uF.t.value.w = .5; U.uBuco.value.set(0, 0, 0, 0); R.specchio = st.pavi[0] > 0 ? 0 : null;
     let n = R.q.vicini + 1; for (const k of [pl.g, ...(this.osp ? [this.osp.a.g] : []), ...this.pa.altri.figure()]) { k.cela = !!this.via; const m = k.mesh; m.layers.mask = this.via ? 0 : 1; m.userData.noOm = m.userData.noRif = !!this.via; k.lod(n-- > 0 ? 0 : 1); } R.disegna();
   }
   mostra() { if (this.off || this.occhiale) return; this.az.mostra(); if (this.osp && !this.pa.dialogo.a) this.osp.mostra(this.az.scelto?.id); this.pa.altri.mostra(this.az.scelto?.id); }

@@ -6,11 +6,11 @@ import { G, save } from '../state.js';
 import { emit } from '../core/util.js';
 import { MISSIONI, CONTO, FINE, MINIMO, oggi, fatta, fra, serie, extra, leggiLink, compi, scrivi, conta, tema, sue, bozza, intero, versoPost } from '../gioco/missioni.js';
 
-const fuori = (cls, href, ic, t, a = {}) => h('a' + cls, { href, target: '_blank', rel: 'noopener', ...a }, icon(ic, 20), h('span', t));
+export const fuori = (cls, href, ic, t, a = {}) => h('a' + cls, { href, target: '_blank', rel: 'noopener', ...a }, icon(ic, 20), h('span', t));
 const valore = (n, t = 'cristalli') => h('div.francobollo', { role: 'img', 'aria-label': 'Vale ' + n + ' ' + t }, h('b', String(n)), icon('gem', 16));
 
 /** il link del post e la ceralacca: controlla la forma, segna la missione e chiama dopo(cristalli) quando il timbro è asciutto */
-function prova(id, dopo, nota0 = 'Lo trovi su X, nel menu Condividi del post: «Copia link».', segno = 'x.com/nome/status/…') {
+export function prova(id, dopo, nota0 = 'Lo trovi su X, nel menu Condividi del post: «Copia link».', segno = 'x.com/nome/status/…') {
   const n = 'nota-' + id, nota = h('small', { id: n, role: 'status' }, nota0); let fatto = 0;
   const dice = (t, male) => { nota.textContent = t || nota0; nota.classList.toggle('male', !!male); campo.classList.toggle('male', !!male); campo.setAttribute('aria-invalid', String(!!male)); };
   const campo = h('input', { type: 'text', inputmode: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done', placeholder: segno, 'aria-label': 'Link del tuo post', 'aria-describedby': n,

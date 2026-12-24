@@ -96,7 +96,8 @@ export class Altri {
     if (this.hT > 0 && (this.hT -= dt) <= 0 && m.h) { delete m.h; o.h = null; }
     if (this.tP <= 0 || subito || m.d !== d) { const S = pl.seduto, a = pl.aria && (pl.c.vy > .5 || pl.p.y - pl.c.q > .25), p = scriviPos({ x: pl.p.x, y: pl.y, z: pl.p.z, yaw: wrap(pl.yaw), vel: document.hidden || S ? 0 : cl(pl.vel, 0, 11), aria: a && !S, nuota: pl.nuota && !S, siede: S ? S.tipo || 1 : 0, dorme: g.emo === 'dorme', tiene: pl.tieni === 'due' }, performance.now()), u = this.uP; if (!u || m.d !== d || p.some((v, i) => i < 6 && Math.abs(v - u[i]) > (i < 3 ? 1 : i === 3 ? 2 : 0))) { o.d = m.d = d; o.p = this.uP = p; this.tP = OGNI; } }
     // ogni gesto del proprio personaggio, da qualunque parte venga: tasti, dialoghi, raccolta, concerto
-    if (g.emo && g.emo !== 'dorme' && (g.emo !== this.eraE || g.emoT < this.eraT)) { const i = EMO.indexOf(g.emo); if (i >= 0) o.e = m.e = [i, ++this.n, cl(Math.round(g.emoD * 10), 1, 99)]; } this.eraE = g.emo; this.eraT = g.emo ? g.emoT : 0; for (const _ in o) { this._manda(o); break; }
+    if (g.emo && g.emo !== 'dorme' && (g.emo !== this.eraE || g.emoT < this.eraT || g.emoD > 30 && this.t > (this.tE || 0) + 9.4)) { this.tE = this.t; // una posa tenuta a lungo si rimanda ogni tanto: un gesto dura al più dieci secondi
+      const i = EMO.indexOf(g.emo); if (i >= 0) o.e = m.e = [i, ++this.n, cl(Math.round(g.emoD * 10), 1, 99)]; } this.eraE = g.emo; this.eraT = g.emo ? g.emoT : 0; for (const _ in o) { this._manda(o); break; }
   }
 
   // ---- i personaggi in scena --------------------------------------------------------------------------------------
