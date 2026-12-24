@@ -6,7 +6,7 @@ import { emit, on } from '../core/util.js';
 const PRATO = ['', '#86d28c', '#97da97', '#aae3a6', '#c0ecb9', '#d6cdf0'].map(c => c && [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
 const RUPE = [142, 122, 205], SABBIA = [244, 226, 192], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export function disegnaMappa(W) {
-  const n = W.n, L = W.livelli, B = W.letto, S = U.uSuolo.value.image, k = S.width / n, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), I = g.createImageData(n, n), D = I.data, lago = W.yLago;
+  const n = W.n, L = W.livelli, B = W.letto, S = (G.vill?.fu?.suolo || U.uSuolo.value).image, k = S.width / n, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), I = g.createImageData(n, n), D = I.data, lago = W.yLago;
   for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
     const i = v * n + u, l = L[i]; let q; const z = v / 4 - 70, x = u / 4 - 70; let su = 0; for (let e = 1; e < 14 && v - e >= 0; e++) { const d = L[i - e * n] - l; if (d > 0 && e <= d * 5 + 1) { su = 1 - e / 15; break; } }
     if (su && l < 5) q = mix(RUPE, [104, 84, 170], su * .8); else if (!l) { const y = B[i] / 1000, a = z < 1 && x > -20 && x < -5 ? 1.5 : lago; q = y < a - .02 ? mix([152, 229, 238], [58, 150, 214], Math.min(1, (a - y) / 2.6) ** .7) : y < a + .1 ? [255, 250, 236] : mix(SABBIA, [226, 200, 172], Math.max(0, Math.min(1, .5 - y * .3))); }
