@@ -11,7 +11,7 @@ import { noti, pronto } from './scambi.js';
 import { fatta } from './missioni.js';
 const RAD = Math.PI / 180, elenco = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' e ' + L.at(-1);
 export const tempo = t => t < 60 ? t.toFixed(1).replace('.', ',') + ' secondi' : Math.floor(t / 60) + ' minuti e ' + Math.round(t % 60) + ' secondi';
-export const RECORD = 14.6; // il tempo di Pixel, finché nessuno fa meglio
+export const RECORD = 13.4; // il tempo di Pixel, finché nessuno fa meglio
 export class Dialogo {
   constructor(V, pa, ge) { this.V = V; this.pa = pa; this.ge = ge; this.a = null; ge.parla = a => this.parla(a); on('voce', () => { if (this.a) this.a.g.parla = .17; }); }
   /** le parole che i dialoghi possono leggere */

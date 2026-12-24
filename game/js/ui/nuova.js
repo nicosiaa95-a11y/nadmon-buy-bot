@@ -23,7 +23,7 @@ ui.panels.dimora = {
   },
 };
 
-const elenco = L => { const N = [...new Set(L.map(m => MOBILI[m[0]].n.split(' · ')[0].toLowerCase()))]; return N.slice(0, -1).join(', ') + ' e ' + N.at(-1); };
+const elenco = L => { const N = [...new Set(L.map(m => MOBILI[m[0]].n.split(' · ')[0]).map(n => n[0].toLowerCase() + n.slice(1)))]; return N.slice(0, -1).join(', ') + ' e ' + N.at(-1); };
 ui.panels.registro = {
   lato: 1, back(api) { if (!api.fatto) api.args.indietro(); return true; },
   make(api) {
