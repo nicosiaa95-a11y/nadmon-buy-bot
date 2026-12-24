@@ -13,7 +13,7 @@ export const fresh = () => ({
   look: aCaso(), guardaroba: [], gemme: 30, semi: 0,
   tappa: 'inizio', fatti: {}, stelle: {}, salutati: 0, ricordi: [], gara: 0, side: {},
   casa: { misura: 0, muro: 0, pav: 0, est: [-1, -1, -1, -1], mobili: [], pub: 1, mod: 0 }, inv: { tappeto: 1, lampada: 1 },
-  opz: { q: 'auto', hz: 60, fps: 0, musica: .7, suoni: .8, parlato: .8, sens: 1, inv: 0, segue: 1, moto: 1, testo: 1, voci: 1, rete: 2 }, pos: null, visti: [], nasc: [], // rete: 1 insieme, 0 da soli, 2 ancora da chiedere; nasc = giocatori nascosti
+  opz: { q: 'auto', hz: 60, fps: 0, musica: .7, suoni: .8, parlato: .8, sens: 1, inv: 0, segue: 1, moto: 1, testo: 1, voci: 1, perif: 1, rete: 2 }, pos: null, visti: [], nasc: [], // rete: 1 insieme, 0 da soli, 2 ancora da chiedere; nasc = giocatori nascosti
   sfas: 0, sf0: null,
   miss: { fatte: {}, tot: 0, serie: 0, ultimo: 0, link: [], conto: '' }, // missioni fuori dal Rift: giorno in cui si è fatta ognuna, giorni di fila, post già usati
   amici: {}, conta: {}, oggi: { g: 0, pacchi: 2, dest: '', presi: [], visti: [] }, // abitanti (amicizia 0–5), cose raccolte, ciò che riparte a ogni giorno del Rift

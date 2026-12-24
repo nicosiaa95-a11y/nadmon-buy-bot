@@ -2,6 +2,7 @@
 import { G, save, earn, giveItem } from '../state.js';
 import { MOBILI } from '../data/furniture.js';
 import { PEOPLE, IDP } from '../data/people.js';
+import { GENTE } from '../data/gente.js';
 import { ui, fascia } from '../ui/ui.js';
 import { on, emit, wrap } from '../core/util.js';
 import { trend } from '../world/trend.js';
@@ -31,11 +32,11 @@ export class Dialogo {
     if (this.a || ui.dlg || ui.stack.length) return; const { V, ge, pa } = this, pl = V.pl, s = G.s, id = a.id, d = a.d0, prima = s.amici[id] || 0; this.a = ge.parlante = a; this.poi = []; this.t = 0; a.frase = null; a.fermo = 1e9; ui.prompt(null); ui.sub(); pl.vx = pl.vz = 0;
     // alla distanza giusta: né addosso né lontani
     const dx = pl.p.x - a.p.x, dz = pl.p.z - a.p.z, q = Math.hypot(dx, dz) || 1, m = a.sede ? 1.05 : 1.15; if (q < .85 || q > 1.5) pl.verso = { x: a.p.x + dx / q * m, z: a.p.z + dz / q * m, max: 1.1 }; this.d = Math.atan2(dx, dz); this.P = { x: a.p.x + dx / q * m, z: a.p.z + dz / q * m }; this._inquadra(); emit('parla', a);
-    const di = (testo, scelte, n) => { if (this.a) { a.g.umore = n.u || 'calmo'; a.tU = 0; if (n.e) a.g.fai(n.e, n.e === 'mostra' || n.e === 'pensa' ? 2.6 : 1.8); } return ui.say({ chi: d.nome, ruolo: prima ? '' : d.ruolo, testo, tinta: d.tinta, scelte, voce: d.voce }); };
+    const di = (testo, scelte, n) => { if (this.a) { a.g.umore = n.u || 'calmo'; a.tU = 0; if (n.e) a.g.fai(n.e, n.e === 'mostra' || n.e === 'pensa' ? 2.6 : 1.8); } return ui.say({ chi: d.nome, ruolo: prima ? '' : d.ruolo, testo, tinta: d.tinta, look: GENTE[id], umore: n.u || 'calmo', scelte, voce: d.voce }); };
     try { await talk(id, this.vars(a, prima), di, c => this.fai(c)); } catch (e) { console.error(e); }
     // i saluti di fine: amicizia, prossima cosa da fare
     ui.sayEnd(); V.occ.gira(null); V.occ.scarto = [0, 0]; pl.g.guarda = null; a.fermo = .7; a.volto = null; if (!a.sede && !a.cammina && a.stato !== 'suona') a.gira = a.yaw; a.g.umore = 'calmo'; a.saluto = 60; ge.parlante = null; this.a = null; (V.dentro?.az || pa.az).fermo = .6; pa.giornata();
-    if (!prima) { s.amici[id] = Math.max(1, s.amici[id] || 0); s.oggi.visti.push(id); const n = noti(s); ui.toast({ t: d.nome, s: n < IDP.length ? 'Nuova conoscenza · ' + n + ' su ' + IDP.length : 'Conosci tutto il Rift!', ic: 'heart' }); emit('conosciuto', a); } else if (!s.oggi.visti.includes(id)) { s.oggi.visti.push(id); s.amici[id] = Math.min(5, s.amici[id] + .5); }
+    if (!prima) { s.amici[id] = Math.max(1, s.amici[id] || 0); s.oggi.visti.push(id); const n = noti(s); ui.toast({ t: d.nome, s: n < IDP.length ? 'Nuova conoscenza: ' + n + ' su ' + IDP.length : 'Conosci tutto il Rift!', ic: 'heart' }); emit('conosciuto', a); } else if (!s.oggi.visti.includes(id)) { s.oggi.visti.push(id); s.amici[id] = Math.min(5, s.amici[id] + .5); }
     save(true); for (const f of this.poi) f();
   }
   /** nulla fra la telecamera e i due che parlano? */

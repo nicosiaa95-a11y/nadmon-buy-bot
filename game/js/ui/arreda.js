@@ -9,7 +9,7 @@ import { MOBILI, IDS, CATEGORIE, MISURE, FINITURE } from '../data/furniture.js';
 import { TINTE, TINTE_NOMI } from '../data/wardrobe.js';
 import { parete, pavimento } from '../casa/disegni.js';
 import { emit } from '../core/util.js';
-const FONDO = 0xefe7fb, MAX = 70, esa = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0'), nido = () => G.partita.nido;
+const FONDO = 0x4a3782, MAX = 70, esa = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0'), nido = () => G.partita.nido;
 const FUORI = [['Muri', 'home'], ['Tetto', 'dome'], ['Porta', 'door'], ['Tende', 'wave']];
 let scheda = 'mobili', cat = 'riposo', parte = 0; const viste = {}, fila = [];
 /** anteprime di carte e pavimenti: un disegno per fotogramma, poi restano pronte */

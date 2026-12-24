@@ -5,6 +5,7 @@ import { Ritmo } from './gioco/ritmo.js';
 import { Ritratti } from './motore/ritratto.js';
 import { I, initInput, pollInput, takeLook } from './core/input.js';
 import { ui, h, icon, fascia } from './ui/ui.js';
+import { globo } from './ui/globo.js';
 import './ui/pannelli.js';
 import './ui/mappa.js';
 import './ui/specchio.js';
@@ -44,14 +45,15 @@ function regiaSpecchio() {
 function specchio() { if (G.scena !== 'mondo') return; if (G.primoPiano && !regia) regia = regiaSpecchio(); else if (!G.primoPiano && regia?.mondo) { regia = null; V.occ.gira(null); V.occ.scarto = [0, 0]; } }
 
 // ---- titolo ---------------------------------------------------------------------------------------------
-function orme() { const el = document.querySelector('#load .orme'); if (el) el.replaceChildren(...Array.from({ length: 9 }, () => icon('star', 32))); return x => { const L = el?.children || [], n = Math.round(x * L.length); for (let i = 0; i < L.length; i++) L[i].classList.toggle('su', i < n); }; }
+/** si carica l'orologio: il lago sale, l'aurora si accende, la lancetta fa il giro */
+function orme() { const el = document.querySelector('#load .orme'), o = globo(); el?.replaceChildren(o.el); const su = x => o.set({ water: x, aurora: x, planet: 1 + x * .86, ora: 18 + x * 12 - .01 }); su(0); return su; }
 function menu() { const c = !!G.s.nome, b = (t, ic, fn, pri) => h('button.btn' + (pri ? '.pri' : ''), { 'data-focus': pri ? '' : null, onclick: fn }, icon(ic, 24), t); $('menu').replaceChildren(...[c && b('Continua con ' + G.s.nome, 'play', continua, 1), b(c ? 'Nuova partita' : 'Gioca', c ? 'plus' : 'play', nuova, !c), b('Opzioni', 'gear', () => ui.open('opzioni'))].filter(Boolean)); ui.focusIn($('menu')); }
 function titolo() { G.scena = 'titolo'; ui.cine = {}; ui.sync(); document.body.classList.add('titolo'); $('title').classList.remove('via'); regia = regiaTitolo(); menu(); }
 let avviando = false;
 async function entra(fn) { if (avviando) return; avviando = true; await ui.fade(true, 420); fn(); $('title').classList.add('via'); document.body.classList.remove('titolo'); avviando = false; await ui.fade(false, 520); }
 function gioco(p) { regia = null; V.occ.gira(null); V.occ.k = 0; V.occ.scarto = [0, 0]; V.occ.sc = [0, 0]; const s = V.pl.seduto; if (s) V.pl.alzati(); V.pl.g.atterra(0); if (p) { V.pl.metti(p[0], p[2], p[1], p[3]); V.occ.giro = V.occ.g = p[3] + Math.PI; V.occ.subito(V.pl.p); } ui.cine = null; ui.sync(); G.scena = 'mondo'; ui.suggerimenti(true); setTimeout(() => ui.suggerimenti(false), 42000); }
 const PIAZZA = [-20.6, 2, 6.4, Math.PI * .92];
-function continua() { entra(() => { gioco(G.s.pos || PIAZZA); ui.banner('Giorno ' + G.giorno() + ' · ' + fascia(V.ora), 'Bentornato nel Rift'); emit('gemme'); }); }
+function continua() { entra(() => { gioco(G.s.pos || PIAZZA); ui.banner('Giorno ' + G.giorno() + ', ' + fascia(V.ora), 'Il Rift ti aspettava'); emit('gemme'); }); }
 async function nuova() {
   if (G.s.nome && !await ui.ask('Ricominciare da capo?', 'La partita di ' + G.s.nome + ' verrà cancellata da questo browser.', 'Ricomincia', 'Annulla', true)) return; if (G.s.nome) { const o = G.s.opz; wipe(); G.s = fresh(); G.s.opz = o; } G.s.sfas = G.s.sf0 = oraDi(9.4);
   entra(() => { V.pl.alzati(); V.pl.g.vesti({ ...G.s.look }); V.pl.metti(-20.9, 6.2, 2, .5); regia = regiaPersona(); G.scena = 'crea'; ui.cine = null; ui.sync(); ui.open('creatore', { nuovo: 1, fine: () => { V.pl.g.fai('saluta', 2); setTimeout(() => entra(() => { gioco([-20.9, 2, 6.2, Math.PI * .86]); save(true); emit('gemme'); emit('inizio'); }), 1100); } }); });

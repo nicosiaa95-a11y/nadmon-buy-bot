@@ -1,5 +1,5 @@
-Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
-Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+yeseva.woff2: Copyright 2012 The Yeseva One Project Authors (lemonad@jovanny.ru), Reserved Font Name "Yeseva"
+alegreya-500.woff2, alegreya-700.woff2, alegreya-800.woff2: Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
