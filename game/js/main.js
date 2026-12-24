@@ -10,6 +10,7 @@ import './ui/mappa.js';
 import './ui/gatto.js';
 import './ui/vestiario.js';
 import './ui/diario.js';
+import './ui/arreda.js';
 import { G, load, save, fresh, wipe } from './state.js';
 import { trend } from './world/trend.js';
 import { on, emit, damp } from './core/util.js';
@@ -24,7 +25,7 @@ const OPZ = {
 on('opz', applica);
 
 // ---- orologio: un minuto vero vale un'ora del Rift -----------------------------------------------------
-const oreRift = () => Date.now() / 60000 + G.s.sfas; const oraDi = h0 => ((h0 - Date.now() / 60000) % 24 + 24) % 24; G.giorno = () => Math.max(1, Math.floor(oreRift() / 24) - Math.floor((G.s.nato / 60000 + G.s.sfas) / 24) + 1);
+const oreRift = () => Date.now() / 60000 + G.s.sfas; const oraDi = h0 => ((h0 - Date.now() / 60000) % 24 + 24) % 24; G.giorno = () => Math.max(1, Math.floor(oreRift() / 24) - Math.floor((G.s.nato / 60000 + (G.s.sf0 ?? G.s.sfas)) / 24) + 1); // dormire sposta sfas in avanti, il giorno di nascita resta fermo a sf0
 
 // ---- inquadrature speciali ----------------------------------------------------------------------------
 /** titolo: i due gatti seduti sul molo, il villaggio dall'altra parte dell'acqua */
@@ -50,7 +51,7 @@ function gioco(p) { regia = null; V.occ.gira(null); V.occ.k = 0; V.occ.scarto = 
 const PIAZZA = [-20.6, 2, 6.4, Math.PI * .92];
 function continua() { entra(() => { gioco(G.s.pos || PIAZZA); ui.banner('Giorno ' + G.giorno() + ' · ' + fascia(V.ora), 'Bentornato nel Rift'); emit('gemme'); }); }
 async function nuova() {
-  if (G.s.nome && !await ui.ask('Ricominciare da capo?', 'La partita di ' + G.s.nome + ' verrà cancellata da questo browser.', 'Ricomincia', 'Annulla', true)) return; if (G.s.nome) { const o = G.s.opz; wipe(); G.s = fresh(); G.s.opz = o; } G.s.sfas = oraDi(9.4);
+  if (G.s.nome && !await ui.ask('Ricominciare da capo?', 'La partita di ' + G.s.nome + ' verrà cancellata da questo browser.', 'Ricomincia', 'Annulla', true)) return; if (G.s.nome) { const o = G.s.opz; wipe(); G.s = fresh(); G.s.opz = o; } G.s.sfas = G.s.sf0 = oraDi(9.4);
   entra(() => { V.pl.alzati(); V.neb.resta(null); V.pl.g.vesti({ ...G.s.look }); V.pl.metti(-20.9, 6.2, 2, .5); V.neb.metti(-22.45, 6.7, 2, 1.1); V.neb.resta({ x: -22.45, y: 2, z: 6.7, yaw: 1.1, modo: 'siede' }); regia = regiaGatto(); G.scena = 'crea'; ui.cine = null; ui.sync(); ui.open('creatore', { nuovo: 1, fine: () => { V.pl.g.fai('saluta', 2); setTimeout(() => entra(() => { gioco([-20.9, 2, 6.2, Math.PI * .86]); save(true); emit('gemme'); emit('inizio'); }), 1100); } }); });
 }
 
@@ -59,7 +60,7 @@ function passo(dt) {
   pollInput(dt, ui); const look = takeLook(); trend.update(dt); const v = trend.view; V.lago(P.has('lago') ? +P.get('lago') : v.water); V.aurora = P.has('aurora') ? +P.get('aurora') : v.aurora; V.pianeta = P.has('pianeta') ? +P.get('pianeta') : v.planet; V.pl.leggero = v.gravity; V.ora = P.has('ora') ? +P.get('ora') : G.scena === 'titolo' ? 18.9 : ((oreRift() % 24) + 24) % 24;
   specchio(); regia?.(dt, look); V.passo(dt, I, regia ? [0, 0, 0] : look); partita.passo(dt); ui.hud(dt, { ora: V.ora }, partita.traguardo());
 }
-function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo' && !G.primoPiano) { partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); } ui.tagsEnd(); }
+function disegna(dt) { G.ritratti.passo(); V.disegna(dt); if (G.scena === 'mondo' && !G.primoPiano) { if (V.dentro) V.dentro.mostra(); else { partita.az.mostra(); partita.gente.mostra(); partita.espl.mostra(); } } ui.tagsEnd(); }
 function ciclo() {
   let u = 0, cop = 0, tF = 0; const tic = t => {
     requestAnimationFrame(tic); const ms = t - u; if (ri.limite && ri.hz > 75 && ms < 1000 / 66) return; u = t; if (!ui.copre()) ri.passo(ms); const dt = Math.min(.05, ms / 1000), a = performance.now(); passo(dt); if (ui.copre() && (cop += ms) < 170) return; cop = 0; disegna(dt); ri.lavoro(performance.now() - a);

@@ -31,15 +31,16 @@ function focusIn(el) { requestAnimationFrame(() => { const t = el.querySelector(
 ui.focusIn = focusIn;
 // Spostamento del fuoco per vicinanza geometrica: frecce e croce del gamepad
 ui.nav = dir => {
+  const su = ui.modal || ui.dlg ? null : ui.top(); if (su?.p.nav?.(dir, su.api)) return; // il pannello può tenere per sé le frecce (spostare un mobile)
   const root = ui.modal || ui.dlg?.el || ui.top()?.el || (G.scena === 'titolo' ? $('title') : null); if (!root) return; const list = [...root.querySelectorAll(FOC)].filter(visibile), cur = document.activeElement; if (!list.includes(cur)) { list[0]?.focus(); return; }
   if (cur.type === 'range' && (dir === 'ArrowLeft' || dir === 'ArrowRight')) { cur.value = +cur.value + (dir === 'ArrowRight' ? 1 : -1) * (cur.step || 1); cur.dispatchEvent(new Event('input', { bubbles: true })); return; }
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bd = 1e9;
   for (const e of list) { if (e === cur) continue; const b = e.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay, f = dir === 'ArrowDown' ? dy : dir === 'ArrowUp' ? -dy : dir === 'ArrowRight' ? dx : -dx, s = dir === 'ArrowDown' || dir === 'ArrowUp' ? Math.abs(dx) : Math.abs(dy); if (f < 5) continue; const d = f + s * 2.4; if (d < bd) { bd = d; best = e; } }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); emit('ui', 'move'); }
 };
-ui.confirm = () => { if (ui.dlg && !ui.dlg.el.contains(document.activeElement)) return ui.dlg.next(); document.activeElement?.click?.(); };
+ui.confirm = () => { const su = ui.modal || ui.dlg ? null : ui.top(); if (su?.p.conferma?.(su.api)) return; if (ui.dlg && !ui.dlg.el.contains(document.activeElement)) return ui.dlg.next(); document.activeElement?.click?.(); };
 ui.back = () => { if (ui.modal) return ui.modalClose(null); if (ui.dlg) return ui.dlg.skip(); if (ui.stack.length) { const s = ui.top(); if (s.p.back?.(s.api)) return; ui.close(); } };
-ui.tab = d => { const t = ui.top()?.el.querySelectorAll('[role=tab]'); if (!t?.length) return; const i = [...t].findIndex(e => e.getAttribute('aria-selected') === 'true'); t[(i + d + t.length) % t.length].click(); };
+ui.tab = d => { const su = ui.modal ? null : ui.top(); if (su?.p.tab?.(d, su.api)) return; const t = ui.top()?.el.querySelectorAll('[role=tab]'); if (!t?.length) return; const i = [...t].findIndex(e => e.getAttribute('aria-selected') === 'true'); t[(i + d + t.length) % t.length].click(); };
 const SC = { KeyM: 'mappa', KeyJ: 'diario', KeyP: 'andamento', KeyV: 'vestiario', KeyO: 'persone', KeyC: 'gesti', Escape: 'menu', Tab: 'menu' };
 ui.key = (code, e) => {
   if (ui.modal) { if (code === 'Escape') ui.modalClose(null); else if (code.startsWith('Arrow')) { e?.preventDefault(); ui.nav(code); } return; }
@@ -62,7 +63,7 @@ export const fmtOra = o => { const m = Math.floor(o * 60 + 1e-6) % 1440; return 
 ui.init = () => {
   hud.gl = globo(); hud.chip = h('button.boccia', { 'aria-label': 'Ora e andamento del Rift', title: 'Andamento del Rift (P)', onclick: () => ui.open('andamento') }, hud.gl.el, h('span.ora', h('b', hud.ora = h('span'), hud.fas = h('em')), hud.left = h('small')));
   hud.goal = h('div.goal', { hidden: true }, h('div.arrow', hud.arrow = icon('jump', 20)), h('div', hud.gt = h('b'), hud.gd = h('small')));
-  hud.gem = h('span'); $('hud').append(h('div.tl', hud.chip, hud.goal), h('div.tr', hud.gems = h('div.gems', { title: 'Cristalli: moneta di gioco, senza valore reale' }, icon('gem', 22), hud.gem), h('button.zampa', { 'aria-label': 'Menu', title: 'Menu (Esc)', onclick: () => ui.open('menu') }, icon('paw', 28))));
+  hud.gem = h('span'); $('hud').append(h('div.tl', hud.chip, hud.goal), h('div.tr', hud.gems = h('div.gems', { title: 'Cristalli: moneta di gioco, senza valore reale' }, icon('gem', 22), hud.gem), hud.arr = h('button.arr', { hidden: true, 'aria-label': 'Arreda', title: 'Arreda (H)', onclick: () => emit('casa') }, icon('sofa', 26)), h('button.zampa', { 'aria-label': 'Menu', title: 'Menu (Esc)', onclick: () => ui.open('menu') }, icon('paw', 28))));
   hud.prompt = h('button.prompt', { hidden: true, onclick: () => tap('act') }); hud.toasts = h('div.toasts', { 'aria-live': 'polite' }); hud.sub = h('div.sub', { 'aria-live': 'polite' }); hud.banner = h('div.banner'); hud.timer = h('div.timer', { hidden: true }); hud.fps = h('div.fps', { hidden: true });
   hud.hint = h('div.hint', ...[[['W', 'A', 'S', 'D'], 'cammina'], [['Maiusc'], 'corri'], [['Spazio'], 'salta'], [['E'], 'interagisci'], [['Esc'], 'menu']].map(([k, t]) => h('span', k.map(x => h('kbd', x)), t))); document.body.append(h('div.sopra', hud.toasts)); $('hud').append(hud.banner, hud.timer, hud.sub, hud.prompt, hud.hint, hud.fps);
   hud.log = h('div.log'); hud.in = h('input', { type: 'text', maxLength: 120, placeholder: 'Scrivi a chi è collegato…', 'aria-label': 'Messaggio', onkeydown: e => { if (e.key === 'Enter') { const v = hud.in.value.trim(); if (v) emit('chat:send', v); ui.chatOpen(false); } }, onblur: () => setTimeout(() => ui.chatOpen(false), 80) }); hud.chat = h('div.chat', hud.log, hud.in); $('hud').append(hud.chat);
@@ -70,6 +71,8 @@ ui.init = () => {
   $('hud').append(hud.pad = h('div.pad', tb('s', 'paw', 'Chiama Nebula', 'sniff'), h('button.m', { 'aria-label': 'Gesti', onclick: () => ui.open('gesti') }, icon('smile', 26)), hud.actB = tb('a', 'hand', 'Interagisci', 'act'), tb('j', 'jump', 'Salta', 'jump', true)));
   on('gemme', d => { hud.gem.textContent = (G.s?.gemme ?? 0).toLocaleString('it-IT'); if (d?.n) { hud.gems.classList.remove('pop'); void hud.gems.offsetWidth; hud.gems.classList.add('pop'); } }); on('toast', ui.toast);
 };
+/** dentro casa compare il pulsante per arredare */
+ui.casa = v => { hud.arr.hidden = !v; };
 ui.suggerimenti = v => hud.hint.classList.toggle('via', !v);
 ui.toast = d => { if (!hud.toasts) return; const el = h('div.toast', icon(d.ic || 'star', 24), h('div', h('b', d.t), d.s && h('small', d.s))); hud.toasts.append(el); while (hud.toasts.children.length > 3) hud.toasts.firstChild.remove(); setTimeout(() => el.classList.add('out'), d.ms || 3600); setTimeout(() => el.remove(), (d.ms || 3600) + 300); };
 let bT = 0; ui.banner = (t, s, ms = 3000) => { hud.banner.replaceChildren(h('b', t), s ? h('span', s) : ''); hud.banner.classList.remove('in'); void hud.banner.offsetWidth; hud.banner.classList.add('in'); clearTimeout(bT); bT = setTimeout(() => hud.banner.classList.remove('in'), ms); };

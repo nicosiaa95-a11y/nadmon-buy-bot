@@ -12,7 +12,7 @@ const SCHEDE = {
 };
 const nudo = (k, i) => k === 'feet' ? i === 1 : k !== 'top' && !i, voce = (k, i) => SLOTS[k].items[i], solo = L => Object.fromEntries(VESTE.map(k => [k, L[k]]));
 let ultima = 'top';
-const gemme = () => { const n = h('span', (G.s.gemme).toLocaleString('it-IT')), el = h('div.gems', { title: 'Cristalli: moneta di gioco, senza valore reale' }, icon('gem', 20), n); el.via = on('gemme', () => { n.textContent = G.s.gemme.toLocaleString('it-IT'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }); return el; };
+export const gemme = () => { const n = h('span', (G.s.gemme).toLocaleString('it-IT')), el = h('div.gems', { title: 'Cristalli: moneta di gioco, senza valore reale' }, icon('gem', 20), n); el.via = on('gemme', () => { n.textContent = G.s.gemme.toLocaleString('it-IT'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }); return el; };
 ui.panels.vestiario = {
   lato: 1, se: () => G.vill.pl.nuota ? { t: 'Prima torna a riva', s: 'Con il pelo bagnato non si prova niente.', ic: 'wave' } : G.partita?.gara.viva ? { t: 'Prima finisci la corsa', s: 'Pixel ti sta aspettando.', ic: 'flag' } : null,
   make(api) {

@@ -3,7 +3,7 @@ const A = (n, t, w, d, h, p, o = {}) => ({ n, t, w, d, h, p, ...o });
 export const MOBILI = {
   cuccia: A('Cuccia di Nebula', 'f', 1, 1, .4, 0, { q: 'Dono di Orione', c: 4, uso: 'neb', cat: 'riposo' }),
   letto: A('Letto capsula', 'f', 1.5, 2, 1.1, 40, { c: 14, uso: 'dormi', cat: 'riposo' }),
-  amaca: A('Amaca', 'f', 2, 1, 1.2, 55, { c: 6, uso: 'dormi', cat: 'riposo' }),
+  amaca: A('Amaca', 'f', 2, 1, 1.2, 55, { c: 7, uso: 'dormi', cat: 'riposo' }),
   divano: A('Divano', 'f', 2, 1, .9, 45, { c: 4, uso: 'siedi', cat: 'riposo' }),
   poltrona: A('Poltrona', 'f', 1, 1, .9, 28, { c: 7, uso: 'siedi', cat: 'riposo' }),
   pouf: A('Pouf', 'f', .5, .5, .4, 10, { c: 10, uso: 'siedi', cat: 'riposo' }),
@@ -30,7 +30,7 @@ export const MOBILI = {
   acquario: A('Acquario del lago', 'f', 1, .5, 1.1, 48, { c: 13, luce: [.1, .7, .9], cat: 'speciali' }),
   monitor: A('Monitor del Rift', 'w', 1.5, .15, .95, 40, { c: 13, y: 1.55, uso: 'trend', luce: [.1, .5, .7], cat: 'speciali' }),
   telescopio: A('Telescopio', 'f', 1, 1, 1.5, 45, { c: 10, uso: 'guarda', cat: 'speciali' }),
-  jukebox: A('Jukebox', 'f', 1, .5, 1.5, 65, { c: 6, uso: 'musica', luce: [1, .3, 1], cat: 'speciali' }),
+  jukebox: A('Jukebox', 'f', 1, .5, 1.5, 65, { c: 5, uso: 'musica', luce: [1, .3, 1], cat: 'speciali' }),
   specchio: A('Specchio', 'f', .5, .5, 1.7, 18, { c: 10, uso: 'vesti', cat: 'contenitori' }),
   tiragraffi: A('Tiragraffi', 'f', 1, 1, 1.7, 26, { c: 0, uso: 'neb2', cat: 'riposo' }),
   chitarra: A('Chitarra su cavalletto', 'f', .5, .5, 1.1, 0, { q: 'Suona con Eco', c: 8, uso: 'suona', cat: 'speciali' }),

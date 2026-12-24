@@ -9,10 +9,11 @@ const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '');
 
 export function initInput(canvas, stick, ui) {
   addEventListener('keydown', e => {
-    if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; setDevice('kb');
-    if (I.lock) { if (!e.repeat) ui.key(e.code, e); return; }
+    if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && ui.top?.()?.p.annulla) { e.preventDefault(); ui.top().p.annulla(ui.top().api); return; } if (e.ctrlKey || e.metaKey || e.altKey) return; setDevice('kb');
+    if (I.lock) { if (!e.repeat || e.code.startsWith('Arrow') && ui.top?.()?.p.nav) ui.key(e.code, e); return; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; K.add(e.code); if (KEY[e.code]) press[KEY[e.code]] = true; ui.key(e.code, e);
   });
+  addEventListener('pointerdown', e => setDevice(e.pointerType === 'touch' ? 'touch' : 'kb'), true); if (globalThis.matchMedia?.('(hover:none) and (pointer:coarse)').matches) setDevice('touch');
   addEventListener('keyup', e => K.delete(e.code)); addEventListener('blur', () => { K.clear(); I.touchHold = false; });
   // Mouse: trascina per girare la telecamera
   let drag = null; const T = new Map();
@@ -37,7 +38,7 @@ export function pollInput(dt, ui) {
   if (!I.lock && (I.tx || I.ty)) { x = I.tx; y = I.ty; run = Math.hypot(x, y) > .93; }
   let p = null; try { p = [...(navigator.getGamepads?.() || [])].find(q => q?.connected && q.buttons.length >= 12); } catch { }
   if (p) { const dz = v => Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84, B = p.buttons.map(b => b.pressed), hit = i => B[i] && !padB[i], ax = p.axes.map(dz); if (ax.some(v => v) || B.some(Boolean)) setDevice('pad'); if (I.device === 'pad') {
-    if (I.lock) { for (const [i, d] of [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight']]) if (hit(i)) ui.nav(d); if (hit(0)) ui.confirm(); if (hit(1)) ui.back(); if (hit(4)) ui.tab?.(-1); if (hit(5)) ui.tab?.(1); const q = Math.abs(ax[1]) > .6 ? (ax[1] > 0 ? 'ArrowDown' : 'ArrowUp') : Math.abs(ax[0]) > .6 ? (ax[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : ''; I.navT = (I.navT || 0) - dt; if (q && I.navT <= 0) { ui.nav(q); I.navT = .22; } if (!q) I.navT = 0; }
+    if (I.lock) { for (const [i, d] of [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight']]) if (hit(i)) ui.nav(d); if (hit(0)) ui.confirm(); if (hit(1)) ui.back(); if (hit(2)) ui.togli?.(); if (hit(3)) ui.altro?.(); if (hit(4)) ui.tab?.(-1); if (hit(5)) ui.tab?.(1); const q = Math.abs(ax[1]) > .6 ? (ax[1] > 0 ? 'ArrowDown' : 'ArrowUp') : Math.abs(ax[0]) > .6 ? (ax[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : ''; I.navT = (I.navT || 0) - dt; if (q && I.navT <= 0) { ui.nav(q); I.navT = .22; } if (!q) I.navT = 0; }
     else { x = ax[0] || 0; y = -(ax[1] || 0); run = B[1] || B[7] || Math.hypot(x, y) > .97; hold = B[0]; if (hit(0)) press.jump = true; if (hit(2)) press.act = true; if (hit(3)) press.sniff = true; if (hit(9)) ui.key('Escape'); if (hit(8)) ui.key('KeyM'); if (hit(12)) ui.key('KeyP'); if (hit(13)) ui.key('KeyC'); if (hit(14)) ui.key('KeyV'); if (hit(15)) ui.key('KeyJ'); }
     I.lx += (ax[2] || 0) * dt * 2.7; I.ly += (ax[3] || 0) * dt * 1.8; } padB = B; }
   I.mx = x; I.my = y; I.run = !!run; I.hold = !!hold && !I.lock; I.jump = pressed('jump') && !I.lock; I.act = pressed('act') && !I.lock; I.sniff = pressed('sniff') && !I.lock;

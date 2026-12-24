@@ -3,7 +3,7 @@ import { ui } from '../ui/ui.js';
 import { wrap } from '../core/util.js';
 export class Azioni {
   constructor(V) { this.V = V; this.punti = []; this.scelto = null; this.fermo = 0; }
-  /** p: {id, x, y, z, r raggio, h altezza del fumetto, t testo, ic icona, fn(), se() quando è attivo} oppure {pos() → {x,y,z}} */
+  /** p: {id, x, y, z, r raggio, h altezza del fumetto, t testo, ic icona, fn(), se() quando è attivo} oppure {pos() → {x,y,z}}; fum = punto a cui appendere il fumetto */
   aggiungi(p) { this.punti.push(p); return p; }
   togli(id) { this.punti = this.punti.filter(p => p.id !== id); }
   passo(dt, I) {
@@ -11,5 +11,5 @@ export class Azioni {
     this.scelto = b; if (b && I.act) { this.fermo = .35; b.fn(b); }
   }
   /** fumetto con l'azione, sopra l'oggetto */
-  mostra() { const b = this.scelto; if (!b) return ui.prompt(null); const s = this.V.schermo(this.c.x, (this.c.y ?? this.V.pl.y) + (b.h ?? 1.5), this.c.z); if (!s) return ui.prompt(null); ui.prompt(typeof b.t === 'function' ? b.t() : b.t, b.ic, s.x, s.y); }
+  mostra() { const b = this.scelto; if (!b) return ui.prompt(null); const c = b.fum || this.c, s = this.V.schermo(c.x, (c.y ?? this.V.pl.y) + (b.h ?? 1.5), c.z); if (!s) return ui.prompt(null); ui.prompt(typeof b.t === 'function' ? b.t() : b.t, b.ic, s.x, s.y); }
 }

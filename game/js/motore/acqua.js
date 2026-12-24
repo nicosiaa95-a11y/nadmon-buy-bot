@@ -2,9 +2,9 @@
 import * as T from '../../vendor/three.js';
 import { U } from './base.js';
 import { COMUNE, LUCE } from './glsl.js';
-import { registra, OPZ, UA0 } from './materia.js';
+import { registra, OPZ, UA0, UST } from './materia.js';
 import { Cielo } from './ora.js';
-export const UA = { uRumo: UA0.uRumo, uLetto: { value: null }, uRifl: { value: null }, uPx: { value: new T.Vector2(1, 1) }, uHaRif: { value: 0 }, uZen: { value: Cielo.z }, uOriz: { value: Cielo.r }, uBas: { value: Cielo.b }, uAur: { value: .35 }, uPian: { value: 1 }, uOriE: { value: -.4 }, uInv: { value: new T.Matrix4() } };
+export const UA = { uRumo: UA0.uRumo, uLetto: { value: null }, uRifl: UST.uRifl, uPx: UST.uPx, uHaRif: { value: 0 }, uZen: { value: Cielo.z }, uOriz: { value: Cielo.r }, uBas: { value: Cielo.b }, uAur: { value: .35 }, uPian: { value: 1 }, uOriE: { value: -.4 }, uInv: { value: new T.Matrix4() } };
 const V0 = `${COMUNE} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; in vec3 position; in vec4 color; in vec2 uv; out vec3 vW; out vec4 vC; out vec2 vU;
 void main(){ vec3 w=(modelMatrix*vec4(position,1.)).xyz; vW=w; vC=color; vU=uv/1024.; float d=max(dot(w.xz-uCur.xy,uCurD)-uCur.w,0.); w.y-=d*d*uCur.z; gl_Position=projectionMatrix*(viewMatrix*vec4(w,1.)); }`;
 const CIELO = `uniform vec3 uZen,uOriz,uBas; uniform float uAur,uPian,uOriE; uniform highp sampler2D uRumo;
@@ -56,7 +56,7 @@ void main(){ vec3 d=normalize(vD); float el=asin(clamp(d.y,-1.,1.))-uOriE; float
   vec2 e=vec2(q.x*.93+q.y*.36,(q.y*.93-q.x*.36)/.27); float rr=length(e); bool davanti=e.y<0.; float an=smoothstep(1.28,1.34,rr)*smoothstep(1.92,1.84,rr)*(.55+.45*sin(rr*46.))*(r<1.&&!davanti?0.:1.); c=mix(c,mix(lin(vec3(.95,.86,1.)),uOriz,(1.-uNotte)*.35),an*.62*smoothstep(-.02,.12,el)); }
  // nuvole: cumuli tondi a base piatta, in due file
  for(int i=0;i<2;i++){ float I=float(i),sc=i==0?3.2:5.0,y0=i==0?.23:.12,x=az*sc+uT*(.010+.004*I)+I*3.7,k=floor(x),f=fract(x)-.5; float r=h21(vec2(k,I+2.)); if(r<.45)continue; float al2=(el-y0-.05*(h21(vec2(k,9.))-.5))*sc; vec2 q=vec2(f,al2); float s2=.62+.38*h21(vec2(k,5.)),d=9.,lu=0.; for(int j=0;j<6;j++){ float J=float(j),a=h21(vec2(k*7.+J,I)),b=h21(vec2(k*3.+J,I+4.)); vec2 cc=vec2((J-2.5)*.115*s2+(a-.5)*.05,.030+(.085+.07*b)*(1.-abs(J-2.5)/3.2)*s2); float ra=(.075+.055*b)*(1.15-abs(J-2.5)*.16)*s2; float dd=length(q-cc)-ra; if(dd<d){lu=(q.y-cc.y)/ra*.5+.5;} d=min(d,dd)+0.; }
-  float n=(texture(uRumo,vec2(az*2.6,el*2.6)+I*.3).b-.5)*.035; d+=n; float cop=smoothstep(.016,-.016,d)*smoothstep(-.004,.028,al2)*smoothstep(.0,.05,el); vec3 su=uSoleC*.60+uCie*.72,giu=mix(uOriz,uCie*1.15,.45); vec3 nc=mix(giu,su,s01(lu*.8+al2*1.6)); nc=mix(nc,mix(uOriz*.75,uBas*.8,s01(lu)),uNotte*.85); c=mix(c,nc,cop*(i==0?.94:.85)); }
+  float n=(texture(uRumo,vec2(az*2.6,el*2.6)+I*.3).b-.5)*.035; d+=n; float cop=smoothstep(.016,-.016,d)*smoothstep(-.004,.028,al2)*smoothstep(.0,.05,el); vec3 su=uSoleC*.60+uCie*.72,giu=mix(uOriz,uCie*1.15,.45); vec3 nc=mix(giu,su,s01(lu*.8+al2*1.6)); nc=mix(max(nc,c*1.04+.015),nc,uNotte); nc=mix(nc,mix(uOriz*.75,uBas*.8,s01(lu)),uNotte*.85); c=mix(c,nc,cop*(i==0?.94:.85)); }
  o=vec4(gam(min(c,vec3(1.2))),al); }`;
 export function creaCielo() {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 3); const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: V_CIELO, fragmentShader: F_CIELO, uniforms: { ...U, ...UA }, depthWrite: false, depthTest: true }); const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50; o.userData.rif = false; o.matrixAutoUpdate = false; return o;

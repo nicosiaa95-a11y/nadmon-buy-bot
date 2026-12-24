@@ -19,4 +19,5 @@ export class Schermo {
   metti(x, y, z, rot) { this.mesh.matrix.makeRotationY(rot).setPosition(x, y, z); this.mesh.matrixWorld.copy(this.mesh.matrix); return this; }
   velo(v) { v = v > .02 ? v : 0; if (v > 0 !== this.v > 0) { this.mesh.material = this.mm[v ? 1 : 0]; this.mesh.renderOrder = v ? 32 : 0; (v ? this.R.acque : this.R.scena).add(this.mesh); } this.v = v; this.mm[0].uniforms.uV.value = v; }
   aggiorna() { this.t.needsUpdate = true; }
+  via() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.t.dispose(); for (const m of this.mm) m.dispose(); }
 }
