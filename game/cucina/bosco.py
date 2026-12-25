@@ -6,8 +6,8 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
 from PIL import Image, ImageDraw
 import json, os
 DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data'); OGG = json.load(open(DATI + '/luoghi.json'))['oggetti']
-RAGGIO = dict(cupola=5.6, sartoria=4.2, emporio=4.4, bacheca=1.7, fontana=2.1, capsula=3.2, osservatorio=5.0, palco=4.4, soglia=3.0, casa0=4.1, casa1=4.1, casa2=3.7, casa3=4.1, casa4=4.1, ponte=0, molo=0, ponte_pietra=2.6, arco=0, guglia1=2.6, guglia2=2.4, panchina=.95, stendardo=.45, cartello=.5, cassa=.6, barile=.6, lampione=.45, lampione2=.45, paletto=.35, posta=.4, staccionata=.75)
-LUOGHI = [(o['p'][0], o['p'][2], RAGGIO[o['m']] * o.get('k', 1), o['m'] not in ('lampione', 'lampione2', 'paletto', 'staccionata', 'posta')) for o in OGG if RAGGIO[o['m']]]; LX = np.array([l[:3] for l in LUOGHI])
+RAGGIO = dict(cupola=5.6, sartoria=4.2, emporio=4.4, bacheca=1.7, fontana=2.1, capsula=3.2, osservatorio=5.0, palco=4.4, soglia=3.0, casa0=4.1, casa1=4.1, casa2=3.7, casa3=4.1, casa4=4.1, ponte=0, molo=0, ponte_pietra=2.6, arco=0, guglia1=2.6, guglia2=2.4, panchina=.95, stendardo=.45, cartello=.5, cassa=.6, barile=.6, lampione=.45, lampione2=.45, paletto=.35, posta=.4, staccionata=.75, portico=0, vasca=1.35, fioriera=1.35, braciere=.7, totem1=.8, totem2=.8, totem3=.8, totem4=.8, isola1=0, isola2=0, isola3=0)
+LUOGHI = [(o['p'][0], o['p'][2], RAGGIO[o['m']] * o.get('k', 1), o['m'] not in ('lampione', 'lampione2', 'paletto', 'staccionata', 'posta')) for o in OGG if RAGGIO[o['m']]]; LUOGHI += [(o['p'][0] + math.cos(math.radians(o['r'])) * u, o['p'][2] - math.sin(math.radians(o['r'])) * u, 1.15, True) for o in OGG if o['m'] == 'portico' for u in (-3.2, -1.6, 0, 1.6, 3.2)]; LX = np.array([l[:3] for l in LUOGHI])
 def rumore(x, z, s=0): return .5 + .25 * np.sin(x * .11 + s + 1.7 * np.sin(z * .07 + s)) + .25 * np.sin(z * .13 - s * 1.3 + 1.3 * np.sin(x * .09 - s))
 SENT = W.sentieri(); TS = SENT[0].union(SENT[1]); shapely.prepare(TS); BORDI = {k: v.boundary for k, v in Te.L.items()}; SCA = shapely.union_all([W.rettangolo(s[:2], s[2], s[3] + 1.2, 5.6, 1.2) for s in Te.SC]); shapely.prepare(SCA)
 def libero(x, z, r, sent=.4, bordo=.9, luoghi=1.):
@@ -24,6 +24,12 @@ def semina(rng, prova, passo, rmin, occ, dens, **k):
 def tutto(seme=7):
     r = np.random.default_rng(seme); I = {}; occ = []; H = np.array(W.H)
     def metti(n, x, z, k, giro=None, sc=1., tinta=0, dy=0): I.setdefault(n, []).append((x, H[k] + dy if k else float(Te.letto(np.array([x]), np.array([z]))[0]) + dy, z, r.uniform(0, 360) if giro is None else giro, sc, tinta))
+    # alberi nelle vasche; filari di cipressi dietro il colonnato e ai lati delle scale
+    for i, o in enumerate(o for o in OGG if o['m'] == 'vasca'): I.setdefault(['albero1', 'albero2', 'albero1'][i % 3], []).append((o['p'][0], o['p'][1] + .33, o['p'][2], 47 * i, (.80, .74, .82)[i % 3], (1, 0, 3, 1, 0, 3)[i % 6]))
+    fila = [(-22 + 9.5 * math.sin(math.radians(a)), 9.5 * math.cos(math.radians(a))) for a in (119, 131, 143, 155, 205, 217, 229)] + [(-32.6, -5.2), (-32.6, 7.2), (-30.4, 28.6), (-28.6, 30.4), (2.0, -27.6), (7.0, -27.6), (17.8, -41.2), (23.4, -41.0), (18.6, -53.6), (29.4, -53.6)]
+    for i, (a, b) in enumerate(fila):
+        k = int(Te.livello(np.array([a]), np.array([b]))[0])
+        if k: occ.append((a, b, .9)); metti('abete2' if i % 3 else 'abete1', a, b, k, sc=(.92, 1.04, .98)[i % 3], tinta=i % 2)
     vill = lambda x, z: np.exp(-(((x + 34) / 16) ** 2 + ((z - 2) / 20) ** 2))
     # alberi: 0 smeraldo 1 menta 2 viola 3 rosa 4 ciano 5 oro ; abeti: 0 pino 1 pino viola
     for a, b, k in semina(r, 9000, 4.5, 1.1, occ, lambda x, z, k: np.where(k >= 5, .0, .10 + .40 * (rumore(x, z) > .52) - .22 * vill(x, z) - .10 * (k == 1)), bordo=1.5):
@@ -68,7 +74,7 @@ def corpo_edifici():
         n = o['m']; memo.setdefault(n, F[n]() if n not in memo else None); q = memo[n].copia(); G.append(q.sc(o.get('k', 1)).rot('y', o['r']).tr(*o['p']))
     return G
 def mappe(I, terreno, extra=(), n=1024):
-    """colonna di 4 mappe grigie: occlusione, chiazze, distanza dai sentieri, tipo di sentiero"""
+    """due immagini: colonna di 2 mappe grigie (occlusione, chiazze); vie = distanza dal bordo dei sentieri (rosso) e tipo (verde), senza perdita: il cordolo e il filo di luce nascono da qui"""
     t = time.time(); c = (np.arange(n) + .5) / n * 140 - 70; X, Z = np.meshgrid(c, c); x, z = X.ravel(), Z.ravel(); h = Te.quota(x, z); G = unisci([terreno] + corpo_ombra(I) + list(extra)); R = Raggi(G.p, G.t); O = np.c_[x, h, z]; N = np.tile([0, 1., 0], (len(x), 1)); a = cielo_ao(R, O, N, 28, 4.5, .06).reshape(n, n); lv = Te.livello(x, z).reshape(n, n)
     w = (a > .02).astype('f8'); a = gaussian_filter(a * w, .8) / np.maximum(gaussian_filter(w, .8), .05); a = np.where(gaussian_filter(w, .8) < .06, .5, a); a = np.clip(.20 + .80 * a ** .9, 0, 1)
     v = rumore(X, Z, 1.) * .5 + rumore(X * 3.1, Z * 3.1, 6.) * .3 + rumore(X * 7.3, Z * 7.3, 3.) * .2; k = 4; Q = {}
@@ -78,8 +84,8 @@ def mappe(I, terreno, extra=(), n=1024):
             d.polygon([((a_ + 70) * s, (b_ + 70) * s) for a_, b_ in g.exterior.coords], fill=255)
             for h_ in g.interiors: d.polygon([((a_ + 70) * s, (b_ + 70) * s) for a_, b_ in h_.coords], fill=0)
         q = np.asarray(im) > 127; Q[t_] = (distance_transform_edt(q) - distance_transform_edt(~q)) / s
-    sd = np.maximum(Q[0], Q[1]); ty = gaussian_filter((Q[1] > Q[0]).astype('f8'), 2); f = lambda q: q.reshape(n, k // 2, n, k // 2).mean((1, 3)); sd = np.clip(f(sd) / 1.6 * .5 + .5, 0, 1); im = np.concatenate([a, v, sd, f(ty)]); print('mappe', round(time.time() - t, 1), 's'); return Image.fromarray(np.round(np.clip(im, 0, 1) * 255).astype('u1'))
+    sd = np.maximum(Q[0], Q[1]); ty = gaussian_filter((Q[1] > Q[0]).astype('f8'), 2); f = lambda q: q.reshape(n, k // 2, n, k // 2).mean((1, 3)); sd = np.clip(f(sd) / 1.6 * .5 + .5, 0, 1); g8 = lambda q: np.round(np.clip(q, 0, 1) * 255).astype('u1'); print('mappe', round(time.time() - t, 1), 's'); return Image.fromarray(g8(np.concatenate([a, v]))), Image.fromarray(np.dstack([g8(sd), g8(f(ty)), 0 * g8(sd)]))
 if __name__ == '__main__':
     d = sys.argv[1]; I = tutto(); print({k: len(v) for k, v in I.items()}, sum(len(v) for v in I.values())); P = Pacco()
     for n, a in I.items(): P.dati('i_' + n, a)
-    print(P.scrivi(d + '/semina.txt')); m, _ = Te.tutto(); mappe(I, m, corpo_edifici()).save(d + '/mappe.webp', quality=88, method=6)
+    print(P.scrivi(d + '/semina.txt')); m, _ = Te.tutto(); a, b = mappe(I, m, corpo_edifici()); a.save(d + '/mappe.webp', quality=88, method=6); b.save(d + '/vie.webp', lossless=True, quality=100, method=6)

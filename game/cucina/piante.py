@@ -30,6 +30,13 @@ def nuvole(P, seme=1, vx=.085, lobi=11, piatto=.34, k=.10):
 def _tinta_chioma(m, scala=.95, luce=.0):
     """chiaro in alto e sulle gobbe, scuro nelle pieghe e sotto; le cime raccolgono un po' di luce propria"""
     y = m.p[:, 1]; y0, y1 = y.min(), y.max(); t = np.clip(.16 + .36 * ss(y0, y1, y) + .34 * np.clip(m.n[:, 1], -.35, 1) + .07 * np.sin(m.p[:, 0] * 3.1 + m.p[:, 2] * 2.3), 0, 1); _scuro(m, t); m.e[:, 2] = luce * ss(.30, .85, t); m.e[:, 0] = FRONDA; m.lucido(.06); return uvfacce(m, scala)
+def _morbida(c, B, pallone=.30):
+    """normali della scultura intera sul modello alleggerito: con pochi triangoli la chioma resta soffice, senza spigoli"""
+    from scipy.spatial import cKDTree
+    c.liscia(180); d, i = cKDTree(B.p).query(c.p, k=8); w = 1 / (d + .02); n = norm((B.n[i] * w[:, :, None]).sum(1)); o = c.p - B.p.mean(0); c.n = norm(n * (1 - pallone) + norm(o * [1, 1.35, 1]) * pallone); return c
+def _palle(P, B, seg=8):
+    """da lontano: un cuscino tondo per nuvola, con le normali della scultura"""
+    m = unisci([sfera(r * 1.10, seg, r * .70).tr(x, y + r * .06, z) for x, y, z, r in np.asarray(P, 'f8')[:, :4]]); m.a[:] = 1; return _morbida(m, B, .4)
 def petali(m, n, dim, seme=1, tono=.78):
     """petali staccati che sporgono dalla chioma e ne rompono il profilo"""
     g = np.random.default_rng(seme); q = m.p[m.t]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1); i = g.choice(len(m.t), n, p=ar / ar.sum()); u = g.random((n, 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]; B = np.c_[1 - u.sum(1), u]; P = (q[i] * B[:, :, None]).sum(1); N = norm((m.n[m.t[i]] * B[:, :, None]).sum(1)); X, Y = assi(N); a = g.random(n) * 6.28; X, Y = X * np.cos(a)[:, None] + Y * np.sin(a)[:, None], -X * np.sin(a)[:, None] + Y * np.cos(a)[:, None]; s = (dim * g.uniform(.6, 1.25, n))[:, None]; al = .55
@@ -45,8 +52,8 @@ def fiorito(seme, P, h, r, tri=(1350, 460, 150), pet=(210, 40, 0), forca=.9, cer
     """albero in fiore: tronco, un ramo per ogni cuscino, chioma a nuvole"""
     P = np.asarray(P, 'f8'); g = np.random.default_rng(seme); B = nuvole(P, seme); L = []
     for l in range(3):
-        c = B.copia().semplifica(tri[l] / len(B.t), .12, .35); c.liscia(62); _tinta_chioma(c, luce=.30); Q = [c]
-        if pet[l]: Q.append(petali(c, pet[l], .17, seme + 5))
+        c = _palle(P, B) if l == 2 else _morbida(B.copia().semplifica(tri[l] / len(B.t), (.12, .25)[l], (.35, .20)[l]), B); _tinta_chioma(c, luce=.30); Q = [c]
+        if pet[l]: Q.append(petali(c, pet[l], .085, seme + 5))
         t, cima = fusto(h, r, seme, seg=(9, 6, 4)[l], righe=(8, 4, 2)[l]); Q.append(t)
         for i, (x, y, z, q) in enumerate(P):
             if l == 2 and i > 3: break
@@ -59,7 +66,7 @@ def glicine(seme=4, H=3.55, R=1.75, n=(66, 26, 12), tri=(760, 280, 100)):
     P = [(0, H + .16, 0, 1.02)] + [(R * .60 * math.cos(a), H - .06 + .10 * (i % 2), R * .60 * math.sin(a), .86) for i, a in enumerate(np.linspace(0, 2 * math.pi, 5, endpoint=False) + .4)]; B = nuvole(P, seme, lobi=9, piatto=.16); L = []; g = np.random.default_rng(seme); K = []
     for i in range(max(n)): a = i * 2.39996; q = R * .98 * math.sqrt((i + 1.2) / max(n)); K.append((q * math.cos(a), q * math.sin(a), g.uniform(.75, 1.55) * (.62 + .45 * q / R), g.uniform(.055, .085), g.random() * 6))
     for l in range(3):
-        c = B.copia().semplifica(tri[l] / len(B.t), .12, .35); c.liscia(62); _tinta_chioma(c, luce=.26); Q = [c]; ns = (4, 3, 3)[l]; rg = (4, 2, 1)[l]
+        c = _palle(P, B, 7) if l == 2 else _morbida(B.copia().semplifica(tri[l] / len(B.t), (.12, .25)[l], (.35, .20)[l]), B); _tinta_chioma(c, luce=.26); Q = [c]; ns = (4, 3, 3)[l]; rg = (4, 2, 1)[l]
         for x, z, ln, w, f in K[:n[l]]:
             w = w * (1, 1.6, 2.6)[l]; y0 = H - .10 - .10 * (x * x + z * z) / R ** 2; t = np.linspace(0, 1, rg + 1); a = np.arange(ns + 1) / ns * 2 * math.pi + f; ra = w * np.interp(t, [0, .18, .55, 1], [.55, 1.05, .85, .10]); V = np.stack([x + ra[:, None] * np.cos(a), np.repeat((y0 - ln * t)[:, None], ns + 1, 1), z + ra[:, None] * np.sin(a)], -1); nn = np.tile(np.c_[np.cos(a), np.full(ns + 1, .15), np.sin(a)], (rg + 1, 1)); k = np.arange((rg + 1) * (ns + 1)).reshape(rg + 1, ns + 1); A, B_, C, D = k[:-1, :-1].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel(), k[:-1, 1:].ravel(); m = M(V.reshape(-1, 3), np.r_[np.c_[A, C, B_], np.c_[A, D, C]], nn, np.stack([np.repeat((a / 6.28 * .30)[None], rg + 1, 0) + f, np.repeat((t * ln * .9)[:, None], ns + 1, 1)], -1).reshape(-1, 2)); v = m.p[m.t]; b = np.sum(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]) * m.n[m.t[:, 0]], 1) < 0; m.t[b] = m.t[b][:, ::-1]; tt = np.repeat(t, ns + 1); _scuro(m, .34 + .56 * tt); m.mat(FRONDA).luce(.12 + .46 * tt ** 2); Q.append(m)
         t, cima = fusto(1.75, .25, seme, .34, (9, 6, 4)[l], (8, 4, 2)[l]); Q.append(t)
@@ -69,14 +76,16 @@ def glicine(seme=4, H=3.55, R=1.75, n=(66, 26, 12), tri=(760, 280, 100)):
         Q.append(anello_luce(.60, seg=(22, 12, 7)[l])); m = unisci(Q); sway(m, 1.0, H + .5, .62); m.e[:, 1] = np.where((m.e[:, 0] == FRONDA) & (m.p[:, 1] < H - .2), np.maximum(m.e[:, 1], .5), m.e[:, 1]); L.append(m)
     return _livelli(L)
 def alberello(seme=9):
-    """alberello potato a due palle, con le bacche che brillano"""
-    L = []
+    """bonsai da terrazza: tronco che serpeggia, quattro cuscini piatti sfalsati, lucine sul bordo"""
+    P = np.array([(.62, 1.42, .16, .52), (-.58, 1.86, -.10, .56), (.34, 2.34, -.24, .50), (-.10, 2.80, .10, .62)]); B = nuvole(P * [1, 1, 1, 1], seme, .06, 10, .16, .07); g = np.random.default_rng(seme); L = []; S = curva([(0, -.05, 0), (.16, .50, .06), (.20, 1.05, .10), (-.14, 1.55, -.02), (-.10, 2.05, -.08), (.06, 2.62, .04)], 9)
     for l in range(3):
-        Q = []; sg = (16, 10, 7)[l]
-        for y, r in ((2.42, .74), (1.42, .47)):
-            m = sfera(r, sg, r * .94); q = m.p / r; m.p *= (1 + .045 * np.sin(q[:, 0] * 9 + 1) * np.sin(q[:, 1] * 8) * np.sin(q[:, 2] * 9 + 2))[:, None]; _scuro(m, .16 + .34 * ss(-1, 1, q[:, 1]) + .20 * np.clip(m.n[:, 1], 0, 1)); m.e[:, 0] = ERBA; m.e[:, 2] = .16 * ss(.3, .8, m.c[:, 0]); m.lucido(.08); uvfacce(m, .85); Q.append(m.tr(0, y, 0))
-            for i in range((26, 10, 0)[l] if r > .6 else (12, 5, 0)[l]): a = i * 2.39996 + r; v = 1 - (i + .5) / (26 if r > .6 else 12) * 1.7; c = math.sqrt(max(1 - v * v, 0)); b = gemma(.032).tr(r * 1.0 * c * math.cos(a), y + r * .95 * v, r * 1.0 * c * math.sin(a)); _scuro(b, np.full(len(b.p), 1.)); Q.append(b.mat(PIENO).luce(1.))
-        t = tornio([(.20, -.02), (.12, .10), (.075, .40), (.06, 2.2)], (9, 6, 4)[l], 50).mat(CORTECCIA).col(TRONCO0, TRONCO1, (0, 2)); Q.append(t); Q.append(anello_luce(.42, seg=(18, 12, 8)[l], w=.026)); m = unisci(Q); sway(m, .8, 3.1, .35); L.append(m)
+        c = _palle(P, B, 7) if l == 2 else _morbida(B.copia().semplifica((820, 300)[l] / len(B.t), (.10, .22)[l], (.35, .20)[l]), B, .2); _tinta_chioma(c, .72, .26); Q = [c, tubo(S[::(1, 2, 3)[l]], list(np.interp(np.linspace(0, 1, len(S[::(1, 2, 3)[l]])), [0, .12, .5, 1], [.27, .17, .13, .07])), (8, 6, 4)[l], tappi=False).mat(CORTECCIA).col(TRONCO0, TRONCO1, (0, 2.6))]
+        for i, (x, y, z, r) in enumerate(P[:3]):
+            if l < 2: k = np.argmin(np.abs(S[:, 1] - y + .34)); Q.append(_ramo([S[k], (S[k] + [x, y, z]) / 2 + [0, -.08, 0], (x * .92, y - .04, z)], [.085, .07, .045], (5, 4)[l], (3, 1)[l]))
+        if l < 2:
+            for x, y, z, r in P:
+                for a in np.arange((7, 3)[l]) * 6.2832 / (7, 3)[l] + g.random(): b = gemma(.026).tr(x + r * .98 * math.cos(a), y - .05, z + r * .98 * math.sin(a)); _scuro(b, np.full(len(b.p), 1.)); Q.append(b.mat(PIENO).luce(1.))
+        m = unisci(Q); sway(m, 1., 3.1, .30); L.append(m)
     return _livelli(L, 1.6)
 def cipresso(seme=3, H=5.4, R=.62):
     """cipresso: fuso stretto e scuro, solcato in verticale"""
@@ -93,7 +102,7 @@ def cespuglio(seme=5, P=((0, .34, 0, .62),), tri=(330, 120), ricco=True, bacche=
     """siepe a nuvola bassa"""
     B = nuvole(P, seme, .055, 13, .50, .07); L = []
     for l in range(2):
-        c = B.copia().semplifica(tri[l] / len(B.t), .10, .35); c.liscia(62); _tinta_chioma(c, .62, .22)
+        c = _morbida(B.copia().semplifica(tri[l] / len(B.t), (.10, .24)[l], .35), B, .2); _tinta_chioma(c, .62, .22)
         if not ricco: c.e[:, 0] = ERBA; uvfacce(c, .8)
         Q = [c] + ([petali(c, 46, .10, seme + 3)] if ricco and l == 0 else [])
         if bacche and l == 0:

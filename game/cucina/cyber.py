@@ -93,7 +93,7 @@ def fiorellini(seme=1, col=('#ff9a3c', '#fff4e6'), n=6, h=.26, r=.17):
     return unisci(P).vento(lambda p: .35 * np.clip(p[:, 1] / h, 0, 1.2) ** 1.4)
 def cespo(R=.42, seme=1, c0='#2f7d40', c1='#9edc6e', n=70, dim=.30):
     """cespuglio di foglie larghe, verde naturale"""
-    m = Pi.chioma((R, R * .82, R), (0, R * .55, 0), n, dim, seme, 5, .14, giu=-.4, ricca=False, alza=22); t = m.c[:, :1] * 2; m.c = misto(misto('#1f5a34', c0, .5), c0, np.clip(t[:, 0], 0, 1)) * (t < 1) + misto(c0, c1, np.clip(t[:, 0] - 1, 0, 1)) * (t >= 1); m.s[:] = 0; return m.vento(lambda p: .22 * np.clip(p[:, 1] / R, 0, 1))
+    m = Pi.nuvole([(0, R * .62, 0, R * .92)], seme, R * .18, lobi=9, piatto=.5, k=R * .2); m = m.semplifica(min(1, 330 / len(m.t)), .20, .3); m.liscia(58); y = m.p[:, 1]; t = np.clip(.10 + .55 * ss(0, R * 1.2, y) + .40 * np.clip(m.n[:, 1], -.3, 1), 0, 1); m.c = misto(c0, c1, t); m.s[:] = 0; m.mat(FOGLIA); Pi.uvfacce(m, 1.3); return m.vento(lambda p: .22 * np.clip(p[:, 1] / R, 0, 1))
 def gancio(h=2.2, base=.17, k=None, acc='#ff9a3c', luce='#7deaff'):
     """lampione a gancio: base con l'anello acceso, palo nero, punta ricurva azzurra; il gancio va verso +x"""
     e = h / 2.2; P = [tornio(raccorda([(base * 1.18, 0), (base * 1.18, .05), (base, .09), (base * .98, .15), (base * .5, .19), (.034 * (1 + e) / 2, .27), (.030, h * .5)], .02, 2), 16, 40).col(NERO, NERO1).mat(PIENO).lucido(.45), tornio([(base * 1.02, .085), (base * 1.10, .10), (base * 1.10, .125), (base * 1.0, .14)], 16, 30).col(acc).luce(.70).mat(PIENO)]

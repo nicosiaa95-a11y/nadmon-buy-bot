@@ -88,9 +88,10 @@ if __name__ == '__main__':
     for n, z in (('casa1', 2.19), ('casa2', 2.49), ('casa3', 2.19)): M[n]['d'] = [[0, z, .84, .16]] # gradino davanti alla porta
     M['casa0']['d'] = [[0, 2.28, 1.20, .05], [0, 2.20, .98, .11]]
     M['casa4']['d'] = [[0, 0, 2.58, .16]]
-    for n in ('lampione', 'lampione2', 'paletto', 'panchina', 'staccionata', 'bacheca', 'cartello', 'posta', 'stendardo', 'cassa', 'barile'): M[n] = solidi(ca, n, .12, .9)
+    for n in ('lampione', 'lampione2', 'paletto', 'panchina', 'staccionata', 'bacheca', 'cartello', 'posta', 'stendardo', 'cassa', 'barile', 'vasca', 'fioriera', 'braciere', 'totem1', 'totem2', 'totem3', 'totem4'): M[n] = solidi(ca, n, .12, .9)
     for n in ('guglia1', 'guglia2'): M[n] = solidi(ca, n, 1.5, 4.5, sempl=.12)
     M['arco'] = solidi(ca, 'arco', -1.4, 2.6, sempl=.16, alto=9.2)
+    M['portico'] = dict(c=[[round(7.9 * math.sin(math.radians(a)), 3), round(7.9 * math.cos(math.radians(a)) - 7.9, 3), .36, 0, 4.7] for a in (-24, -8, 8, 24)])
     M['fontana'] = dict(c=[[0, 0, 2.0, 0, .46], [0, 0, .5, 0, 2.1]])
     # pedane: d = dischi [x, z, raggio, altezza]
     c = solidi(ca, 'cupola', .75, 1.6, sempl=.07); c['d'] = [[0, 0, 4.72, .12], [0, 0, 4.45, .42]]; M['cupola'] = c
@@ -104,5 +105,5 @@ if __name__ == '__main__':
     T = {}
     for n in ve[0]:
         if n[:4] in ('albe', 'abet'): p, t = maglia(ve, n); q = p[(p[:, 1] > .25) & (p[:, 1] < .7)]; r = np.hypot(*(q[:, [0, 2]] - 0).T); T[n] = [round(float(np.percentile(r, 40 if n[0] == 'a' and 'abete' not in n else 30)), 2), 3.]
-    T.update(abete1=[.74, 3.], abete2=[.60, 3.], cespuglio1=[.62, .8], cespuglio2=[.74, .9], cristalli1=[.42, 1.5], cristalli2=[.30, .6], cristalli3=[.62, 2.1], sasso1=[.40, .3], sasso3=[.66, .5], fungo2=[.13, .7])
+    T.update(abete1=[.52, 3.], abete2=[.44, 3.], cespuglio1=[.62, .8], cespuglio2=[.74, .9], cristalli1=[.42, 1.5], cristalli2=[.30, .6], cristalli3=[.62, 2.1], sasso1=[.40, .3], sasso3=[.66, .5], fungo2=[.13, .7])
     N, A = rete(); import terra as Te; o = dict(modelli=M, fiume=fiume(leggi('../data/terra.txt')), quote=W.H, tronchi=T, scale=[[round(v, 3) for v in s] for s in Te.SC], nodi=N, archi=A); json.dump(o, open(sys.argv[1], 'w'), separators=(',', ':')); print(T); [print(k, len(v.get('s', [])), 'segmenti', len(v.get('c', [])), 'cerchi', [x[:3] for x in v.get('c', [])][:4]) for k, v in M.items()]
