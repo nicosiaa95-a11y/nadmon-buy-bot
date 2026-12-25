@@ -53,10 +53,10 @@ uniform sampler2D uArte;
 vec3 tinto(vec3 c,vec3 t,float st){ if(st==5.){ float w=smoothstep(.0,.10,min(c.r-c.g,c.g-c.b))*smoothstep(.98,.78,c.g); t=mix(vec3(.5)+(t-.5)*.26,t,w);} return c*t*2.; }
 void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,luc0=luc,ao=vC.a; vec4 t; vec3 g;
 #ifdef RIFL
- if(vW.y<uSpec.y-.01)discard;
+ if(vW.y<uSpec.y+.03)discard;
 #endif
 #ifdef SUOLO
- vec2 q=(vW.xz-uMappa.xy)*uMappa.zw; t=texture(uMat,vec3(vU,st)); g=vC.rgb*t.rgb*2.; float sott=0.,bag=0.; vec3 lume=vec3(0.),alo=vec3(0.);
+ vec2 q=(vW.xz-uMappa.xy)*uMappa.zw; t=texture(uMat,vec3(vU,st)); g=vC.rgb*t.rgb*2.; float sott=0.,bag=0.; vec3 lume=vec3(0.),alo=vec3(0.); vec2 pende=vec2(0.);
  if(st==1.){ // giardini scuri con i puntini che brillano; le strade sono lastre esagonali lucide fra due cordoli chiari, con un filo di luce incassato
   vec4 su=texture(uSuolo,q); vec2 X=vW.xz; float pia=smoothstep(.80,.97,N.y); ao*=mix(1.,su.r,pia); vec3 t2=texture(uMat,vec3(vU.yx*.43+.37,1.)).rgb; vec4 r1=texture(uRumo,X*.043),r2=texture(uRumo,X*.19+.3);
   float fili=(t.g+t2.g-1.)*.9,ds=(su.b-.5)*3.2,fw=length(fwidth(X))*.55+.0015,ty=smoothstep(.35,.65,su.a),s=smoothstep(-fw,fw,ds+fili*.10)*pia,L0=.300;
@@ -66,7 +66,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
   if(s>.001){
    float LW=.032,cur=smoothstep(.245+fw,.245-fw,ds),gola=smoothstep(.235-fw,.250+fw,ds)*smoothstep(.372+fw,.352-fw,ds);
    vec4 h=esa(X/1.06); float e=(.5-esaD(h.xy))*1.06,id=hh(h.zw+3.7),id2=hh(h.zw*1.7+9.1),ju=smoothstep(.017+fw,.017-fw*.5,e)*min(1.,.030/fw),bev=smoothstep(.070,.026,e)*(1.-ju)*min(1.,.05/fw);
-   vec3 p=mix(vec3(.135,.108,.235),vec3(.225,.182,.360),id); p=mix(p,vec3(.300,.205,.480),step(.90,id2)*.8); p*=.90+.24*r2.b; float ve=abs(texture(uRumo,X*.115+id*7.).b-.52); p=mix(p,vec3(.56,.49,.78),smoothstep(.020+fw*.10,.0,ve)*.42*step(.40,id)*(.4+.6*id2)); p+=bev*vec3(.075,.065,.105); p=mix(p,vec3(.045,.032,.095),ju);
+   vec3 p=mix(vec3(.135,.108,.235),vec3(.225,.182,.360),id); p=mix(p,vec3(.300,.205,.480),step(.90,id2)*.8); p*=.90+.24*r2.b; pende=(vec2(id,id2)-.5)*.022; float ve=abs(texture(uRumo,X*.115+id*7.).b-.52); p=mix(p,vec3(.56,.49,.78),smoothstep(.020+fw*.10,.0,ve)*.42*step(.40,id)*(.4+.6*id2)); p+=bev*vec3(.075,.065,.105); p=mix(p,vec3(.045,.032,.095),ju);
    vec3 gh=vec3(.215,.178,.335)*texture(uMat,vec3(X*.27,3.)).rgb*2.; p=mix(p,gh,ty);
    float cs=s01(ds/.245); vec3 cc=vec3(.735,.685,.880)*(.70+.40*smoothstep(.0,.22,cs)*smoothstep(1.06,.80,cs))*(.94+.12*r2.g); p=mix(p,cc,cur); p=mix(p,vec3(.040,.028,.085),gola); g=mix(g,p,s);
    // fughe accese: pochi lati di esagono, come piste di un circuito, e qualche lastra intarsiata
@@ -98,7 +98,11 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
  if(st==9.||st==16.){mor=.55;vel=.55;tra=.55;} else if(st==1.){mor=.35;vel=.5;} else if(st==13.||st==15.||st==8.){mor=.45;vel=.95;} else if(st==10.){vel=.15;}
  luc*=smoothstep(.15,.85,t.a)*.6+.4; vec3 c=illumina(alb,N,V,vW,ao,mor,vel,luc,tra);
 #ifdef SUOLO
- if(bag>.003){ float nv=s01(dot(N,V)),fr=(.075+.80*pow(1.-nv,3.))*bag; vec2 on=(texture(uRumo,vW.xz*.31).rg-.5)*.030; float ry=reflect(-V,N).y; vec3 rc=mix(uBas,mix(uOriz,uZen,smoothstep(.10,.75,ry)),smoothstep(-.02,.24,ry)); if(uBagn.y>.01){ float k=uBagn.y*smoothstep(.35,.12,abs(vW.y-uBagn.x)); if(k>.0){ vec2 p=gl_FragCoord.xy*uPx+on*vec2(.55,1.); vec3 z=lin(texture(uRifl,p).rgb)*.40+lin(texture(uRifl,p+vec2(.0012,.0045)).rgb)*.30+lin(texture(uRifl,p-vec2(.0012,.0045)).rgb)*.30; rc=mix(rc,z,k); } } c=mix(c,rc,s01(fr)); }
+ if(bag>.003){ // lastre bagnate: il riflesso vero quando c'è lo specchio, e per tutti le scie lunghe che i lampioni lasciano sul lucido
+  float nv=s01(dot(N,V)),fr=(.13+.72*pow(1.-nv,2.5))*bag; vec2 on=(texture(uRumo,vW.xz*.31).rg-.5)*.030+pende; vec3 rr=reflect(-V,normalize(N+vec3(on.x,0.,on.y)*1.6)); float ry=rr.y; vec3 rc=mix(uBas,mix(uOriz,uZen,smoothstep(.10,.75,ry)),smoothstep(-.02,.24,ry)),sc=vec3(0.); vec2 dr=rr.xz/max(ry,.09);
+  for(int i=0;i<4;i++){ float h=.35+.95*float(i); vec4 l=texture(uLamp,(vW.xz+dr*h-uMappa.xy)*uMappa.zw); float m=max(l.r,max(l.g,l.b)); sc+=l.rgb*m*m*m*smoothstep(2.6,1.2,abs(vW.y-(l.a*24.-4.)))*(1.-.16*float(i)); }
+  float k=uBagn.y*smoothstep(.35,.12,abs(vW.y-uBagn.x)); if(k>.01){ vec2 p=gl_FragCoord.xy*uPx+on*vec2(.55,1.); vec3 z=lin(texture(uRifl,p).rgb)*.34; for(int i=1;i<4;i++){ vec2 e=vec2(.0008,.0052)*float(i); z+=(lin(texture(uRifl,p+e).rgb)+lin(texture(uRifl,p-e).rgb))*(.17-.035*float(i)); } z*=1.+1.7*max(z.r,max(z.g,z.b)); rc=mix(rc,z,k); }
+  c=mix(c,rc,s01(fr)); c+=sc*uNotte*bag*(.30+.95*pow(1.-nv,2.))*mix(1.,.55,k); }
  c+=alb*alo*(.9+1.3*uNotte)+alo*.05*uNotte;
  if(sott>0.){ vec2 z=vW.xz*.13; float ca=min(texture(uRumo,z+uT*.013).a,texture(uRumo,z*1.21-uT*.011+.4).a); c+=alb*uSoleC*ca*1.1*exp(-sott*.7)*smoothstep(0.,.25,sott); }
 #endif

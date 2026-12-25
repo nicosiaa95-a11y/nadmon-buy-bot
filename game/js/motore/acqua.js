@@ -20,7 +20,7 @@ void main(){ vec3 V=normalize(uCam-vW); float t=uT;
  float giorno=1.-uNotte; vec3 N=normalize(vec3(-g.x*.55,1.,-g.y*.55)); float k=s01(dp/2.6); vec3 lume=uSoleC*.75*(.35+.65*ombra(vW,vec3(0.,1.,0.),1.))+uCie*.95;
  vec3 basso=lin(vec3(.40,.66,.95)),medio=lin(vec3(.32,.36,.88)),fondoC=lin(vec3(.17,.15,.62)); vec3 col=mix(mix(basso,medio,smoothstep(0.,.36,k)),fondoC,smoothstep(.30,1.,k)); col=mix(col,col*vec3(.72,.62,.98),uNotte*.5); vec3 cc=col*lume; float alfa=mix(.42,.93,smoothstep(.0,.55,k));
  float nv=s01(dot(N,V)),f=.10+.90*pow(1.-nv,4.); vec3 R=reflect(-V,N); vec3 cie=volta(s01(R.y*.9)+.05);
- vec3 rif=cie; if(uHaRif>.5){vec4 z=texture(uRifl,gl_FragCoord.xy*uPx+N.xz*vec2(.030,.045)+vec2(0.,.002)); vec3 zz=lin(z.rgb); rif=mix(cie,zz,z.a);} cc=mix(cc,rif,s01(f*.80+.13)); alfa=max(alfa,s01(f*.9+.1));
+ vec3 rif=cie; if(uHaRif>.01){vec4 z=texture(uRifl,gl_FragCoord.xy*uPx+N.xz*vec2(.030,.045)+vec2(0.,.002)); vec3 zz=lin(z.rgb); rif=mix(cie,zz,z.a*uHaRif);} cc=mix(cc,rif,s01(f*.80+.13)); alfa=max(alfa,s01(f*.9+.1));
  // schiuma: riva che respira, seconda riga più lontana, corrente
  float n=a.b*.6+b.b*.4;
 #ifdef LAGO
@@ -76,7 +76,7 @@ void torri(inout vec3 c,inout float al,float A,float el,float n,float hm,float s
  if(rt>.40){ float co=smoothstep(px*1.6,0.,abs(el-h))*step(X,w)+smoothstep(e*1.6,0.,abs(X-w))*step(el,h)*step(.80,rt); vec3 nc=r2<.5?vec3(1.,.22,.85):vec3(.18,.80,1.); c+=nc*co*q*fz*.75; al=max(al,co*q*fz*.55); }
  if(r3>.50){ float h3=h2+h*(.25+.30*r2),b=smoothstep(.0030,.0,length(vec2(f*6.2832/n,el-h3)))*(.5+.5*sin(uT*1.7+k)); c+=vec3(1.,.20,.28)*b*fz; al=max(al,b*.7*fz); }
 }
-void main(){ vec3 d=normalize(vD); float el=asin(clamp(d.y,-1.,1.))-uOriE; float az=atan(d.x,-d.z),A=az*.15915494; vec3 c=volta(el*1.05); float al=0.,px=length(fwidth(d))*.72+.0002;
+void main(){ vec3 d=normalize(vD); float el=asin(clamp(d.y,-1.,1.))-uOriE; if(uSpec.x>.5)el=-el; float az=atan(d.x,-d.z),A=az*.15915494; vec3 c=volta(el*1.05); float al=0.,px=length(fwidth(d))*.72+.0002;
  // nebulosa: veli viola e rosa, più vivi di notte
  float n1=texture(uRumo,vec2(A*2.+.13,el*.31+.2)).b,n2=texture(uRumo,vec2(A*5.-uT*.0005,el*.83+.6)).b,n3=texture(uRumo,vec2(A*11.+.4,el*1.7)).b; float ne=smoothstep(.46,.86,n1*.62+n2*.38)*smoothstep(.10,.55,el); c+=mix(vec3(.10,.03,.30),vec3(.34,.05,.26),smoothstep(.35,.7,n2))*ne*(.35+.9*uNotte)*(.7+.6*n3);
  // stelle: fitte e minute, qualcuna più grande
@@ -97,9 +97,9 @@ void main(){ vec3 d=normalize(vD); float el=asin(clamp(d.y,-1.,1.))-uOriE; float
  for(int i=0;i<3;i++){ float I=float(i),y=.055+.034*I,v=mod(I,2.)*2.-1.,x=A*46.+uT*v*(.16+.05*I)+I*7.,k=mod(floor(x),46.),f=(fract(x)-.5)*.1366; if(h21(vec2(k,I+61.))>.52){ float yy=y+.010*(h21(vec2(k,I+71.))-.5); float ra=max(.0017,px*1.1),g=smoothstep(ra,0.,length(vec2(f,el-yy))),co=smoothstep(ra*.8,0.,abs(el-yy))*smoothstep(.030,0.,abs(f+v*.030))*step(0.,-f*v-.0)*.35; vec3 lc=v>0.?vec3(1.,.30,.35):vec3(.85,.92,1.); c+=lc*(g+co)*(.35+.65*uNotte); al=max(al,g*.8*uNotte); } }
  // foschia luminosa ai piedi della città
  c=mix(c,mix(uBas,uOriz,.30)*1.04,exp(-max(el,0.)*26.)*.70); if(el<0.){ c=mix(uBas,uOriz,.30)*1.04; al=0.; }
- o=vec4(gam(min(c,vec3(1.2))),al); }`;
+ o=vec4(gam(min(c,vec3(1.2))),max(al,step(.5,uSpec.x))); }`;
 export function creaCielo() {
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 3); const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: V_CIELO, fragmentShader: F_CIELO, uniforms: { ...U, ...UA }, depthWrite: false, depthTest: true }); const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50; o.userData.rif = false; o.matrixAutoUpdate = false; return o;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 3); const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: V_CIELO, fragmentShader: F_CIELO, uniforms: { ...U, ...UA }, depthWrite: false, depthTest: true, side: T.DoubleSide }); const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50; o.userData.rif = false; o.matrixAutoUpdate = false; return o;
 }
 /** l'orizzonte del mondo curvo sta sotto quello vero: il cielo scende con lui */
 export function orizzonte(cam) {

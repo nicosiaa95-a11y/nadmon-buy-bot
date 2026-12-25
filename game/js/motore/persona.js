@@ -117,7 +117,7 @@ void main(){ if(uSfu>0.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(
  c+=spe;
  if(pel){ float nv=s01(dot(N,V)); c+=alb*vec3(1.,.42,.26)*pow(1.-nv,2.6)*.14*(uCie+uSoleC*.3)*ao; c+=alb*vec3(1.,.66,.50)*(.15*uSoleC+.34*uCie)*s01(.66-N.y*.75)*ao; } // sangue sotto la pelle, sui bordi
  if(st==10.||fi==3){ vec3 rf=reflect(-V,N); c=mix(c,alb*mix(uTer*1.1,uCie*2.1+uSoleC*.35*pow(s01(dot(rf,uSole)),6.),smoothstep(-.25,.65,rf.y)),.55); }
- float acc=luce*(.42+.58*uNotte); acc=max(acc,vero*max(.30*uNotte,uPu.w)); c=mix(c,alb*(1.30+.45*uNotte),s01(acc)); c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(luce*(.42+.58*uNotte)+vero*max(.18*uNotte,uPu.w*.6))*.9); }`;
+ float acc=luce*(.42+.58*uNotte); acc=max(acc,vero*max(.30*uNotte,uPu.w)); c=mix(c,alb*(1.30+.45*uNotte),s01(acc)); c=nebbia(c,vW); o=vec4(gam(tono(c)),max(s01(luce*(.42+.58*uNotte)+vero*max(.18*uNotte,uPu.w*.6))*.9,step(.5,uSpec.x))); }`;
 
 const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ap = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), O = OSSI, C3 = c => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255], V4 = (c, w) => { const a = C3(c); return new T.Vector4(a[0], a[1], a[2], w); };
 /** cursore 0..100 → misura, con 50 = 1 */

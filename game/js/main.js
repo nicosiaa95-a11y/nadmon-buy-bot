@@ -1,5 +1,6 @@
 // Avvio: carica il villaggio, mostra il titolo, poi tiene il ritmo dei fotogrammi.
 import { Villaggio } from './gioco/scena.js';
+import { ALTO } from './gioco/occhio.js';
 import { chi, investi } from './rete/chi.js';
 import { apriArchivio } from './rete/archivio.js';
 import { CAPO } from './data/aspetto.js';
@@ -114,7 +115,7 @@ async function lascia() { if (cambiando || !await ui.ask('Tornare al titolo?', '
 /** firmato: un saluto e si comincia, davanti alla propria casa */
 function inizia() {
   ui.cine = {}; ui.closeAll(); ui.sync(); V.occ.scarto = [0, 0]; V.pl.g.fai('saluta', 1.6); setTimeout(() => {
-    const s = G.s, g = regia.gradi() * RAD, o = V.occ; s.nato = Date.now(); if (G.admin) s.capo = 1; s.sfas = s.sf0 = oraDi(oraN); regia = null; o.gira(null); o.giro = g; o.alto = 33 * RAD; o.dist = 9.6; o.subito({ x: V.pl.p.x, y: V.pl.y, z: V.pl.p.z }); G.scena = 'mondo'; ui.cine = null; ui.sync(); ui.suggerimenti(true); setTimeout(() => ui.suggerimenti(false), 42000); save(true); emit('gemme'); emit('inizio'); ui.banner(MODELLI[s.casa.mod].n, 'Da oggi abiti qui, ' + s.nome); G.casine?.via(); G.casine = null;
+    const s = G.s, g = regia.gradi() * RAD, o = V.occ; s.nato = Date.now(); if (G.admin) s.capo = 1; s.sfas = s.sf0 = oraDi(oraN); regia = null; o.gira(null); o.giro = g; o.alto = ALTO; o.dist = 9.6; o.subito({ x: V.pl.p.x, y: V.pl.y, z: V.pl.p.z }); G.scena = 'mondo'; ui.cine = null; ui.sync(); ui.suggerimenti(true); setTimeout(() => ui.suggerimenti(false), 42000); save(true); emit('gemme'); emit('inizio'); ui.banner(MODELLI[s.casa.mod].n, 'Da oggi abiti qui, ' + s.nome); G.casine?.via(); G.casine = null;
   }, 1500);
 }
 
