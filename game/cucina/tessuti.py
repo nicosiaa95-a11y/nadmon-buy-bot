@@ -106,11 +106,12 @@ def sabbia():
 def pelo():
     r = np.random.default_rng(12); m = 15000; A = pennella(.5 + .02 * std(fbm(5, 93, 3)), r.integers(0, S, m).astype('f8'), r.integers(0, S, m).astype('f8'), math.pi / 2 + r.normal(0, .35, m), 7 + 6 * r.random(m), 1.2 + 1.2 * r.random(m), .5 + r.normal(0, .05, m), np.full(m, .5)); return tinta(A), np.clip(A, 0, 1)
 def fronda():
-    """una foglia sola: base in alto (v=0), punta in basso; scura dove sta sotto quella di sopra, nervature e bordo chiari"""
-    from scipy.interpolate import PchipInterpolator as Pc
-    Y, X = (np.mgrid[0:S, 0:S] + .5) / S; x = np.abs(X - .5) * 2; v = Y; h = np.clip(Pc([0, .05, .20, .38, .60, .80, .93, 1], [.02, .46, .84, .98, .90, .60, .26, .0])(v), .012, 1); d = (h - x) * .5; sm_ = lambda a, b, q: sm(a, b, q)
-    a = .5 + .20 * (sm_(0, .80, v) - .60) + .060 * np.exp(-(d / .030) ** 2) - .025 * np.exp(-((d - .075) / .035) ** 2); a += (.085 * np.exp(-(x / .034) ** 2) - .035 * np.exp(-((x - .085) / .045) ** 2)) * sm_(1., .75, v); q = ((v - .42 * x) * 6.6 + .15) % 1; lon = np.minimum(q, 1 - q); f = sm_(.03, .14, x) * sm_(1.0, .72, x / h) * sm_(.98, .80, v)
-    a += f * (.040 * np.exp(-(lon / .075) ** 2) + .030 * (np.sin(q * math.pi) - .6)); a += .010 * std(fbm(7, 96, 3)); return tinta(a, .05), np.clip(.5 + (a - .5) * 1.6, 0, 1)
+    """fioritura fitta: corolle a cinque petali una sull'altra, bordi chiari e vuoti scuri"""
+    m = 230; P = rilassa(m, 4, 33); r = np.random.default_rng(33); A = .27 + .02 * std(fbm(9, 96, 3)); H = np.zeros((S, S))
+    for k in r.permutation(m):
+        R = .047 * (.78 + .50 * r.random()) * S; n = int(R * 1.5); cx, cy = P[k] * S; ix, iy = int(cx), int(cy); g = np.arange(-n, n + 1); xx = (ix + g) % S; yy = (iy + g) % S; dx = (ix + g + .5 - cx)[None]; dy = (iy + g + .5 - cy)[:, None]; rr = np.hypot(dx, dy) / R; th = np.arctan2(dy, dx) + r.random() * 6.28; q = np.abs(np.cos(2.5 * th)); bo = .46 + .54 * q ** .6; d = rr / bo; q0 = A[np.ix_(yy, xx)]
+        q0 = q0 * (1 - .34 * sm(1.42, .92, d)); v = .36 + .36 * np.clip(rr, 0, 1) ** .8 + .07 * (q - .5) - .05 * np.cos(5 * th) * rr; v = v + .30 * np.exp(-(rr / .15) ** 2) - .10 * np.exp(-((rr - .27) / .09) ** 2) + r.normal(0, .035); c = sm(1.04, .94, d); A[np.ix_(yy, xx)] = q0 * (1 - c) + v * c; H[np.ix_(yy, xx)] = H[np.ix_(yy, xx)] * (1 - c) + (.45 + .5 * rr) * c
+    a = .5 + (A - A.mean()) * 1.05; return tinta(blur(a, .5), .05), np.clip(H, 0, 1)
 def carta(): a = .5 + .012 * std(fbm(6, 94, 4)); return tinta(a), np.clip(a, 0, 1)
 def lana():
     Y, X = np.mgrid[0:S, 0:S] / S; k = 22; u = (X * k) % 1; v = (Y * k * 1.3 + np.abs(u - .5) * 1.1) % 1; h = np.sin(np.clip(v, 0, 1) * math.pi) ** .6 * np.sin(u * math.pi * 2) ** 2; a = .44 + .14 * h + .015 * std(rum(200, 95)); return tinta(a), h

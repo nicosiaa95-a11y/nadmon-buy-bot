@@ -1,12 +1,14 @@
-# Il terreno del Rift: prati a terrazze con orlo d'erba, pareti a pilastri, spiaggia, letto del fiume, scale.
+# Il terreno del Rift: terrazze di pietra scura con il bordo luminoso, mura a lesene, giardini, spiaggia, letto del fiume, scale.
 from forme import *
 import pianta as W, shapely, sys, time
 from shapely.geometry import Polygon, Point, box
 from shapely.geometry.polygon import orient
 import bpy
 from mathutils.geometry import delaunay_2d_cdt
-PRATO = {1: '#5ab982', 2: '#52b281', 3: '#4aa984', 4: '#459f8a', 5: '#5a93a4'}; H = W.H
-ROC = ('#7362b8', '#9384d6', '#c6b8f4')
+PRATO = {1: '#2f7f86', 2: '#2f7788', 3: '#33708c', 4: '#386990', 5: '#352c5e'}; H = W.H
+# striscia luminosa di ogni terrazza: (colore, colore che si alterna lungo il bordo)
+LED = {1: ('#2fd0ff', '#7a5cff'), 2: ('#8a4dff', '#35d6ff'), 3: ('#ff4fd0', '#8a4dff'), 4: ('#ffb04a', '#ff4fd0'), 5: ('#8a4dff', '#ff4fd0')}
+PIETRA = ('#b9aedd', '#d9d0f0'); MURO = ('#2b2350', '#40356e'); LESENA = ('#8e83bd', '#c9c0ea')
 L, SC, CAN, LAGO = W.livelli(); QUADRO = box(-W.E, -W.E, W.E, W.E); VUOTO = LAGO.union(CAN).difference(L[1]); _L1 = L[1]; _P = {k: shapely.prepare(v) or v for k, v in L.items()}
 RIVA = shapely.union_all([g for g in getattr(L[1], 'geoms', [L[1]])]).boundary; shapely.prepare(RIVA); shapely.prepare(CAN); shapely.prepare(LAGO)
 FOCE = np.array([-8.6, -3.4])
@@ -35,28 +37,69 @@ def fascia(righe, chiuso=True, taglia=None):
     for i in range(k - 1): a, b = i * n, (i + 1) * n; T += [np.c_[a + q, b + q, b + r], np.c_[a + q, b + r, a + r]]
     return P, np.concatenate(T)
 rng = np.random.default_rng(11)
-def orlo(R, N, s, h, col, ok, corto=False):
-    """bordo del prato che curva giù, con la frangia di fili"""
-    n = len(R); g = lambda o, y: np.c_[R[:, 0] + N[:, 0] * o, np.full(n, h + y), R[:, 1] + N[:, 1] * o]; k = .55 if corto else 1.; w = .05 * np.sin(s * 2.1) + .04 * np.sin(s * 5.3 + 1); prof = [(-.50, 0, (0, 1)), (-.24, -.012, (.10, 1)), (-.03, -.07 * k, (.45, .9)), (.09, -.18 * k, (.85, .5)), (.10, -.30 * k, (1, .0)), (-.06, -.31 * k, (.2, -1))]; rows = [g(o + (w if i > 1 else 0), y) for i, (o, y, _) in enumerate(prof)]; P, T = fascia(rows, True, ok); nn = np.concatenate([norm(np.c_[N[:, 0] * a, np.full(n, b), N[:, 1] * a]) for _, _, (a, b) in prof]); v = np.concatenate([np.full(n, -o * 1. - y) for o, y, _ in prof]); m = M(P, T, nn, np.c_[np.tile(s, len(prof)) * .25, v * .25]); m.orienta(); m.mat(ERBA); m.vento(0); c = hx(col); m.c = np.concatenate([np.tile(np.clip(c * f, 0, 1), (n, 1)) for f in (1, 1, 1.05, .98, .74, .5)]); m.a = np.concatenate([np.full(n, a) for a in (1, 1, 1, .95, .8, .45)])
-    # frangia: triangolini curvi appesi
-    l = s[-1] + (s[1] - s[0]); k2 = int(l / (.20 if not corto else .24)); t = (np.arange(k2) + rng.random(k2) * .5) / k2 * l; i = np.floor(t / (s[1] - s[0])).astype(int) % n; f = t / (s[1] - s[0]) - np.floor(t / (s[1] - s[0])); j = (i + 1) % n; keep = ok[i]; i, j, f = i[keep], j[keep], f[keep][:, None]; b = R[i] * (1 - f) + R[j] * f; nb = norm(N[i] * (1 - f) + N[j] * f); tb = np.c_[-nb[:, 1], nb[:, 0]]; q = len(b); ln = (.17 + .24 * rng.random(q) ** 1.5) * (.6 if corto else 1); wd = .13 + .06 * rng.random(q); of = .115 + .03 * rng.random(q); inc = rng.normal(0, .05, q); y0 = h - .17 * k
-    f3 = lambda xy, y: np.c_[xy[:, 0], y, xy[:, 1]]; p0 = f3(b + nb * of[:, None] - tb * wd[:, None], np.full(q, y0)); p1 = f3(b + nb * of[:, None] + tb * wd[:, None], np.full(q, y0)); p2 = f3(b + nb * (of + .035)[:, None] + tb * inc[:, None], y0 - ln); P = np.concatenate([p0, p1, p2]); a = np.arange(q); T = np.c_[a, a + q, a + 2 * q]; d = np.sum(np.cross(p1 - p0, p2 - p0) * f3(nb, np.zeros(q)), 1) < 0; T[d] = T[d][:, ::-1]; nn = norm(f3(nb, np.full(q, .55))); fr = M(P, T, np.tile(nn, (3, 1)), np.tile(np.c_[t[keep] * .25, np.zeros(q)], (3, 1))); fr.mat(ERBA); tone = 1 + rng.normal(0, .05, q)[:, None]; fr.c = np.clip(np.concatenate([np.tile(c, (q, 1)) * tone * .97, np.tile(c, (q, 1)) * tone * .97, np.clip(c * 1.16 + .03, 0, 1) * tone]), 0, 1); fr.u[:, 1] += np.r_[np.zeros(2 * q), ln] * .25
-    return [m, fr]
-def parete(R0, h, base, ok_f, seme):
-    """massi affiancati a facce larghe: alcuni hanno un gradone più basso che sporge, gli spigoli sono tondi"""
-    r = np.random.default_rng(seme); n0 = len(R0); q = np.r_[R0, R0[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; tot = l[-1]; w = []
-    while sum(w) < tot: w.append(r.uniform(1.0, 2.7))
-    w = np.array(w) * tot / sum(w); e = np.r_[0, np.cumsum(w)]; k = len(w); S = []; O = []; Q = []; off = r.uniform(-.10, .26, k); inc = r.normal(0, .09, k); tone = r.normal(0, 1, k); K5 = (-.07, .55, 1., 1., .55)
+UVV = .012 # segna le superfici che usano le proprie coordinate di texture invece di quelle del terreno
+def neon(m, c, f=1.): m.mat(PIENO); m.luce(f); m.lucido(0); m.vento(0); return m.col(c) if c is not None else m
+def tinte(a, b, X): t = .5 + .5 * np.sin(X[:, 0] * .115 + 1.7 * np.sin(X[:, 1] * .06)) * np.cos(X[:, 1] * .093 + .8); return misto(a, b, ss(.25, .75, t))
+def orlo(R, N, s, h, k, ok, corto=False):
+    """bordo della terrazza: una fascia di pietra chiara dal dorso tondo, con la striscia luminosa incassata nel fianco"""
+    n = len(R); g = lambda o, y: np.c_[R[:, 0] + N[:, 0] * o, np.full(n, h + y), R[:, 1] + N[:, 1] * o]; f = .72 if corto else 1.
+    prof = [(-.50, .0), (-.465, .042), (.05, .042), (.125, .015), (.165, -.055), (.165, -.135 * f)], [(.165, -.225 * f), (.160, -.36 * f), (.115, -.415 * f), (-.12, -.43 * f)]; L = []
+    for i, p in enumerate(prof):
+        P, T = fascia([g(o, y) for o, y in p], True, ok); d = np.gradient(np.array(p), axis=0); nr = norm(np.c_[-d[:, 1], d[:, 0]]); nn = np.concatenate([norm(np.c_[N[:, 0] * a, np.full(n, b), N[:, 1] * a]) for a, b in nr]); v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(p), axis=0), axis=1))]
+        m = M(P, T, nn, np.c_[np.tile(s, len(p)), np.repeat(v, n)]); m.orienta(); m.col(PIETRA[1] if i == 0 else PIETRA[0]); m.mat(INTONACO).vento(UVV).lucido(.30); m.a = np.repeat([.80, .95, 1, 1, .95, .85] if i == 0 else [.8, .8, .62, .4], n); L.append(m)
+    q = [(.165, -.135 * f), (.140, -.150 * f), (.140, -.210 * f), (.165, -.225 * f)]; P, T = fascia([g(o, y) for o, y in q], True, ok); m = M(P, T, np.tile(np.c_[N[:, 0], np.zeros(n), N[:, 1]], (4, 1)), np.zeros((4 * n, 2))); m.orienta(); m.c = np.tile(tinte(*LED[k], R), (4, 1)); L.append(neon(m, None)); return L
+def _telaio(P, n): t = np.array([n[1], 0, -n[0]]); return np.array([P[0], 0, P[1]]), t, np.array([n[0], 0, n[1]])
+def pannello(P, n, w, y0, y1, off, sag=0, seg=1, arco_=False):
+    """lastrina verticale sul muro, larga w fra y0 e y1 (con la cima ad arco), staccata di off"""
+    o, t, d = _telaio(P, n); q = [(-w / 2, y0), (w / 2, y0), (w / 2, y1), (-w / 2, y1)] if not arco_ else [(-w / 2, y0), (w / 2, y0)] + [(w / 2 * math.cos(a), y1 - w / 2 + w / 2 * math.sin(a)) for a in np.linspace(0, math.pi, 7)]; V = np.array([o + t * x + np.array([0, y, 0]) + d * off for x, y in q]); T = [[0, i, i + 1] for i in range(1, len(q) - 1)]; m = M(V, T, np.tile(d, (len(q), 1)), np.array(q)); return m.orienta()
+def cornicetta(P, n, w, y0, y1, off, sp=.05, pr=.05):
+    """cornice ad arco attorno a una nicchia"""
+    o, t, d = _telaio(P, n); q = [(-w / 2, y0)] + [(-w / 2 * math.cos(a), y1 - w / 2 + w / 2 * math.sin(a)) for a in np.linspace(0, math.pi, 7)] + [(w / 2, y0)]; return tubo(np.array([o + t * x + np.array([0, y, 0]) + d * (off + pr * .4) for x, y in q]), sp, 5, tappi=False)
+def edera(P, n, y, l, r):
+    """un tralcio che scende dal bordo: foglioline a due falde"""
+    o, t, d = _telaio(P, n); V = []; T = []; NN = []; C = []; k = int(l / .085); x = 0.; c0, c1 = hx('#2c7a6e'), hx('#7fe0b4')
     for i in range(k):
-        b = min(.34, w[i] * .24); S += [e[i], e[i] + b * .32, e[i] + b, e[i + 1] - b, e[i + 1] - b * .32]; O += [-.10, off[i] * .55 - .04, off[i] - inc[i] * .5, off[i] + inc[i] * .5, off[i] * .55 - .04]; Q += [i] * 5
-    S = np.array(S); O = np.array(O); Q = np.array(Q); X = np.c_[np.interp(S, l, q[:, 0]), np.interp(S, l, q[:, 1])]; N = normali2(X); N = norm(N + .6 * (np.roll(N, 2, 0) + np.roll(N, -2, 0)) + .4 * (np.roll(N, 4, 0) + np.roll(N, -4, 0))); bh = base(X + N * .75); bh = np.minimum(bh, h - .3); n = len(X); alt = h - .22 - bh; A = alt.max(); fas = int(np.clip(round(A / 2.6), 1, 5)); rows = []; cc = []; un = []; V = [np.zeros(k)]; D = [np.zeros(k)]; acc = np.zeros(k)
-    for f in range(fas): # in ogni fascia un eventuale gradone
-        g = r.random(k) < .62; v = (f + r.uniform(.25, .78, k)) / fas; e2 = np.where(g, r.uniform(.10, .30, k), .02); V += [v - .035 / fas, v + .035 / fas]; D += [acc + .0, acc + e2]; acc = acc + e2 * .8
-        if f < fas - 1: V.append(np.full(k, (f + 1) / fas) + r.uniform(-.06, .06, k) / fas); D.append(acc.copy())
-    V.append(np.ones(k)); D.append(acc + .06); tz = np.where(np.arange(n) % 5 == 0, .35, 1.)
-    for j, (v, d) in enumerate(zip(V, D)):
-        vv = v[Q]; y = h - .22 - alt * vv - (.14 if j == len(V) - 1 else 0); o = O * (.45 if j == 0 else 1) + d[Q] * tz * np.minimum(alt / 2.2, 1) - (.05 if j == 0 else 0); rows.append(np.c_[X[:, 0] + N[:, 0] * o, y, X[:, 1] + N[:, 1] * o]); t = 1 - vv; c = misto(ROC[0], ROC[1], ss(0, .5, t)); c = c * (1 - ss(.45, 1., t))[:, None] + hx(ROC[2]) * ss(.45, 1., t)[:, None]; c = c * (1 + .040 * tone[Q] + r.normal(0, .018, k)[Q])[:, None] * np.where(np.arange(n) % 5 == 0, .90, 1.)[:, None]; cc.append(c); un.append(np.c_[S / 2.8, y / 2.8])
-    ok = ok_f(X) if ok_f else np.ones(n, bool); P, T = fascia(rows, True, ok); m = M(P, T, np.tile(np.c_[N[:, 0], np.zeros(n), N[:, 1]], (len(V), 1)), np.concatenate(un)); m.c = np.clip(np.concatenate(cc), 0, 1); m.orienta(); m.liscia(46); up = np.clip(m.n[:, 1], 0, 1)[:, None]; m.c = np.clip(m.c * (1 + .16 * up) + .03 * up, 0, 1); m.mat(ROCCIA); m.lucido(.08); return m
+        x += r.normal(0, .022); yy = y - i * .085; a = r.uniform(-.9, .9); z = .075 + .045 * r.random() * (1 - .5 * i / k); q = o + t * (x + .05 * math.sin(i * 2.4)) + np.array([0, yy, 0]) + d * (.20 + .03 * r.random()); u = norm(t * math.cos(a) + np.array([0, math.sin(a) - .35, 0])); w = norm(np.cross(d, u)); b = len(V); V += [q, q + u * z + w * z * .55 + d * .02, q + u * z * 1.9 - d * .01, q + u * z - w * z * .55 + d * .02]; T += [[b, b + 1, b + 2], [b, b + 2, b + 3]]; nn = norm(d + np.array([0, .5, 0])); NN += [nn] * 4; f = r.random(); C += [c0 * (1 - f) + c1 * f * .8 + c0 * .2 * f] * 4
+    if not V: return None
+    m = M(np.array(V), T, np.array(NN), np.zeros((len(V), 2))); m.c = np.clip(np.array(C), 0, 1); m.mat(PIENO); return m.doppia()
+def parete(R0, h, base, ok_f, seme, k=2):
+    """muro di sostegno a campate: zoccolo, specchiature scure fra lesene chiare, architrave; il giro più alto è un muro di città con finestre"""
+    r = np.random.default_rng(seme); q = np.r_[R0, R0[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; tot = l[-1]; nb = max(3, int(round(tot / 3.1))); La = tot / nb; e = np.arange(nb) * La; m_ = max(2, int(math.ceil((La - .48) / .95))); S = []; Tp = []; Q = []
+    for i in range(nb): S += [e[i], e[i] + .025, e[i] + .435, e[i] + .46] + [e[i] + .46 + (La - .46) * j / m_ for j in range(1, m_)]; Tp += [0, 1, 1, 0] + [0] * (m_ - 1); Q += [i] * (3 + m_)
+    S = np.array(S); Tp = np.array(Tp, bool); Q = np.array(Q); N0 = normali2(R0); N0 = norm(N0 + .5 * (np.roll(N0, 1, 0) + np.roll(N0, -1, 0))); f2 = lambda s_, A: np.c_[np.interp(s_, l, np.r_[A[:, 0], A[:1, 0]]), np.interp(s_, l, np.r_[A[:, 1], A[:1, 1]])]; X = f2(S, R0); N = norm(f2(S, N0)); n = len(S)
+    bh = base(X + N * .75); bh = np.minimum(bh, h - .3); bb = np.full(nb, 9e9); np.minimum.at(bb, Q, bh); bh = bb[Q]; top = h - .36; Ht = top - bh; a = np.minimum(.24, Ht * .28); b = np.minimum(.36, Ht * .28); tono = 1 + r.normal(0, .035, nb)[Q]
+    righe = [(top + .02 + 0 * bh, -.07, .05, 1), (top - a + .04, -.07, .08, 1), (top - a, -.17, .025, 0)]
+    alto = Ht.max() > 4
+    if alto: y = bh + Ht * .50; righe += [(y + .17, -.17, .025, 0), (y + .12, .02, .10, 1), (y - .12, .02, .10, 1), (y - .17, -.17, .025, 0)]
+    righe += [(bh + b, -.17, .025, 0), (bh + b - .05, .03, .10, 1), (bh - .22, .04, .11, 1)]
+    rows = []; cc = []; un = []; ao_ = []
+    for y, op, ol, fa in righe: o = np.where(Tp, ol, op); rows.append(np.c_[X[:, 0] + N[:, 0] * o, y, X[:, 1] + N[:, 1] * o]); t = ss(0, 1, (y - bh) / np.maximum(Ht, .3)); c = misto(MURO[0], MURO[1], t); cl = misto(LESENA[0], LESENA[1], t); c = np.where((Tp | (fa == 1))[:, None], cl * (.72 if fa and not alto else .80) if False else cl, c); c = np.where((~Tp & (fa == 1))[:, None], cl * .62, c); cc.append(np.clip(c * tono[:, None], 0, 1)); un.append(np.c_[S / 2.4, y / 2.4])
+    ok = ok_f(X) if ok_f else np.ones(n, bool); P, T = fascia(rows, True, ok); m = M(P, T, np.tile(np.c_[N[:, 0], np.zeros(n), N[:, 1]], (len(righe), 1)), np.concatenate(un)); m.c = np.concatenate(cc); m.orienta(); m.liscia(30); m.mat(INTONACO).vento(UVV).lucido(.34); G = [m]
+    # ornamenti di ogni campata
+    sc = e + .46 + (La - .46) / 2; Xc = f2(sc, R0); Nc = norm(f2(sc, N0)); oc = ok_f(Xc) if ok_f else np.ones(nb, bool); col = LED[k]
+    for i in range(nb):
+        if not oc[i]: continue
+        Hb = top - bb[i]; g = r.random(); P, nn = Xc[i], Nc[i]; y0, y1 = bb[i] + .52, top - .44
+        if alto and Hb > 4: # finestre su due ordini, in parte accese
+            for j, (ya, yb) in enumerate(((bb[i] + .75, bb[i] + Hb * .5 - .45), (bb[i] + Hb * .5 + .40, top - .5))):
+                for x in (-.72, 0, .72):
+                    if abs(x) > (La - .9) / 2: continue
+                    t = np.array([nn[1], -nn[0]]); Pq = P + t * x; acc = r.random() < .46; w = pannello(Pq, nn, .44, ya, yb, -.135, arco_=j == 0)
+                    if acc: w.col(['#ffbe6a', '#ffbe6a', '#9fc0ff', '#ff8fdc'][r.integers(4)]).mat(PIENO).luce(.98).lucido(.8)
+                    else: w.col('#1a1438').mat(PIENO).lucido(.95)
+                    G.append(w)
+            continue
+        if Hb < 1.2: continue
+        if g < .22: # nicchia ad arco con la luce calda
+            G.append(pannello(P, nn, .62, y0, min(y1, y0 + 1.15), -.155, arco_=True).col('#ffb255').mat(PIENO).luce(.98).lucido(.8)); G.append(cornicetta(P, nn, .66, y0 - .02, min(y1, y0 + 1.15) + .03, -.15).col(LESENA[1]).mat(INTONACO).vento(UVV).lucido(.3))
+        elif g < .50: # tagli di luce verticali
+            t = np.array([nn[1], -nn[0]]); 
+            for x in ((0,) if g < .36 else (-.42, .42)): G.append(neon(pannello(P + t * x, nn, .055, y0 + .05, y1 - .02, -.150), col[int(x > 0)]))
+        elif g < .72: # losanga di bronzo in rilievo
+            yc = (y0 + y1) / 2; o, t, d = _telaio(P, nn); z = min(.42, (y1 - y0) * .42); G.append(tubo(np.array([o + t * x + np.array([0, yc + y, 0]) - d * .14 for x, y in ((0, z), (z * .8, 0), (0, -z), (-z * .8, 0))]), .028, 5, chiuso=True).col('#c99a5a').mat(METALLO).vento(UVV).lucido(.5)); G.append(neon(pannello(P, nn, .13, yc - .065, yc + .065, -.145), col[1]))
+        if r.random() < .34:
+            for _ in range(r.integers(2, 5)): x = r.uniform(-.44, .44) * (La - .3); t = np.array([nn[1], -nn[0]]); G.append(edera(P + t * x, nn, h - .30 + .25 * r.random(), min(Hb * .75, r.uniform(.45, 1.5)), r))
+    return unisci(G)
 def dentro_quadro(R): return (np.abs(R[:, 0]) < W.E - .05) & (np.abs(R[:, 1]) < W.E - .05)
 def scale_libere(R, k, mar=.0):
     """niente frangia sotto le scale"""
@@ -81,13 +124,16 @@ def prato(P, k, sotto=None):
     return unisci(out)
 def sabbia():
     st = 1.35; a = np.arange(-W.E, W.E + st, st); X, Z = np.meshgrid(a, a, indexing='ij'); n = len(a); v = VUOTO.buffer(1.1); c = (X[:-1, :-1] + st / 2, Z[:-1, :-1] + st / 2); near = shapely.contains_xy(v.buffer(st * .7), *c); g = np.arange(n * n).reshape(n, n); A, B, C, D = g[:-1, :-1][near], g[1:, :-1][near], g[1:, 1:][near], g[:-1, 1:][near]; x, z = X.ravel(), Z.ravel(); h = letto(x, z); e = .3; nn = norm(np.c_[letto(x - e, z) - letto(x + e, z), np.full(len(x), 2 * e), letto(x, z - e) - letto(x, z + e)]); d = shapely.distance(RIVA, shapely.points(x, z)); den = shapely.contains_xy(L[1], x, z); h = np.where(den, np.minimum(1.62, h), h)
-    m = M(np.c_[x, h, z], np.r_[np.c_[A, C, B], np.c_[A, D, C]], nn); m.c = misto('#efdcd0', '#d9c3d6', ss(1.2, .2, h)); t = ss(.1, -1.5, h)[:, None]; m.c = m.c * (1 - t) + hx('#8f8fc4') * t; m.mat(SABBIA); m.pulisci(); return m
-def scala(w=3.2, dh=2.6, n=8, prof=5.0):
-    """gradinata: bordo alto nell'origine, scende verso +z"""
-    P = []; p = prof / n; a = dh / n
-    for i in range(n + 1): y = -a * i; s = scatola(w - .1, .62, p + (.55 if i == 0 else .16), .07, 2); s.tr(0, y - .62 + (.022 if i == 0 else 0), i * p - p / 2 + (.10 if i else -.14)); s.col(misto('#cdbfea', '#e9e0f8', .5 + .3 * math.sin(i * 2.1))); s.mat(INTONACO, 1.6); P.append(s)
+    m = M(np.c_[x, h, z], np.r_[np.c_[A, C, B], np.c_[A, D, C]], nn); m.c = misto('#8d7fc0', '#7466b4', ss(1.2, .2, h)); t = ss(.1, -1.5, h)[:, None]; m.c = m.c * (1 - t) + hx('#4d49a0') * t; m.mat(SABBIA); m.pulisci(); return m
+def scala(w=3.2, dh=2.6, n=8, prof=5.0, k=2):
+    """gradinata scura con il filo di luce sotto ogni pedata e due spallette chiare; bordo alto nell'origine, scende verso +z"""
+    P = []; p = prof / n; a = dh / n; c0, c1 = LED[k]
+    for i in range(n + 1):
+        y = -a * i; f = p + (.55 if i == 0 else .16); s = scatola(w - .1, .62, f, .035, 2); s.tr(0, y - .62 + (.022 if i == 0 else 0), i * p - p / 2 + (.10 if i else -.14)); s.col(misto('#3d3364', '#4d4178', .5 + .3 * math.sin(i * 2.1))); s.mat(INTONACO, 1.6).vento(UVV).lucido(.55); P.append(s)
+        z1 = i * p - p / 2 + (.10 if i else -.14) + f / 2; b = scatola(w - .1, .05, .09, .02).tr(0, y - .046 + (.022 if i == 0 else 0), z1 - .02); P.append(b.col(PIETRA[1]).mat(INTONACO).vento(UVV).lucido(.3)); P.append(neon(scatola(w - .34, .030, .02, .008).tr(0, y - .088, z1 + .004), misto(c0, c1, i / n)))
     for sg in (-1, 1):
-        pr = raccorda([(-.55, -.9), (-.55, .20), (.15, .24), (prof + .05, -dh + .30), (prof + .42, -dh + .24), (prof + .42, -dh - .4), (prof * .6, -dh - .4)], [0, .10, .25, .2, .12, 0, 0], 3); b = lastra(pr, .42, .07, liscio=50, seg=2); b.rot('y', -90); b.tr(sg * w / 2 + .21, 0, 0); b.col('#8f7fd0', '#b9a9ea', (-dh, .2)); b.mat(INTONACO, 1.8); P.append(b)
+        pr = raccorda([(-.55, -.9), (-.55, .20), (.15, .24), (prof + .05, -dh + .30), (prof + .42, -dh + .24), (prof + .42, -dh - .4), (prof * .6, -dh - .4)], [0, .10, .25, .2, .12, 0, 0], 3); b = lastra(pr, .42, .07, liscio=50, seg=2); b.rot('y', -90); b.tr(sg * w / 2 + .21, 0, 0); b.col(PIETRA[0], PIETRA[1], (-dh, .2)); b.mat(INTONACO, 1.8).vento(UVV).lucido(.3); P.append(b)
+        L = curva([(sg * (w / 2 - .012), .06, .05), (sg * (w / 2 - .012), .06, .20), (sg * (w / 2 - .012), -dh + .12, prof + .02), (sg * (w / 2 - .012), -dh + .10, prof + .34)], 5); t = tubo(L, .022, 5); P.append(neon(t, None)); P[-1].c = misto(c0, c1, ss(0, prof, t.p[:, 2]))
     return unisci(P)
 def tutto():
     t0 = time.time(); P = []; segm = []
@@ -98,13 +144,13 @@ def tutto():
             g = orient(g, 1)
             for c in [g.exterior] + list(g.interiors):
                 R, s, l = giro(c.coords, .62); N = normali2(R); dq = dentro_quadro(R); ok = dq & np.roll(dq, -1) & scale_libere(R, k, .5)
-                corto = k == 1; P += orlo(R, N, s, H[k], PRATO[k], ok, corto); base = lambda X: quota(X[:, 0], X[:, 1]); P.append(parete(R, H[k], base, dentro_quadro, k * 97 + len(P)))
+                corto = k == 1; P += orlo(R, N, s, H[k], k, ok, corto); base = lambda X: quota(X[:, 0], X[:, 1]); P.append(parete(R, H[k], base, dentro_quadro, k * 97 + len(P), k))
                 R2, _, _ = giro(c.coords, .9); N2 = normali2(R2); b = quota(*(R2 + N2 * .8).T); d2 = dentro_quadro(R2)
                 for i in range(len(R2)):
                     j = (i + 1) % len(R2)
                     if d2[i] and d2[j]: segm.append((*R2[i], *R2[j], H[k], min(b[i], b[j])))
     P.append(sabbia())
-    for x, z, a, w, k in SC: P.append(scala(w).rot('y', a).tr(x, H[k], z))
+    for x, z, a, w, k in SC: P.append(scala(w, k=k).rot('y', a).tr(x, H[k], z))
     m = unisci(P); print('terreno', len(m.t), 'triangoli', round(time.time() - t0, 1), 's'); return m, np.array(segm)
 def lago():
     """specchio del lago: maglia fitta vicino a riva, larga al largo (serve solo a seguire la curva del mondo)"""
@@ -147,6 +193,6 @@ def a_pezzi(P, m, nome='t', lato=36., n=4):
             o = m.copia(); o.t = m.t[s]; o.pulisci(); P.mesh(f'{nome}{a}{b}', o, reticolo=((-lato * n / 2 + lato * (a + .5), 7., -lato * n / 2 + lato * (b + .5)), q))
     return P
 if __name__ == '__main__':
-    m, S = tutto(); t = time.time(); ao(m, 5., 40, False, passo=.25, mxs=4, su=.03); er = m.e[:, 0] == ERBA; pia = er & (m.n[:, 1] > .98); m.a[pia] = 1.; print('occlusione', round(time.time() - t, 1), 's'); P = Pacco(); a_pezzi(P, m)
+    m, S = tutto(); t = time.time(); ao(m, 5., 40, False, passo=.25, mxs=4, su=.03); er = m.e[:, 0] == ERBA; pia = er & (m.n[:, 1] > .98); m.a[pia] = 1.; m.a[m.e[:, 2] > .9] = 1.; print('occlusione', round(time.time() - t, 1), 's'); P = Pacco(); a_pezzi(P, m)
     P.mesh('lago', lago()); P.mesh('fiume', fiume()); P.mesh('cascata1', cascata(-55.7, H[5], H[3] + .1, 1.9, 2.3)); P.mesh('cascata2', cascata(-52.6, H[3], W.ACQUA_FIUME, 2.5, 3.0))
     x = np.arange(560) * .25 - 70 + .125; X, Z = np.meshgrid(x, x); lv = livello(X, Z); hh = np.where(lv == 0, 0, 0.); v = lv == 0; hh[v] = letto(X[v], Z[v]); P.dati('livelli', lv.astype('u1')); P.dati('letto', np.round(hh * 1000).astype('i2')); P.dati('muri', S.astype('f4')); P.dati('scale', np.array(SC, 'f4')); print(P.scrivi(sys.argv[1]), round(time.time() - t, 1))

@@ -1,18 +1,18 @@
-// Le ore del Rift: colori di cielo, luce, ombra e nebbia per ogni momento, con passaggi morbidi.
+// Le ore del Rift: colori di cielo, luce, ombra e nebbia per ogni momento, con passaggi morbidi. Qui non è mai pieno giorno: dal crepuscolo viola alla notte, così insegne e finestre restano sempre accese.
 import * as T from '../../vendor/three.js';
 import { U } from './base.js';
 const c = h => { const x = [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return new T.Vector3(...x); };
 // ora, direzione della luce (azimut, altezza in gradi), luce, forza, cielo sopra, cielo ai lati, rimbalzo, forza ambiente, zenit, orizzonte, basso, nebbia, notte, saturazione
 const K = [
-  { h: 0, az: -38, al: 50, l: 0xa9b6ff, f: .62, a: 0x5b6bd8, o: 0x6a55c0, t: 0x4a5fa8, fa: .62, z: 0x14103f, r: 0x3b2f8f, b: 0x6a4fc0, n: 0x3a3390, k: 1, s: 1.10 },
-  { h: 5, az: -48, al: 40, l: 0xa9b6ff, f: .55, a: 0x5b6bd8, o: 0x7a5cc4, t: 0x5a5fa8, fa: .64, z: 0x1b1650, r: 0x6b459f, b: 0xb068b8, n: 0x58449c, k: .9, s: 1.08 },
-  { h: 6.6, az: 62, al: 20, l: 0xffb98a, f: 1.45, a: 0x9a9cf0, o: 0xe0a6cf, t: 0xb59a9a, fa: .74, z: 0x5a63c8, r: 0xf0b0b8, b: 0xffd2a8, n: 0xe8b8cc, k: .35, s: 1.05 },
-  { h: 9, az: 52, al: 44, l: 0xffeed2, f: 2.05, a: 0xa8c0ff, o: 0xc3c4f2, t: 0x9fc4a0, fa: .80, z: 0x5f92f0, r: 0xc4dcff, b: 0xeef0ff, n: 0xc6d8fb, k: 0, s: 1.04 },
-  { h: 13, az: 34, al: 58, l: 0xfff6e2, f: 2.2, a: 0xa6c4ff, o: 0xbfc8f6, t: 0xa2cca2, fa: .84, z: 0x4f8cf2, r: 0xb8d8ff, b: 0xe9f1ff, n: 0xc2daff, k: 0, s: 1.04 },
-  { h: 16.5, az: -44, al: 42, l: 0xffe6bc, f: 2.05, a: 0xa8b8fb, o: 0xd0bfe8, t: 0xb4c096, fa: .80, z: 0x5f8cea, r: 0xd2d6fb, b: 0xffeed8, n: 0xd2d2f4, k: 0, s: 1.05 },
-  { h: 18.7, az: -58, al: 19, l: 0xff9f6e, f: 1.65, a: 0x9a90ee, o: 0xe894c4, t: 0xc08c90, fa: .72, z: 0x4f4fc0, r: 0xf08fb0, b: 0xffc08a, n: 0xe09cc4, k: .35, s: 1.08 },
-  { h: 20, az: -50, al: 34, l: 0xa9b0ff, f: .55, a: 0x6a6fe0, o: 0x8a60c8, t: 0x5a5fa8, fa: .66, z: 0x221a66, r: 0x7a48b0, b: 0xc070b8, n: 0x5c48a8, k: .85, s: 1.10 },
-  { h: 21.5, az: -42, al: 46, l: 0xa9b6ff, f: .62, a: 0x5b6bd8, o: 0x6a55c0, t: 0x4a5fa8, fa: .62, z: 0x14103f, r: 0x3b2f8f, b: 0x6a4fc0, n: 0x3a3390, k: 1, s: 1.10 },
+  { h: 0, az: -38, al: 50, l: 0xb9a6ff, f: .74, a: 0x6158d8, o: 0x7c46c8, t: 0x4a3a98, fa: .68, z: 0x130b3a, r: 0x3c228c, b: 0x9440b8, n: 0x3a2284, k: 1, s: 1.12 },
+  { h: 5, az: -48, al: 40, l: 0xb9a6ff, f: .66, a: 0x685ede, o: 0x9050c8, t: 0x5442a0, fa: .68, z: 0x1b1354, r: 0x5c36aa, b: 0xc662c0, n: 0x50369a, k: .95, s: 1.10 },
+  { h: 6.6, az: 62, al: 20, l: 0xffb08a, f: 1.30, a: 0x8c80f2, o: 0xd890d8, t: 0x9a7ab8, fa: .72, z: 0x4438b0, r: 0xb06ad8, b: 0xffa894, n: 0xb878d0, k: .72, s: 1.08 },
+  { h: 9, az: 52, al: 40, l: 0xffd8e4, f: 1.55, a: 0x8f8cf8, o: 0xc08ae8, t: 0x7f74c8, fa: .76, z: 0x3f3ab4, r: 0x8a5ad6, b: 0xe49aea, n: 0x9a6ade, k: .55, s: 1.06 },
+  { h: 13, az: 34, al: 52, l: 0xffe2ec, f: 1.65, a: 0x9492fa, o: 0xb98cec, t: 0x8478cc, fa: .78, z: 0x433fbe, r: 0x8f60da, b: 0xdc9cee, n: 0x9a70e0, k: .5, s: 1.06 },
+  { h: 16.5, az: -44, al: 40, l: 0xffd2c4, f: 1.55, a: 0x8c86f4, o: 0xcc88e0, t: 0x8a74c0, fa: .75, z: 0x3f38b2, r: 0x9a5ad2, b: 0xf0a0d8, n: 0xa56cd8, k: .58, s: 1.07 },
+  { h: 18.7, az: -58, al: 19, l: 0xff9a62, f: 1.55, a: 0x8272e6, o: 0xe080b8, t: 0xa87088, fa: .70, z: 0x3a2ca0, r: 0xc860b8, b: 0xffa25a, n: 0xb864b4, k: .75, s: 1.10 },
+  { h: 20, az: -50, al: 34, l: 0xb4a4ff, f: .66, a: 0x6c62e2, o: 0x9050c8, t: 0x5a45a8, fa: .68, z: 0x1c1358, r: 0x6a38ac, b: 0xd05aac, n: 0x54359a, k: .95, s: 1.12 },
+  { h: 21.5, az: -42, al: 46, l: 0xb9a6ff, f: .74, a: 0x6158d8, o: 0x7c46c8, t: 0x4a3a98, fa: .68, z: 0x130b3a, r: 0x3c228c, b: 0x9440b8, n: 0x3a2284, k: 1, s: 1.12 },
 ].map(q => { for (const n of ['l', 'a', 'o', 't', 'z', 'r', 'b', 'n']) q[n] = c(q[n]); return q; });
 export const Cielo = { z: new T.Vector3(), r: new T.Vector3(), b: new T.Vector3(), s: 1, ora: 12, k: 0 };
 export function mettiOra(h) {
