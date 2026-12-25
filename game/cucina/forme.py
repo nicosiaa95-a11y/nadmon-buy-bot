@@ -104,6 +104,17 @@ class M:
     def grezzo(s, n, err=.25):
         """sagoma grossolana con circa n triangoli: basta per le ombre"""
         d = np.zeros(s.t.size, 'u4'); k = mo.simplify_sloppy(d, np.ascontiguousarray(s.t.ravel(), 'u4'), np.ascontiguousarray(s.p, 'f4'), target_index_count=n * 3, target_error=err); s.t = d[:k].reshape(-1, 3).astype('i8'); return s.pulisci()
+    def fuso(s, pc=40, pa=6):
+        """unisce i vertici che stanno nello stesso punto con lo stesso colore; le normali si rifanno dopo"""
+        k = np.c_[np.round(s.p * 2500), np.round(s.c * pc), np.round(s.a * pa)[:, None], np.round(s.e * 20)].astype('i4'); _, i, v = np.unique(k, axis=0, return_index=True, return_inverse=True); o = s.copia()
+        for a in o.CAMPI + (('j', 'w') if o.j is not None else ()): setattr(o, a, getattr(s, a)[i])
+        T = v.ravel()[s.t]; o.t = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; return o
+    def snello(s, n, err=.05, pc=.12, ang=38, pa=6, cc=40):
+        """meno triangoli senza sporcare i colori: gli spigoli vivi non fermano più lo snellimento (le normali si rifanno), i pezzi minuti spariscono interi"""
+        o = s.fuso(cc, pa); I = np.ascontiguousarray(o.t.ravel(), 'u4'); o.t = _semp(I, o.p, o.c, [pc] * 3, int(n) * 3, err, 4 | 8).astype('i8'); return o.pulisci().liscia(ang)
+    def snello_luci(s, n, err=.012):
+        """per i tubi accesi: contano solo la forma e la continuità"""
+        o = s.copia(); I = np.ascontiguousarray(o.t.ravel(), 'u4'); o.t = _semp(I, o.p, np.c_[o.n, o.c], [0.] * 6, int(n) * 3, err, 4 | (8 if err > .03 else 0)).astype('i8'); return o.pulisci()
     def pulisci(s):
         T = s.t; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; d = np.zeros(T.size, 'u4'); mo.optimize_vertex_cache(d, np.ascontiguousarray(T.ravel(), 'u4'), T.size, len(s.p)); u, f = np.unique(d, return_index=True); o = u[np.argsort(f)]; r = np.zeros(len(s.p), 'i8'); r[o] = np.arange(len(o))
         for a in s.CAMPI + (('j', 'w') if s.j is not None else ()): setattr(s, a, getattr(s, a)[o])

@@ -2,7 +2,7 @@
 # Tinte cambiabili: 1 muri, 2 tetto, 3 porta e infissi, 4 accento. Le luci (per la mappa dei lampioni) stanno in LUCI.
 from forme import *
 import piante as Pi
-import cyber as Y, arredi as A, onda as On, botteghe as Q, ville as Z
+import cyber as Y, arredi as A, onda as On, botteghe as Q, ville as Z, palazzi as Pz
 LUCI = {}; CREMA = '#808080'  # .5 = tinta piena
 AMBRA = '#ffc873'; LEGNO1, LEGNO2 = '#8c6552', '#b98a6c'; PIETRA1, PIETRA2 = '#4b4390', '#a296de'; OTTONE = '#e9b866'; MET1, MET2 = '#8f83c9', '#d9d2f2'
 def slot(m, k, v=.5): m.c[:] = v; return m.tinta(k)
@@ -325,7 +325,7 @@ def roccia_piani(f, lo, hi, vx, piani, taglio, raggio, quota=.12, seme=1, k=.10,
     """roccia "giocattolo": forma morbida tagliata da piani larghi, con gli spigoli smussati"""
     rng = np.random.default_rng(seme); m0 = scolpisci(f, lo, hi, vx * 1.8); q = m0.p[m0.t]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1); i = rng.choice(len(ar), piani, p=ar / ar.sum()); C = q[i].mean(1); N = norm(m0.n[m0.t[i]].mean(1)); B = norm(np.round(N * 1.6) / 1.6 + 1e-3); N = norm(N * (1 - blocchi) + B * blocchi + rng.normal(0, .10, N.shape)); D = rng.uniform(taglio * .35, taglio, piani); R = rng.uniform(raggio * .7, raggio, piani)
     g = lambda p: _piani(np.ascontiguousarray(p, 'f8'), np.ascontiguousarray(f(p), 'f8').copy(), C, D, N, R, k); m = scolpisci(g, lo, hi, vx); m.n = gradn(g, m.p, vx * .9); m.semplifica(quota, .03, .5); return m
-def muschio(m, soglia=.62, y0=-9e9, su=.035, c0='#4fb583', c1='#7fd9a0'):
+def muschio(m, soglia=.62, y0=-9e9, su=.035, c0='#1d5a78', c1='#3f9fb4'):
     """i piani rivolti in alto diventano prato (pezzo separato: gli strati di texture non si mescolano)"""
     n = m.n[m.t].mean(1)[:, 1]; y = m.p[m.t].mean(1)[:, 1]; s = (n > soglia) & (y > y0)
     if not s.any(): return [m]
@@ -349,12 +349,12 @@ def arco_rift():
         d = np.full(len(p), 1e9)
         for i in range(len(Q) - 1): d = smin(d, dcap(p * [1, 1, 1.15], Q[i], Q[i + 1], rr[i], rr[i + 1]), .25)
         return d
-    b = roccia_piani(f, (-13.6, -3.4, -4), (13.8, 11, 4), .17, 110, .42, 3.4, .085, 4, .16, .4); b.col(lambda p, n: misto(misto('#6f63aa', '#a99ad8', ss(-1, 8, p[:, 1] + n[:, 1] * 2)), '#cdbff0', .55 * ss(.35, .9, n[:, 1]))).mat(ROCCIA, 3.0); v = vene(b, 3, 16, 30, .10, .02, alto=(.4, 9.5)); P = muschio(b, .66, 5.2) + [v]
+    b = roccia_piani(f, (-13.6, -3.4, -4), (13.8, 11, 4), .17, 110, .42, 3.4, .085, 4, .16, .4); b.col(lambda p, n: misto(misto('#2c2862', '#6259b4', ss(-1, 8, p[:, 1] + n[:, 1] * 2)), '#8d82dc', .55 * ss(.35, .9, n[:, 1]))).mat(ROCCIA, 3.0); v = vene(b, 3, 16, 30, .10, .02, alto=(.4, 9.5)); P = muschio(b, .66, 5.2) + [v]
     LUCI['arco'] = [(-8.6, 1.5, 2.2, 5.5, (.70, .38, 1), .7), (8.6, 2.6, 2.2, 5.5, (.70, .38, 1), .7), (0, .5, 0, 7, (.55, .4, 1), .35)]; m = unisci(P); return ao(m, 6, 40, False, passo=.1, mxs=3, liscio=4)
 def guglia(seme=1, H=7., R=1.7):
     rng = np.random.default_rng(seme); inc = rng.normal(0, .05, 2)
     def f(p): y = np.clip(p[:, 1] / H, -.2, 1.2); q = p[:, [0, 2]] - inc * p[:, 1:2] * 2; r = R * (1.02 - .78 * np.clip(y, 0, 1) ** .8); return smax(np.linalg.norm(q, axis=1) - r, p[:, 1] - H, .3) * .8
-    m = roccia_piani(f, (-R * 1.7, -.6, -R * 1.7), (R * 1.7, H * 1.08, R * 1.7), .11, 44, .24, 1.9, .06, seme + 20, .12, .3); m.col(lambda p, n: misto(misto('#6a5ea6', '#a394d6', ss(0, H, p[:, 1])), '#cdbff0', .5 * ss(.4, .9, n[:, 1]))).mat(ROCCIA, 3.0); v = vene(m, seme, 6, 26, .085, .02, alto=(.3, H)); LUCI['guglia'] = [(0, 1.2, R + .5, 4, (.70, .38, 1), .6)]; return ao(unisci(muschio(m, .7, H * .55) + [v]), 5, 40, passo=.06, mxs=3, liscio=4)
+    m = roccia_piani(f, (-R * 1.7, -.6, -R * 1.7), (R * 1.7, H * 1.08, R * 1.7), .11, 44, .24, 1.9, .06, seme + 20, .12, .3); m.col(lambda p, n: misto(misto('#2a265e', '#5d54ac', ss(0, H, p[:, 1])), '#8d82dc', .5 * ss(.4, .9, n[:, 1]))).mat(ROCCIA, 3.0); v = vene(m, seme, 6, 26, .085, .02, alto=(.3, H)); LUCI['guglia'] = [(0, 1.2, R + .5, 4, (.70, .38, 1), .6)]; return ao(unisci(muschio(m, .7, H * .55) + [v]), 5, 40, passo=.06, mxs=3, liscio=4)
 def fontana():
     P = [tornio(raccorda([(2.0, 0), (2.0, .30), (1.94, .46), (1.70, .46), (1.62, .40), (1.60, .16), (0, .14)], .05, 2), 40, 30).col(PIETRA1, PIETRA2, (0, .46)).mat(ROCCIA, 1.6), tornio([(1.62, .34), (0, .34)], 40).col('#4cc6e8').luce(.22).lucido(1.)]; P.append(tornio(raccorda([(.42, .14), (.42, .42), (.24, .62), (.20, 1.0), (.34, 1.14), (.78, 1.30), (.82, 1.40), (.74, 1.42), (.3, 1.32), (0, 1.32)], .05, 2), 28, 30).col(PIETRA1, PIETRA2).mat(ROCCIA, 1.4)); P.append(tornio([(.74, 1.385), (0, 1.385)], 28).col('#62d6f2').luce(.3).lucido(1.))
     g = tubo(np.c_[.30 * np.cos(np.linspace(.6, 5.4, 18)), np.linspace(1.72, 1.98, 18), .30 * np.sin(np.linspace(.6, 5.4, 18))], [.02, .10, .12, .10, .02], 10); P.append(g.col('#ffd98a', '#fff0c0').luce(.45).mat(METALLO).lucido(.6).rot('x', 90, (0, 1.85, 0))); P.append(sfera(.12, 12).tr(0, 1.86, 0).col('#9ff0ff').luce(.9)); P.append(tornio([(.10, 1.32), (.06, 1.40), (.05, 1.52), (.09, 1.56), (0, 1.58)], 10, 40).col('#ffd98a').mat(METALLO).lucido(.6))
@@ -401,7 +401,7 @@ def cassetta_posta():
     b = lastra(portale(.34, .36, 8), .46, .03, seg=2).tr(0, .82, -.23); P = [slot(b, 4, .5).mat(METALLO).lucido(.4), tornio([(.05, 0), (.045, .84)], 8).col('#8a624f', '#b98a6c').mat(CORTECCIA, .8), lastra(portale(.27, .28, 8), .015, 0).tr(0, .85, .232).col('#fff4e0'), scatola(.025, .26, .05, .01).tr(.20, .95, .05).col('#ff6fa5')]; return ao(unisci(P), .6, 32, passo=.004, mxs=2)
 def stendardo_palo(): P = [tornio(raccorda([(.13, 0), (.13, .10), (.06, .18), (.05, 3.5), (.09, 3.55), (0, 3.68)], .02, 2), 10, 30).col('#5b4a86', '#8f7fcf').mat(METALLO).lucido(.3), stendardo(1.9, .72).tr(0, 3.30, .10), tubo([(0, 3.33, 0), (0, 3.33, .10)], .025, 5).col(OTTONE)]; return ao(unisci(P), 1.2, 32, passo=.01, mxs=2)
 def tutti():
-    return dict(casa0=Y.bitcoin, casa1=On.chiave, casa2=Z.etere, casa3=Z.sole, casa4=Z.diamante, cupola=cupola, osservatorio=osservatorio, sartoria=Q.negozio, emporio=Q.emporio, lampione=lambda: Y.lampione(), lampione2=lambda: Y.lampione('#d79bff', '#b45cff', (.72, .42, 1.), 'lampione2', 'lumaca'), paletto=Y.paletto, panchina=A.panchina, staccionata=A.staccionata, ponte=A.ponte_luce, ponte_pietra=A.ponte_arco, molo=A.molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=A.fontana, bacheca=A.bacheca, portico=A.portico, braciere=A.braciere, vasca=A.vasca, fioriera=A.fioriera, totem1=lambda: A.totem('NCAT', nome='totem1'), totem2=lambda: A.totem('AΓOPA', (A.AMBRA, '#ffd98c'), 3.75, 'totem2'), totem3=lambda: A.totem('HODL', (A.CIANO, '#b48aff'), nome='totem3'), totem4=lambda: A.totem('GM', (A.ROSA, A.AMBRA), 2.2, 'totem4'), isola1=lambda: A.isola(1), isola2=lambda: A.isola(2), isola3=lambda: A.isola(3), palco=palco, soglia=soglia, capsula=capsula, cartello=A.cartello, posta=A.cassetta_posta, stendardo=A.stendardo_palo, cassa=A.cassa, barile=A.barile)
+    return dict(casa0=Y.bitcoin, casa1=On.chiave, casa2=Z.etere, casa3=Z.sole, casa4=Z.diamante, cupola=Pz.colonia, osservatorio=Pz.osservatorio, sartoria=Q.negozio, emporio=Q.emporio, lampione=lambda: Y.lampione(), lampione2=lambda: Y.lampione('#d79bff', '#b45cff', (.72, .42, 1.), 'lampione2', 'lumaca'), paletto=Y.paletto, panchina=A.panchina, staccionata=A.staccionata, ponte=A.ponte_luce, ponte_pietra=A.ponte_arco, molo=A.molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=A.fontana, bacheca=A.bacheca, portico=A.portico, braciere=A.braciere, vasca=A.vasca, fioriera=A.fioriera, totem1=lambda: A.totem('NCAT', nome='totem1'), totem2=lambda: A.totem('AΓOPA', (A.AMBRA, '#ffd98c'), 3.75, 'totem2'), totem3=lambda: A.totem('HODL', (A.CIANO, '#b48aff'), nome='totem3'), totem4=lambda: A.totem('GM', (A.ROSA, A.AMBRA), 2.2, 'totem4'), isola1=lambda: A.isola(1), isola2=lambda: A.isola(2), isola3=lambda: A.isola(3), palco=Pz.palco, soglia=Pz.soglia, capsula=Pz.capsula, cartello=A.cartello, posta=A.cassetta_posta, stendardo=A.stendardo_palo, cassa=A.cassa, barile=A.barile)
 GRANDI = ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'cupola', 'osservatorio', 'sartoria', 'emporio', 'arco', 'ponte', 'ponte_pietra', 'molo', 'palco', 'soglia', 'capsula', 'portico', 'fontana', 'isola1', 'isola2')
 def dentro(m, d=.045): m.p = m.p - m.n * d; return m # la sagoma d'ombra sta appena sotto la superficie vera
 def senza(m, d):
@@ -412,7 +412,9 @@ def cuoci(n):
     """un modello con i suoi livelli di dettaglio; torna anche luci, vetri e ologrammi, perché si lavora in più processi"""
     import time
     t = time.time(); m = tutti()[n](); L = [m]
-    if n in Y.EDIFICI: q = 11000 / max(len(m.t), 38000); L += [senza(m, .13).semplifica(q, .09, .16), senza(m, .55).grezzo(3400, .10), dentro(senza(m, .5).grezzo(700))]
+    if n in Y.EDIFICI:
+        for g, a, b in ((.13, (8000, .07, .16), (2600, .012)), (.55, (2400, .30, .10, 38, 2, 16), (700, .06))): x = senza(m, g); f = x.e[x.t[:, 0], 2] >= .9; L.append(unisci([pezzo(x, ~f).snello(*a), pezzo(x, f).snello_luci(*b)])) # muri da una parte, tubi accesi dall'altra: così le luci restano intere anche da lontano
+        L.append(dentro(senza(m, .5).grezzo(700)))
     elif len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
     elif len(m.t) > 180: L += [m.copia().semplifica(.35, .10, .10), m.copia().grezzo(70)]
     return n, L, {**LUCI, **Y.LUCI}.get(n), Y.VETRO.get(n), Y.OLO.get(n), time.time() - t

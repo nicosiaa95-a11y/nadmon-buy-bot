@@ -95,11 +95,11 @@ if __name__ == '__main__':
     M['portico'] = dict(c=[[round(7.9 * math.sin(math.radians(a)), 3), round(7.9 * math.cos(math.radians(a)) - 7.9, 3), .36, 0, 4.7] for a in (-24, -8, 8, 24)])
     M['fontana'] = dict(c=[[0, 0, 2.0, 0, .46], [0, 0, .5, 0, 2.1]])
     # pedane: d = dischi [x, z, raggio, altezza]
-    c = solidi(ca, 'cupola', .75, 1.6, sempl=.07); c['d'] = [[0, 0, 4.72, .12], [0, 0, 4.45, .42]]; M['cupola'] = c
-    c = solidi(ca, 'osservatorio', .70, 1.6, sempl=.07); c['d'] = [[0, 0, 3.62, .16], [0, 0, 3.36, .34], [0, 3.3, 1.1, .30]]; M['osservatorio'] = c
+    c = solidi(ca, 'cupola', .75, 1.6, sempl=.07); c['d'] = [[0, 0, 4.86, .14], [0, 0, 4.56, .28], [0, 0, 4.26, .42]]; M['cupola'] = c
+    c = solidi(ca, 'osservatorio', .70, 1.6, sempl=.07); c['d'] = [[0, 0, 3.75, .17], [0, 0, 3.45, .34]]; M['osservatorio'] = c
     c = solidi(ca, 'capsula', .5, 1.4, sempl=.07); c['d'] = [[0, 0, 2.88, .22]]; M['capsula'] = c
-    c = solidi(ca, 'soglia', .75, 1.6, sempl=.05); c['d'] = [[0, 0, 2.68, .22], [0, 0, 2.08, .34]]; M['soglia'] = c
-    c = solidi(ca, 'palco', .95, 1.7, sempl=.06); c['d'] = [[0, 0, 3.28, .60], [0, 3.18, 1.08, .20], [0, 3.10, .86, .40]]; M['palco'] = c
+    c = solidi(ca, 'soglia', .75, 1.6, sempl=.05); c['d'] = [[0, 0, 2.74, .22], [0, 0, 2.10, .34]]; M['soglia'] = c
+    c = solidi(ca, 'palco', .95, 1.7, sempl=.06); c['d'] = [[0, 0, 3.34, .60], [0, 3.24, 1.10, .20], [0, 3.14, .86, .40]]; M['palco'] = c
     # ponti: p = [semilarghezza, z0, z1, forma, altezza]; forma 0 = piano, 1 = arco, 2 = catenaria
     Z = np.linspace(0, 15, 9); M['ponte'] = dict(p=[.84, 0, 15, 2, .55], s=[[s * .88, float(a), s * .88, float(b)] for s in (-1, 1) for a, b in zip(Z, Z[1:])], h=[-.35, 1.5], c=[[s * .87, z, .15, -.5, 1.4] for s in (-1, 1) for z in (0, 15)])
     M['ponte_pietra'] = dict(p=[1.24, -3.1, 3.1, 1, .75], s=[[s * 1.29, a, s * 1.29, b] for s in (-1, 1) for a, b in ((-3.3, 3.3),)], h=[.35, 2.2]); M['molo'] = dict(p=[1.14, 0, 11, 0, 0], c=[[s * 1.17, 10.5, .13, -.3, 1.] for s in (-1, 1)])
