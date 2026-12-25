@@ -4,6 +4,7 @@ import * as T from '../../vendor/three.js';
 import { COMUNE, VERT, LUCE } from './glsl.js';
 import { Figura, NOSSA, OSSI } from './figura.js';
 import { OCCHI_F, SOPRA_F, BOCCA_F } from '../data/viso.js';
+import { STAMPE } from './stampe.js';
 const VS = `${COMUNE}${VERT}
 in vec4 color; in vec4 extra; in vec2 uv; out vec3 vW; out vec3 vN; out vec4 vC; out vec4 vE; out vec2 vU; out vec3 vP; out vec3 vR; out float vA; flat out vec4 vB;
 void main(){ mat3 R; vec3 w=mondo(position,R,0.); vW=w; vN=R*normal; vC=color; vE=extra; vU=uv*(1./1024.); vP=position*uQ.w+uQ.xyz; bool ca=abs(extra.x-13.)<.5; vR=ca?R*(extra.yzw/127.5-1.):normal;
@@ -90,7 +91,8 @@ void viso(inout vec3 g,inout float occ,inout float vero,float f){
 // ---- stoffe: 1 righe · 2 gessato · 3 quadretti · 4 pois · 5 stelle · 6 candele · 7 blocchi · 8 circuito · 9 mimetica · 10 rombi · 11 onde · 12 pixel · 13 sfumatura · 14 fiamme · 15 galassia
 float noi(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+1.),f.x),f.y);}
 float lis(float x,float a){float w=fwidth(x)*.75+1e-4;float t=abs(fract(x)-.5);return smoothstep(a*.5+w,a*.5-w,t);}
-vec3 fantasia(vec3 g,vec3 b,int f,inout float luce){ vec3 p=vec3(abs(vP.x),vP.yz),n=abs(vR); vec2 q; float alto; if(vA>.5){ vec3 A=vec3(.558,-.828,.042),d=p-vec3(.147,.688,-.006); vec3 e=vec3(.829,.559,0.); float s=dot(d,A); q=vec2(abs(dot(vR*vec3(sign(vP.x),1.,1.),e))>n.z?p.z:dot(d,e),.688-s); alto=s01((q.y-.42)/.27); } else { q=n.z>n.x?vP.xy:vP.zy; alto=vP.y>.40?s01((vP.y-.42)/.34):s01((vP.y-.12)/.30); } float k=0.,w;
+${STAMPE}
+vec3 fantasia(vec3 g,vec3 b,int f,inout float luce){ vec3 p=vec3(abs(vP.x),vP.yz),n=abs(vR); vec2 q; float alto; if(vA>.5){ vec3 A=vec3(.558,-.828,.042),d=p-vec3(.147,.688,-.006); vec3 e=vec3(.829,.559,0.); float s=dot(d,A); q=vec2(abs(dot(vR*vec3(sign(vP.x),1.,1.),e))>n.z?p.z:dot(d,e),.688-s); alto=s01((q.y-.42)/.27); } else { q=n.z>n.x?vP.xy:vP.zy; alto=vP.y>.40?s01((vP.y-.42)/.34):s01((vP.y-.12)/.30); } if(f>15)return fanta2(g,b,f,q,luce); float k=0.,w;
  if(f==1)k=lis(q.y/.052,.5); else if(f==2)k=lis(q.x/.026,.13); else if(f==3){ float a=lis(q.x/.050,.5),c=lis(q.y/.050,.5); k=(a+c)*.5; } 
  else if(f==4){ vec2 c=q/.044; c.x+=.5*mod(floor(c.y),2.); float d=length(fract(c)-.5)-.25; w=fwidth(c.y)+.01; k=smoothstep(w,-w,d); } else if(f==5){ vec2 c=q/.058; c.x+=.5*mod(floor(c.y),2.); float d=stl(fract(c)-.5,.34); w=fwidth(c.y)+.01; k=smoothstep(w,-w,d); }
  else if(f==6){ float cx=floor(q.x/.024),h=noi(vec2(cx*.45,floor(q.y/.13)*3.1)); vec2 c=vec2(q.x-(cx+.5)*.024,mod(q.y,.13)-.030-.070*h); float a=.010+.018*hsh(vec2(cx,2.)),d=cnd(c,a,.0070,0.); w=fwidth(q.y)+.0004; k=smoothstep(w,-w,d); b=hsh(vec2(cx,9.))>.36?b:mix(b*.45,g,.15); }
@@ -103,15 +105,17 @@ vec3 fantasia(vec3 g,vec3 b,int f,inout float luce){ vec3 p=vec3(abs(vP.x),vP.yz
 vec3 arco(float t){return .5+.5*cos(6.2832*(t+vec3(0.,.33,.67)));}
 void main(){ if(uSfu>0.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<uSfu)discard;
  vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,ao=vC.a; vec3 a=abs(vR); a*=a;a*=a; a/=a.x+a.y+a.z+1e-4; float k=st==15.?3.2:st==8.?3.4:2.; vec3 g=vC.rgb; float occ=0.,vero=0.,mor=.34,vel=.40; vec4 t=vec4(.5);
- bool cap=st==13.,pel=st==14.; vec3 spe=vec3(0.); int cod=cap||pel?0:int(vB.a+.5),fi=cod&15,fa=cod>>4;
+ bool cap=st==13.,pel=st==14.; vec3 spe=vec3(0.); int cod=cap||pel?0:int(vB.a+.5),fi=cod&15,fa=(cod>>4)&63,capo=cod>>10;
  if(cap){ // capelli: fili sottili lungo la ciocca e un riflesso che la attraversa
   luce=luc=0.; vec3 Tn=normalize(vR); float fw=max(fwidth(vU.x),1e-5); float x=vU.x+sin(vU.y*2.1+vU.x*3.)*.012;
   float f1=sin(x*95.+sin(x*23.)*2.2),f2=sin(x*211.+sin(x*61.)*1.7+vU.y*1.2),f3=sin(x*37.+sin(x*9.)*3.); float fl=f3*.40*smoothstep(.10,.03,fw)+f1*.34*smoothstep(.040,.012,fw)+f2*.26*smoothstep(.018,.006,fw); g*=1.+fl*.042; mor=.66; vel=.62; g*=mix(vec3(1.),vec3(1.02,.90,.78),(1.-ao)*.9); ao=mix(ao,1.,.22);
   vec3 Ts=normalize(Tn+N*(fl*.10)); vec3 H=normalize(uSole+V); float th=dot(Ts,H),sh=sqrt(max(1.-th*th,0.)); float nl=s01(dot(N,uSole)*1.4+.15); spe=(uSoleC*(pow(sh,26.)*.085+pow(sh,90.)*.05)*nl+uCie*pow(sqrt(max(1.-pow(dot(Ts,normalize(V+vec3(0.,.9,0.))),2.),0.)),22.)*.050)*ao; luce=uCp.x*(.45+.55*uNotte); }
  else if(pel){ mor=.95; vel=.30; g*=mix(vec3(1.),vec3(1.04,.78,.64),(1.-ao)*.95); ao=mix(ao,1.,.55); if(uPe.y>.5){ float l0=0.,m=(1.-smoothstep(.0,.06,vE.y/255.))*step(vP.y,.825); g=mix(g,fantasia(g,uPt.rgb,int(uPe.y+.5),l0),m); luce=max(luce,l0*m); } if(uPe.x>.5&&uPe.x<1.5){ vec2 c=(a.z>a.x?vP.xy:vP.zy)/.030,i=floor(c); float s=bor(length(fract(c)-.5-.4*(vec2(hsh(i),hsh(i+5.))-.5))-.04-.08*hsh(i+3.),.03+fwidth(c.y))*step(.62,hsh(i+1.)); g=mix(g,min(g*.6+.5,1.),s); luce=max(luce,s*.7); } if(vE.y>8.)viso(g,occ,vero,smoothstep(.02,.35,vE.y/255.)); if(uPe.x>1.5)luce=max(luce,.22*(1.-occ)); }
- else { t=texture(uMat,vec3(vP.xy*k,st))*a.z+texture(uMat,vec3(vP.zy*k+.31,st))*a.x+texture(uMat,vec3(vP.xz*k+.57,st))*a.y; if(fa>0)g=fantasia(g,vB.rgb,fa,luce); g*=mix(vec3(1.),t.rgb*2.,st==8.?.11:st==10.?.35:.8); if(st==8.||st==15.){mor=.42;vel=.70;} else if(st==10.)vel=.15; luc*=.4+.6*smoothstep(.15,.85,t.a);
+ else { t=texture(uMat,vec3(vP.xy*k,st))*a.z+texture(uMat,vec3(vP.zy*k+.31,st))*a.x+texture(uMat,vec3(vP.xz*k+.57,st))*a.y; if(fa>0){ g=fantasia(g,vB.rgb,fa,luce); if(fa==16||fa==17)N=rilievo(N); } g*=mix(vec3(1.),t.rgb*2.,st==8.?.11:st==10.?.35:.8); if(st==8.||st==15.){mor=.42;vel=.70;} else if(st==10.)vel=.15; luc*=.4+.6*smoothstep(.15,.85,t.a);
   if(fi==1){luc=max(luc,.42);vel=1.1;} else if(fi==2)luc=max(luc,.86); else if(fi==4)luce=max(luce,.85); else if(fi==5){ float n=dot(N,V); vec3 r=arco(n*1.15+vP.y*2.2+vP.x*1.3+.1); g=mix(g,g*.35+r*.75,.62); luc=max(luc,.80); } else if(fi==6){ vec2 c=(a.z>a.x?vP.xy:vP.zy)/.0052,i=floor(c); float h=hsh(i),s=step(.80,h)*bor(length(fract(c)-.5)-.40,.12+fwidth(c.y)*.5)*pow(s01(.5+.5*sin(h*90.+dot(V,vec3(31.,47.,23.)))),5.); g=mix(g,vec3(1.),s*.9); luce=max(luce,s); luc=max(luc,.30); } else if(fi==7)vel=2.3; }
  if(!cap&&!pel)g*=mix(vec3(1.),vec3(1.04,.96,.93),(1.-ao)*.8);
+ if(capo>0){ if(capo==1&&vA<.45){ if(uEm.x>.5&&vR.z>.15){ bool cu=uEp.x>.5; stampa(g,luce,cu?vP.xy-vec2(.070,.648):vP.xy-vec2(0.,.588),int(uEm.x+.5),(cu?.036:.080)*uEm.z); } if(uEm.y>.5&&vR.z<-.15)stampa(g,luce,vec2(-vP.x,vP.y-uEp.w),int(uEm.y+.5),(uEp.w<.56?.082:.090)*uEm.z); } if(uEp.y>.5)linee(g,luce,capo==2||vP.y<.385&&vA<.5); }
+ if(uEp.z>.5&&(pel||cap)&&vP.y>.80){ if(abs(uEp.z-2.)<.5){ float s=1.-occ; g=mix(g,vec3(.030,.024,.050),s); luc=mix(luc,0.,s); luce=mix(luce,0.,s); mor=mix(mor,.2,s); vel=mix(vel,.12,s); spe*=1.-s; luce=max(luce,occ*.55); } else if(vP.z>.02)g*=1.-.40*s01(max(length(vec2(vP.x/.205,(vP.y-1.010)/(vP.y>1.010?.250:.225)))-.62,0.)/.38)*(1.-occ); }
  g=mix(g,uOgg.rgb,uOgg.a); vec3 alb=lin(clamp(g,0.,1.)); luc=max(luc,occ*.62); vec3 c=illumina(alb,N,V,vW,ao,mor,vel*(1.-occ),luc,0.);
  if(cap){ c+=alb*vec3(1.,.62,.30)*(.09*uSoleC+.24*uCie)*s01(.70-N.y*.7)*ao; vec3 l=c/max(alb,vec3(.03)); float w=s01((l.r-l.b)/max(l.r,.05)*2.4-.1); c=alb*mix(l,vec3(dot(l,vec3(.34,.48,.18))),.52*w)*(1.+.12*w); } // la tinta di una luce calda arriva a metà: il biondo resta biondo anche al tramonto
  c+=spe;
@@ -124,7 +128,7 @@ const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ap = (a, b, k, dt) =>
 const mis = (v, a, b) => v < 50 ? a + (1 - a) * v / 50 : 1 + (b - 1) * (v - 50) / 50;
 const c565 = c => ((c >> 19 & 31) << 11 | (c >> 10 & 63) << 5 | c >> 3 & 31) - 32768;
 /** taglia e cuce: sceglie i pezzi di un aspetto, li tinge e li fonde in una sola geometria per livello di dettaglio */
-const HC = [0, 1.11, -.034], RASO = [.82, .885, .91], CIMA = { 7: [0, .092, .020], 8: [0, .034, .010], 1: [0, .012, 0] }; // centro della testa per i cappelli; misura del cappello su una testa rasata; di quanto salgono anello e antenna sopra un ciuffo alto
+const HC = [0, 1.11, -.034], RASO = [.82, .885, .91], DENTRO = ['h', 0, 1.086, -.040, .282, .286, .268], SOPRA = ['k', 1.14, 1.12, 1.16], CIMA = { 7: [0, .092, .020], 8: [0, .034, .010], 1: [0, .012, 0] }; // centro della testa per i cappelli; misura del cappello su una testa rasata; di quanto salgono anello e antenna sopra un ciuffo alto
 export class Sarto {
   constructor(pk) { this.pk = pk; const o = pk.dati('ossa'); this.riposo = Array.from({ length: NOSSA }, (_, i) => [o[i * 3], o[i * 3 + 1], o[i * 3 + 2]]); this.padre = o.info.padre; this.cache = new Map(); const d = (a, b) => { const x = this.riposo[a], y = this.riposo[b], v = [y[0] - x[0], y[1] - x[1], y[2] - x[2]], l = Math.hypot(...v); return v.map(q => q / l); }; this.asse = d(7, 8); this.assi = { brS: d(6, 7), avS: this.asse, brD: d(9, 10), avD: d(10, 11) }; }
   info(n) { return this.pk.j[n] || {}; }
@@ -134,12 +138,12 @@ export class Sarto {
   affina(p) { this.pk.affina(p); this.ver = 1; }
   /** [nome, colori dei canali, finitura e fantasia, secondo colore] */
   pezzi(L, l = 0) {
-    const o = [], K = this.pk, iH = L.hat ? this.info('hat' + L.hat) : {}, iT = this.info('top' + L.top), iG = this.info('leg' + L.leg), iN = this.info('glo' + L.glo), iD = this.info('capD' + L.caD);
-    const S = (n, s, m) => { if (K.ha(n)) o.push([n, [L.pel, L.caA, L[s + 'A'], L[s + 'B'], L[s + 'C'], L.luc, L.fer, 0, L.cal], L[s + 'P'] << 4 | L[s + 'F'], L[s + 'B'], m]); }, N = (n, a = 0xffffff, m) => { if (K.ha(n)) o.push([n, [L.pel, L.caA, a, a, a, L.luc, L.fer, 0, L.cal], 0, 0, m]); };
-    const massa = K.ha('capD' + L.caD) && iD.massa !== 0, c = massa ? [1, 1, 1] : RASO, d = iH.dentro, st = [1, .925, .80][l], den = d && ['d', ...d.slice(0, 3).map((v, i) => HC[i] + (v - HC[i]) * c[i]), ...d.slice(3, 6).map((v, i) => v * c[i] * st), d[6] < 0 ? d[6] : HC[1] + (d[6] - HC[1]) * c[1], d[7]];
-    N('testa'); if (!iH.orecchie) N('orec' + L.ore); if (L.orn && !iH.orecchie) N('orn' + L.orn, L.orC); if (L.bar) N('bar' + L.bar, L.baC); if (iN.mani === undefined) { N('mani'); N('aperte'); } if (L.glo) S('glo' + L.glo + (iT.braccia && K.ha('glo' + L.glo + 'n') ? 'n' : ''), 'glo'); if (iT.braccia) N('braccia'); if (iT.intero ? iT.gambe : iG.gambe) N('gambe');
-    if (massa) N('massa', 0, den); const gon = l === 2 && (L.caD === 0 || L.caD === 9), cor = gon ? den ? [['k', 1.05, 1.04, 1.05], den.map((v, i) => i > 3 && i < 7 ? v * 1.2 : v)] : ['k', 1.05, 1.04, 1.05] : den; N('capF' + L.caF, 0, den); N('capD' + L.caD, 0, cor); if (!L.hat || iH.ciuffi || this.info('capX' + L.caX).basso) N('capX' + L.caX, 0, den || (L.caX === 1 || L.caX === 2) && CIMA[L.caF] && ['a', ...CIMA[L.caF]]);
-    S('top' + L.top, 'top'); if (!iT.intero) S('leg' + L.leg, 'leg', iT.sotto && ['s', ...iT.sotto]); S('fee' + L.fee, 'fee'); if (!K.ha('fee' + L.fee)) N('piedi'); if (L.hat) S('hat' + L.hat, 'hat', massa ? undefined : ['k', ...(l === 2 ? RASO.map(v => v * 1.05) : RASO)]); for (const s of ['eye', 'nec', 'bac']) if (L[s]) S(s + L[s], s, s === 'bac' && iT.largo && ['l', iT.largo]); return o;
+    const o = [], K = this.pk, su = L.cap && L.hat !== 12, iH = L.hat ? this.info('hat' + L.hat) : {}, iT = this.info('top' + L.top), iG = this.info('leg' + L.leg), iN = this.info('glo' + L.glo), iD = this.info('capD' + L.caD);
+    const S = (n, s, m) => { if (K.ha(n)) o.push([n, [L.pel, L.caA, L[s + 'A'], L[s + 'B'], L[s + 'C'], L.luc, L.fer, 0, L.cal], (n === 'top' + L.top ? 1024 : n === 'leg' + L.leg ? 2048 : 0) | L[s + 'P'] << 4 | L[s + 'F'], L[s + 'B'], m]); }, N = (n, a = 0xffffff, m) => { if (K.ha(n)) o.push([n, [L.pel, L.caA, a, a, a, L.luc, L.fer, 0, L.cal], 0, 0, m]); };
+    const massa = K.ha('capD' + L.caD) && iD.massa !== 0, c = massa ? [1, 1, 1] : RASO, d = iH.dentro, st = [1, .925, .80][l], den = su ? DENTRO : d && ['d', ...d.slice(0, 3).map((v, i) => HC[i] + (v - HC[i]) * c[i]), ...d.slice(3, 6).map((v, i) => v * c[i] * st), d[6] < 0 ? d[6] : HC[1] + (d[6] - HC[1]) * c[1], d[7]];
+    N('testa'); if (!iH.orecchie && !su) N('orec' + L.ore); if (L.orn && !iH.orecchie && !su) N('orn' + L.orn, L.orC); if (L.bar) N('bar' + L.bar, L.baC); if (iN.mani === undefined) { N('mani'); N('aperte'); } if (L.glo) S('glo' + L.glo + (iT.braccia && K.ha('glo' + L.glo + 'n') ? 'n' : ''), 'glo'); if (iT.braccia) N('braccia'); if (iT.intero ? iT.gambe : iG.gambe) N('gambe');
+    if (massa) N('massa', 0, den); if (su) { S(L.cap === 3 ? 'capO' : 'capS', 'top'); if (L.cap !== 2) N('capF' + L.caF, 0, den); } else { const gon = l === 2 && (L.caD === 0 || L.caD === 9), cor = gon ? den ? [['k', 1.05, 1.04, 1.05], den.map((v, i) => i > 3 && i < 7 ? v * 1.2 : v)] : ['k', 1.05, 1.04, 1.05] : den; N('capF' + L.caF, 0, den); N('capD' + L.caD, 0, cor); if (!L.hat || iH.ciuffi || this.info('capX' + L.caX).basso) N('capX' + L.caX, 0, den || (L.caX === 1 || L.caX === 2) && CIMA[L.caF] && ['a', ...CIMA[L.caF]]); }
+    S('top' + L.top, 'top'); if (!su) S('top' + L.top + 'c', 'top'); const mk = 'top' + L.top + 'm'; if (!L.emF || (L.emP || iT.cuore ? 1 : 0) !== (this.info(mk).cuore | 0)) S(mk, 'top'); if (!iT.intero) S('leg' + L.leg, 'leg', iT.sotto && ['s', ...iT.sotto]); S('fee' + L.fee, 'fee'); if (!K.ha('fee' + L.fee)) N('piedi'); if (L.hat) S('hat' + L.hat, 'hat', su ? SOPRA : massa ? undefined : ['k', ...(l === 2 ? RASO.map(v => v * 1.05) : RASO)]); for (const s of ['eye', 'nec', 'bac']) if (L[s]) S(s + L[s], s, s === 'bac' && iT.largo && ['l', iT.largo]); return o;
   }
   /** ritocchi alla forma quando i pezzi si incontrano: capelli dentro al cappello, cappello su una testa rasata, tasche sotto le falde */
   adatta(p, i0, n, m) {
@@ -149,7 +153,8 @@ export class Sarto {
       if (t === 'a') { p[i] = lim((x + v[0]) / s); p[i + 1] = lim((y + v[1] - .8) / s); p[i + 2] = lim((z + v[2]) / s); continue; }
       if (t === 'l') { p[i] = lim(x * v[0] / s); p[i + 2] = lim((z * v[0] - .012) / s); continue; }
       if (t === 'k') { p[i] = lim(x * v[0] / s); p[i + 1] = lim((HC[1] + (y - HC[1]) * v[1] - .8) / s); p[i + 2] = lim((HC[2] + (z - HC[2]) * v[2]) / s); continue; }
-      if (t === 'd') { const bo = v[6] + v[7] * (z + .04), w = v[6] < 0 ? 1 : cl((y - bo + .035) / .04); if (w <= 0) continue; const r = Math.hypot((x - v[0]) / v[3], (y - v[1]) / v[4], (z - v[2]) / v[5]); if (r <= 1) continue; k = 1 + (1 / r - 1) * w * w * (3 - 2 * w); c = v; }
+      if (t === 'h') { const r = Math.hypot((x - v[0]) / v[3], (y - v[1]) / v[4], (z - v[2]) / v[5]); if (r <= 1) continue; const u = (y - 1.01) / (y > 1.01 ? .262 : .238), a = Math.hypot(x / (.216 - .034 * cl(u) ** 2), u), w = z < .04 ? 1 : cl((a - .70) / .22); k = 1 + (1 / r - 1) * w * w * (3 - 2 * w); c = v; } // capelli dentro al cappuccio: davanti il ciuffo resta fuori
+      else if (t === 'd') { const bo = v[6] + v[7] * (z + .04), w = v[6] < 0 ? 1 : cl((y - bo + .035) / .04); if (w <= 0) continue; const r = Math.hypot((x - v[0]) / v[3], (y - v[1]) / v[4], (z - v[2]) / v[5]); if (r <= 1) continue; k = 1 + (1 / r - 1) * w * w * (3 - 2 * w); c = v; }
       else { const u = (y - v[1]) / v[2]; if (y < v[1] - .07) continue; const j = Math.max(0, Math.min(v.length - 4, Math.floor(u))), f = cl(u - j), R = v[3 + j] + (v[Math.min(v.length - 1, 4 + j)] - v[3 + j]) * f + Math.max(0, v[1] - y) * 1.3, r = Math.hypot(x, (z + .008) / v[0]); if (r <= R) continue; k = R / r; p[i] = lim(x * k / s); p[i + 2] = lim(((z + .008) * k - .008) / s); continue; }
       p[i] = lim((c[0] + (x - c[0]) * k) / s); p[i + 1] = lim((c[1] + (y - c[1]) * k - .8) / s); p[i + 2] = lim((c[2] + (z - c[2]) * k) / s);
     }
@@ -165,7 +170,7 @@ export class Sarto {
           u[o2] = uv[i * 2]; u[o2 + 1] = uv[i * 2 + 1]; const f = col[i4] / 128, pu = q0 ? cl((col[i4 + 1] / 255 - (1 - q0)) / (.12 + .5 * q0)) : 0, st = col[i4 + 2] / 255, sc = cl((1 - f) / .42);
           for (let w = 0; w < 3; w++) { let v = A0[w] + (S0[w] - A0[w]) * st; v += (P0[w] - v) * pu; v = f > 1 ? v + (1 - v) * (f - 1) * .8 : v + (Math.pow(v, 1.6) * .80 - v) * sc; c[o4 + w] = v * 255; } continue; }
         if (z) { if (z === 8) { const f = col[i4] / 128, y = col[i4 + 1] / 255; for (let w = 0; w < 3; w++) { const r = 16 - w * 8, v0 = t[2] >> r & 255, v = v0 + ((t[3] >> r & 255) - v0) * y; c[o4 + w] = Math.min(255, f <= 1 ? v * f : v * f + (255 - v) * (f - 1) * .2); } } else { const x = t[z - 1]; if (x !== undefined) for (let w = 0; w < 3; w++) { const v = x >> 16 - w * 8 & 255, f = col[i4 + w] / 128; c[o4 + w] = Math.min(255, f <= 1 ? v * f : v * f + (255 - v) * (f - 1) * .2); } } }
-        if (ex[i4] === 14) { u[o2] = uv[i * 2]; u[o2 + 1] = uv[i * 2 + 1]; } else { u[o2] = B5; u[o2 + 1] = z === 3 || z === 8 ? cod : 0; if (z === 3 && fin === 3) { e[o4] = 10; e[o4 + 3] = 215; } }
+        if (ex[i4] === 14) { u[o2] = uv[i * 2]; u[o2 + 1] = uv[i * 2 + 1]; } else { u[o2] = B5; u[o2 + 1] = z === 3 || z === 8 ? cod : z === 6 || z === 7 ? 0 : cod & ~1023; if (z === 3 && fin === 3) { e[o4] = 10; e[o4 + 3] = 215; } }
       }
       for (let i = 0; i < I.length; i++) ix[b + i] = I[i] + a; a += q; b += I.length;
     }
@@ -190,7 +195,7 @@ function attorno(P, b, x, y, z, a) { const c = Math.cos(a), s = Math.sin(a), t =
 const IRI = [[-.40, .15, 1, 0], [-.45, .70, 0, 1], [-.25, .80, 2, 0], [-.55, .35, 0, 2], [-3, .1, 0, 0]];
 export class Persona extends Figura {
   constructor(R, sarta, look, op = {}) { super(R, sarta, look, { ...op, vs: VS, fs: FS }); }
-  proprie() { const u = {}; for (const k of ['uEa', 'uEb', 'uEc', 'uEd', 'uEe', 'uIg', 'uIf', 'uPu', 'uCl', 'uOb', 'uSa', 'uSb', 'uSc', 'uBa', 'uBc', 'uGa', 'uNa', 'uSg', 'uSl', 'uPe', 'uCp', 'uPt', 'uBi', 'uPc']) u[k] = { value: new T.Vector4() }; for (const k of ['uIa', 'uIb']) u[k] = { value: [new T.Vector3(), new T.Vector3()] }; u.uBb = { value: new T.Vector3() }; return u; }
+  proprie() { const u = {}; for (const k of ['uEa', 'uEb', 'uEc', 'uEd', 'uEe', 'uIg', 'uIf', 'uPu', 'uCl', 'uOb', 'uSa', 'uSb', 'uSc', 'uBa', 'uBc', 'uGa', 'uNa', 'uSg', 'uSl', 'uPe', 'uCp', 'uPt', 'uBi', 'uPc', 'uEm', 'uEp']) u[k] = { value: new T.Vector4() }; for (const k of ['uIa', 'uIb']) u[k] = { value: [new T.Vector3(), new T.Vector3()] }; for (const k of ['uBb', 'uEmA', 'uEmB', 'uLeA', 'uLeB']) u[k] = { value: new T.Vector3() }; return u; }
   vesti(L) { this.K = this.sarta.misure(L); this.misura = mis(L.alt, .86, 1.16); this.scala = this.misura; this.viso(L); super.vesti(L); }
   /** dai campi dell'aspetto ai numeri dello shader del viso */
   viso(L) {
@@ -199,6 +204,7 @@ export class Persona extends Figura {
     u.uIa.value[0].set(...C3(L.iSA)); u.uIa.value[1].set(...C3(L.iDA)); u.uIb.value[0].set(...C3(L.iSB)); u.uIb.value[1].set(...C3(L.iDB)); u.uCl.value.copy(V4(L.cgC, 1)); u.uOb.value.copy(V4(L.omC, L.omb / 100 * .85));
     s('uSa', S.p[0], S.p[1], S.p[2] + c(L.soH) * .014, S.p[3] + c(L.soH) * .014); const sp = mis(L.soS, .45, 1.7); s('uSb', S.q[0], S.q[1] * sp, S.q[2] * sp, S.q[3]); u.uSc.value.copy(V4(L.soC, S.q[1] ? 1 : 0)); s('uBa', L.boc, B.w * mis(L.boL, .62, 1.4), B.y, L.ros / 100); u.uBc.value.copy(V4(L.roC, 1));
     const g = C3(L.guC), p = C3(L.pel); s('uGa', ...g.map((v, i) => v * (.5 + .5 * Math.min(1, p[i] * 1.12))), L.guQ / 100); s('uNa', L.nas, L.len, L.bar === 1 ? 1 : 0, L.gua); u.uSg.value.copy(V4(L.seC, 1)); s('uSl', L.seL, L.seg, 0, 0); s('uPe', L.peF, L.peP, 0, 0); u.uPt.value.copy(V4(L.pe2, 1)); u.uBi.value.copy(V4(L.ocB, 1)); u.uPc.value.copy(V4(L.puC, L.puC === 0x130806 ? 1 : 0)); s('uCp', L.caL / 100, 0, 0, 0); u.uBb.value.set(...C3(L.baC));
+    s('uEm', L.emF, L.emD, mis(L.emG, .55, 1.40), L.emL / 100); const iT = this.sarta.info('top' + L.top); s('uEp', L.emP || iT.cuore ? 1 : 0, L.led, L.cap && L.hat !== 12 ? L.cap : 0, L.cap && L.hat !== 12 || !this.sarta.pk.ha('top' + L.top + 'c') ? .578 : .540); for (const [k, q] of [['uEmA', 'emA'], ['uEmB', 'emB'], ['uLeA', 'leA'], ['uLeB', 'leB']]) u[k].value.set(...C3(L[q]));
   }
   passo(dt, st = {}) { this._dt = Math.min(dt, .1); super.passo(dt, st); }
   /** le mani: aperte o a pugno secondo il gesto */

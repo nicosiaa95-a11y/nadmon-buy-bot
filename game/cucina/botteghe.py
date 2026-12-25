@@ -8,7 +8,7 @@ ORO1, VIO, LAMP = '#ffd043', '#a066ff', '#ffe0a0'
 def esa(r, g=30): return Polygon(arco(r, g, g + 360, 6)[:-1])
 def s_cubo(r=.10, w=.016): c = Point(0, 0); return unary_union([esa(r).difference(esa(r - w)), *[LineString([(0, 0), (r * .94 * math.cos(a), r * .94 * math.sin(a))]).buffer(w * .46, 2) for a in np.radians((90, 210, 330))], esa(r * .30)])
 def s_otta(r=.12): k = .60; return unary_union([Polygon([(0, r), (r * k, .012 + r * .02), (0, -.022)]).buffer(-.004), Polygon([(0, r), (-r * k, .012 + r * .02), (0, -.022)]).buffer(-.004), Polygon([(-r * k, -.016), (0, -.052), (r * k, -.016), (0, -r)]).buffer(-.004)])
-def s_fasce(r=.10): return unary_union([Af.translate(Polygon([(-r + .03 * s, -.018), (r - .03 + .03 * s, -.018), (r + .03 * s, .018), (-r + .03 + .03 * s, .018)]), 0, y) for s, y in ((1, .062), (-1, 0), (1, -.062))])
+def s_fasce(r=.108): return unary_union([Point(0, 0).buffer(r, 16).intersection(Af.rotate(Polygon([(-1, y - .017), (1, y - .017), (1, y + .017), (-1, y + .017)]), 11, origin=(0, y))) for y in (-.076, -.026, .026, .076)]) # un sole tagliato in fasce
 def s_rombo(r=.105): q = lambda k: Polygon([(k, 0), (0, k), (-k, 0), (0, -k)]); return unary_union([q(r).difference(q(r * .66)), q(r * .34)])
 def s_occhio(r=.12): a = Point(0, -r * .75).buffer(r * 1.25, 12).intersection(Point(0, r * .75).buffer(r * 1.25, 12)); return unary_union([a.difference(a.buffer(-.020)), Point(0, 0).buffer(r * .27, 6), Point(0, 0).buffer(r * .12, 4)])
 EMBLEMI = dict(cubo=s_cubo, otta=s_otta, fasce=s_fasce, rombo=s_rombo, occhio=s_occhio)

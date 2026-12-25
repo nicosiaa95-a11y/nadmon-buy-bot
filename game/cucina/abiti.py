@@ -82,8 +82,9 @@ def canali(fn, k, **mappa):
     met = (m.e[:, 0] == METALLO) & (m.s == 0); m.c[met] = np.clip(c[met].mean(1) / .66 * G128, 0, 1)[:, None]; m.s[met] = F_; return m
 # ---- sopra ------------------------------------------------------------------------------------------------------------------------------
 def maglietta(k):
-    f = lambda p: smax(smin(d_corpo(p, .0065, svaso=.005), d_corta(p), .032), .425 - p[:, 1], .012); L = [pesi(capo(f, k, (1500, 600, 230), (-.34, .40, -.18), (.34, .79, .17), polso=False)), girocollo(k), orlo_su(k, lambda p: d_tronco(p) - .0095, .4300, .0062), *manichini(k, .107, .0665)]; return unisci(L + ([pianeta(k, f, 0, .588, .046)] if k < 2 else [pianeta(1, f, 0, .588, .046)]))
-def sportiva(k): m = canali(lambda k: unisci([R.giacca(k), R.cappuccio(k), R.maglia(k)]), k); q = (m.s == 0) & (m.c.mean(1) < .2); m.s[q] = B_; m.c[q] = .5; q = (m.s == 0) & (m.c.mean(1) > .7); m.s[q] = B_ if False else 0; return m
+    f = lambda p: smax(smin(d_corpo(p, .0065, svaso=.005), d_corta(p), .032), .425 - p[:, 1], .012); L = [pesi(capo(f, k, (1500, 600, 230), (-.34, .40, -.18), (.34, .79, .17), polso=False)), girocollo(k), orlo_su(k, lambda p: d_tronco(p) - .0095, .4300, .0062), *manichini(k, .107, .0665)]; return unisci(L)
+def maglietta_m(k): return pianeta(min(k, 1), lambda p: smax(smin(d_corpo(p, .0065, svaso=.005), d_corta(p), .032), .425 - p[:, 1], .012), 0, .588, .046)
+def sportiva(k, fn=lambda k: unisci([R.giacca(k), R.maglia(k)])): m = canali(fn, k); q = (m.s == 0) & (m.c.mean(1) < .2); m.s[q] = B_; m.c[q] = .5; q = (m.s == 0) & (m.c.mean(1) > .7); m.s[q] = B_ if False else 0; return m
 def maglione(k):
     g = lambda p: smin(d_corpo(p, .0135, svaso=.004, pieghe=.8), d_man(p, .0655, .0735, .0690), .038); f = lambda p: smax(g(p), .428 - p[:, 1], .016); m = capo(f, k, (2000, 760, 300), s=LANA); L = []
     if k < 2: m = fasce(m, lambda p: p[:, 1], [(.505, .531), (.550, .562)], lambda q: q.tinta(B_), lambda p: np.abs(p[:, 0]) - .190)
@@ -175,9 +176,9 @@ def armatura(k):
 def canotta(k):
     man = lambda p: dcap(ax(p), B0 + [.004, .004, 0], B1 + [.05, 0, 0], .078, .100); col = lambda p: dell(p, (0, .775, .055), (.074, .098, .120)); d = lambda p: smax(smax(smax(d_corpo(p, .0075, svaso=.006), -man(p), .006), -col(p), .006), .405 - p[:, 1], .010); m = capo(d, k, (1300, 520, 200), (-.24, .38, -.18), (.24, .78, .17), polso=False)
     if k < 2: m = dipingi(m, lambda p: np.minimum(man(p), col(p)) - .0135, lambda q: q.tinta(B_)); m = dipingi(m, lambda p: np.where(p[:, 1] < .5, p[:, 1] - .424, 1.), lambda q: q.tinta(B_)); m = dipingi(m, lambda p: np.where((np.abs(p[:, 0]) > .12) & (p[:, 1] < .60), np.abs(p[:, 2] + .004) - .020, 1.), lambda q: q.tinta(E_))
-    L = [pesi(m)]
-    if k < 2: L.append(cifre(k, '07', d, 0, .545, .074, B_)); b = cifre(k, '07', lambda p: d(p * [1, 1, -1]), 0, .580, .092, B_).rot('y', 180); L.append(pesi(b, 'b'))
-    return unisci(L)
+    return pesi(m)
+def canotta_m(k):
+    k = min(k, 1); man = lambda p: dcap(ax(p), B0 + [.004, .004, 0], B1 + [.05, 0, 0], .078, .100); d = lambda p: smax(smax(d_corpo(p, .0075, svaso=.006), -man(p), .006), .405 - p[:, 1], .010); b = cifre(k, '07', lambda p: d(p * [1, 1, -1]), 0, .580, .092, B_).rot('y', 180); return unisci([cifre(k, '07', d, 0, .545, .074, B_), pesi(b, 'b')])
 def vestito(k):
     b = lambda p: smax(d_corpo(p, .0060, vita=.013, pieghe=0), p[:, 1] - (.742 - .55 * np.maximum(.075 - np.abs(p[:, 0]), 0) * ss(-.02, .06, p[:, 2])), .008); g = lambda p: d_gonna(p, .545, .262, .142, .272, .86, .013, 10, e=.78); d = lambda p: smin(b(p), g(p), .022); L = [pesi2(capo(d, k, (2100, 800, 300), (-.31, .24, -.27), (.31, .78, .25), .0098, polso=False), 'b', (.42, .24, .5))]
     for s in SI: q = st(rid(scol(lambda p: smax(dell(p, B0 + D1 * .030, (.070, .060, .066)) - .0030 * np.sin(np.arctan2(p[:, 2], p[:, 1] - B0[1]) * 9), (ax(p) - B0) @ D1 - .070, .01), (.06, .58, -.09), (.24, .78, .08), .0092), Z(k, 260, 120, 56)), A_, STOFFA, 1.03); q = q if s > 0 else _sx(q); L.append(pesi(q, 'bm'))
@@ -201,12 +202,13 @@ def salopette(k):
     return unisci(L)
 def impermeabile(k):
     d = lambda p: smin(smin(d_corpo(p, .0140, pieghe=.5), d_gonna(p, .54, .238, .158, .236, .82, .005, 6), .045), d_man(p, .0660, .0740, .0730, .7), .036); L = [pesi2(tinto(capo(d, k, (2200, 820, 320), (-.42, .21, -.23), (.42, .79, .22), .0096, s=PIENO), B_, .026), 'bm', LU)]; L[0].lucido(.62)
-    L += [q.mat(PIENO).lucido(.55) for q in polsini(k, B_, r=.0660, h=.0085, alto=1.9, giu=.013)]; L.append(cappuccio_giu(k, [(.012, .724, .130), (.044, .742, .134), (.086, .764, .122), (.126, .786, .078), (.146, .800, .006), (.112, .806, -.086), (.050, .800, -.126), (0, .797, -.132)], [.008, .018, .027, .032, .036, .040, .041, .041], sacco=(0, .716, -.146), sr=(.146, .108, .052))); L[-1].e[:, 0] = np.where(L[-1].s == A_, PIENO, L[-1].e[:, 0]); L[-1].e[:, 3] = np.where(L[-1].s == A_, .5, 0)
+    L += [q.mat(PIENO).lucido(.55) for q in polsini(k, B_, r=.0660, h=.0085, alto=1.9, giu=.013)]; 
     L.append(pesi2(st(striscia([(.004, y, .30) for y in (.705, .640, .560, .470, .380, .300, .248)], d, .0190, .0044, .001, Z(k, 5, 2, 1)), A_, PIENO, 1.08).lucido(.6), 'b', LU))
     if k < 2:
         L += [pesi2(q, 'b', LU) for q in bottoni(k, lambda p: d(p) - .005, [(.004, y) for y in (.650, .560, .470, .380, .300)], .0105, .0075, E_, PIENO, .8)]
         for s in SI: L.append(pesi2(pat(rett(.076, .070, .010, 2), d, s * .124, .372, .0050, 6 * s, A_, 1.07, PIENO).lucido(.6), 'b', LU)); L.append(pesi2(pat(rett(.084, .028, .006, 1), lambda p: d(p) - .004, s * .122, .408, .0052, 6 * s, B_, 1., PIENO).lucido(.6), 'b', LU))
     a = giri(Z(k, 40, 24, 14), 0, 360, False); R_ = .236 + .005 * np.cos(a * 6); L.append(pesi2(st(tubo(np.c_[np.sin(a) * R_, np.full(len(a), .246), -.008 + np.cos(a) * R_ * .82], .0070, Z(k, 5, 4, 4), False, True), B_, PIENO).lucido(.5), 'b', LU)); return unisci(L)
+def impermeabile_c(k): m = cappuccio_giu(k, [(.012, .724, .130), (.044, .742, .134), (.086, .764, .122), (.126, .786, .078), (.146, .800, .006), (.112, .806, -.086), (.050, .800, -.126), (0, .797, -.132)], [.008, .018, .027, .032, .036, .040, .041, .041], sacco=(0, .716, -.146), sr=(.146, .108, .052)); m.e[:, 0] = np.where(m.s == A_, PIENO, m.e[:, 0]); m.e[:, 3] = np.where(m.s == A_, .5, 0); return m
 def tunica(k):
     """veste lunga con le maniche a campana e le stelle ricamate"""
     man = lambda p: smin(dcap(ax(p), B0, B1, .0600, .0700), dcap(ax(p), B1, B2 + D2 * .030, .0700, .1000), .02); d0 = lambda p: smin(d_corpo(p, .0100, vita=.004, pieghe=.4), d_gonna(p, .56, .160, .150, .240, .84, .007, 8), .045); d = lambda p: smin(d0(p), smax(man(p), (ax(p) - B2) @ D2 + .004, .008), .034); m = capo(d, k, (2500, 920, 350), (-.44, .13, -.24), (.44, .79, .23), .0100, polso=False)
@@ -225,15 +227,19 @@ def college(k):
     for t, y, h in ((E_, .4280, .0130),): L.append(orlo_su(k, lambda p: d_tronco(p) - .0080, y, h, t, 1., 2.)); L += polsini(k, t, r=.0570, h=.0150, alto=1.8, om=1.)
     if k < 2:
         L.append(orlo_su(k, lambda p: d_tronco(p) - .0205, .4280, .0036, B_, 1., 1.2)); L += [rigido(st(anello_asse((B2 - D2 * .010) * V3(s, 1, 1), D2 * V3(s, 1, 1), .0690, .0036, Z(k, 18, 11), 4), B_, STOFFA), 'avS' if s > 0 else 'avD') for s in SI]; L += [rigido(q, 'petto') for q in bottoni(k, d, [(.020, y) for y in (.660, .606, .552, .498, .452)], .0085, .0060)]
-        a = .070; w = a * .78; g = a * .22; N = [(-w / 2, -a / 2), (-w / 2 + g, -a / 2), (-w / 2 + g, a * .12), (w / 2 - g, -a / 2), (w / 2, -a / 2), (w / 2, a / 2), (w / 2 - g, a / 2), (w / 2 - g, -a * .12), (-w / 2 + g, a / 2), (-w / 2, a / 2)]; c = np.array(N); L.append(pesi(pat(c * 1.16, d, .088, .610, .0030, 4, E_, 1., LANA), 'b')); L.append(pesi(pat(c, d, .088, .610, .0052, 4, B_, 1., LANA), 'b'))
-        for s in SI: L.append(pesi(pat(rett(.062, .013, .004, 1), d, s * .106, .488, .0046, -52 * s, B_), 'b'))
-    L.append(collo_alto(k, E_, [(.034, .696, .134), (.060, .732, .112), (.086, .758, .060), (.092, .769, -.016), (.064, .774, -.078), (0, .775, -.096)], [.010, .015, .019, .022, .023, .023], STOFFA)); return unisci(L)
+    L.append(collo_alto(k, E_, [(.034, .696, .134), (.060, .732, .112), (.086, .758, .060), (.092, .769, -.016), (.064, .774, -.078), (0, .775, -.096)], [.010, .015, .019, .022, .023, .023], STOFFA))
+    if k < 2: L += [pesi(pat(rett(.062, .013, .004, 1), d, s * .106, .488, .0046, -52 * s, B_), 'b') for s in SI]
+    return unisci(L)
+def college_m(k):
+    k = min(k, 1); d = lambda p: smin(d_corpo(p, .0140), d_man(p, .0650, .0730, .0690, 1.1), .036); a = .070; w = a * .78; g = a * .22; N = [(-w / 2, -a / 2), (-w / 2 + g, -a / 2), (-w / 2 + g, a * .12), (w / 2 - g, -a / 2), (w / 2, -a / 2), (w / 2, a / 2), (w / 2 - g, a / 2), (w / 2 - g, -a * .12), (-w / 2 + g, a / 2), (-w / 2, a / 2)]; c = np.array(N); return pesi(unisci([pat(c * 1.16, d, .088, .610, .0030, 4, E_, 1., LANA), pat(c, d, .088, .610, .0052, 4, B_, 1., LANA)]), 'b')
 def sotto_a(y0=.60, y1=.424, r0=.171, r1=.171, sch=.80, e=.9, via=.013, n=6):
     """quanto spazio c'e' sotto il capo: il gioco ci fa rientrare tasche, cinghie e cinture dei pantaloni [schiacciamento, y in basso, passo, raggi...]"""
     y = np.linspace(y1 + .004, .484, n); return [sch, round(float(y[0]), 4), round(float(y[1] - y[0]), 5), *[round(float(r0 + (r1 - r0) * np.clip((y0 - q) / (y0 - y1), 0, 1) ** e - via), 4) for q in y]]
 SO = sotto_a()
-for i, (f, e) in enumerate(((maglietta, dict(braccia=1)), (None, None), (sportiva, dict(largo=1.06, sotto=sotto_a(y1=.388))), (maglione, {}), (pilota, dict(largo=1.07)), (gilet, {}), (cappotto, dict(largo=1.13, sotto=sotto_a(.52, .205, .168, .238))), (completo, dict(sotto=sotto_a(y1=.396))), (kimono, dict(braccia=1, sotto=sotto_a(.50, .262, .166, .200))), (poncho, dict(largo=1.16)), (armatura, {}), (canotta, dict(braccia=1)), (vestito, dict(braccia=1, intero=1, gambe=1)), (salopette, dict(braccia=1, intero=1)), (impermeabile, dict(largo=1.10, sotto=sotto_a(.54, .238, .158, .236, .82))), (tunica, dict(braccia=1, largo=1.06, sotto=sotto_a(.56, .160, .150, .240, .84))), (college, dict(largo=1.06)))):
+for i, (f, e) in enumerate(((maglietta, dict(braccia=1)), (None, None), (sportiva, dict(largo=1.06, cuore=1, sotto=sotto_a(y1=.388))), (maglione, {}), (pilota, dict(largo=1.07, cuore=1)), (gilet, dict(cuore=1)), (cappotto, dict(largo=1.13, sotto=sotto_a(.52, .205, .168, .238))), (completo, dict(cuore=1, sotto=sotto_a(y1=.396))), (kimono, dict(braccia=1, cuore=1, sotto=sotto_a(.50, .262, .166, .200))), (poncho, dict(largo=1.16)), (armatura, {}), (canotta, dict(braccia=1)), (vestito, dict(braccia=1, intero=1, gambe=1)), (salopette, dict(braccia=1, intero=1)), (impermeabile, dict(largo=1.10, sotto=sotto_a(.54, .238, .158, .236, .82))), (tunica, dict(braccia=1, largo=1.06, sotto=sotto_a(.56, .160, .150, .240, .84))), (college, dict(largo=1.06, cuore=1)))):
     if f: pz(f'top{i}', f, 'abito', **{'sotto': SO, **e})
+pz('top2c', lambda k: sportiva(k, R.cappuccio), 'abito'); pz('top14c', impermeabile_c, 'abito')
+for i, f, c in ((0, maglietta_m, 0), (11, canotta_m, 0), (16, college_m, 1)): pz(f'top{i}m', f, None, .10, cuore=c) # disegni sul petto: una stampa scelta li sostituisce
 # ---- sotto ------------------------------------------------------------------------------------------------------------------------------
 def d_gambe(p, r0=.0820, r1=.0780, r2=.0780, giu=.150, pieghe=1., fondo=.055):
     q = ax(p); y = p[:, 1]; d = smin(dcap(q, G0, G1, r0, r1), dcap(q, G1, G2 + [0, fondo, 0], r1, r2), .02); d = smin(d, dell(p, (0, .408, -.006), (.135, .071, .111)), .045); return smax(d - pieghe * (.0036 * np.sin(y * 92. + q[:, 2] * 16. + q[:, 0] * 12.) * ss(.285, .215, y) + .0014 * np.sin(y * 55. + q[:, 2] * 26.)), giu - y, .012)

@@ -213,16 +213,17 @@ def felpa(k):
     if k == 0:
         for s in (1, -1): z = V3(s, 1, 1); o.append(cucitura(np.array([(.158, .744, .040), (.150, .712, .078), (.136, .672, .104), (.128, .628, .112), (.134, .590, .100)]) * z, f, .0010, k, .95)); o.append(cucitura(np.array([(.158, .744, -.050), (.150, .706, -.088), (.138, .660, -.108), (.134, .600, -.104)]) * z, f, .0010, k, .95))
     L.append(pesi(unisci(o), 'b')); L += polsini(k)
-    L.append(cappuccio_giu(k, [(.012, .724, .126), (.044, .742, .130), (.086, .764, .118), (.126, .786, .074), (.146, .800, .004), (.112, .806, -.086), (.050, .804, -.132), (0, .802, -.142)], [.008, .018, .027, .034, .040, .046, .048, .048]))
     a = np.linspace(0, 2 * math.pi, Z(k, 20, 12, 8), False); L.append(rigido(st(tubo(np.c_[np.sin(a) * .060, .7540 - np.cos(a) * .010, -.006 + np.cos(a) * .066], .0095, Z(k, 6, 5, 4), False, True), B_, STOFFA), 'petto')); chiaro(L[-1], .78) # girocollo della maglia sotto
     v = st(rid(scol(lambda p: smax(d_tronco(p) + .004, np.maximum(np.abs(p[:, 0]) - .075, .690 - p[:, 1]), .01), (-.09, .67, .0), (.09, .79, .14), .010), Z(k, 160, 70, 30)), B_, STOFFA, .98); L.append(rigido(chiaro(v, .72), 'petto'))
     for s in (1, -1):
         x = s * .0800; q = []
         if k == 0: q.append(occhiello((x, .7610, .1475), k=k))
         q.append(laccio([(x, .7600, .1440), (x * 1.01, .7420, .1560), (x * 1.03, .7000, .1500), (x * 1.05, .6480, .1500 - .004), (x * 1.06, .6330, .1470)], k, B_)); L.append(rigido(unisci(q), 'petto'))
-    if k < 2: L.append(rigido(stemmino(k, g, .1120, .6720), 'petto'))
     return unisci(L)
+# il cappuccio abbassato e lo stemma stanno a parte: il gioco li toglie quando il cappuccio e' alzato o quando si sceglie una stampa
 pz('top1', felpa, 'corpo', sotto=[.80, .426, .0116, .158, .158, .158, .158, .158, .158])
+pz('top1c', lambda k: cappuccio_giu(k, [(.012, .724, .126), (.044, .742, .130), (.086, .764, .118), (.126, .786, .074), (.146, .800, .004), (.112, .806, -.086), (.050, .804, -.132), (0, .802, -.142)], [.008, .018, .027, .034, .040, .046, .048, .048]), 'corpo')
+pz('top1m', lambda k: rigido(stemmino(k, lambda p: smin(d_tronco(p) - .008, d_manica_a(p, pieghe=0), .036), .1120, .6720), 'petto'), None, .10, cuore=1)
 def _chiave():
     r = .0405; a = np.radians(np.linspace(-66, 246, 30)); T_ = np.c_[np.cos(a), np.sin(a)] * r; S = [(-.0165, -.0400), (-.0125, -.0440), (-.0125, -.0490), (-.0172, -.0512), (-.0172, -.0565), (-.0125, -.0590), (-.0125, -.0960), (-.0160, -.0985), (-.0160, -.1060), (-.0118, -.1095), (-.0150, -.1200), (.0040, -.1346), (.0165, -.1230), (.0165, -.1126), (.0395, -.1126), (.0395, -.0977), (.0165, -.0977), (.0165, -.0915), (.0378, -.0915), (.0378, -.0774), (.0165, -.0774), (.0165, -.0400)]; h = np.radians(np.linspace(-58, 238, 16)); F = np.r_[np.c_[np.cos(h), np.sin(h)] * .0100 + [.0010, .0020], [(-.0042, -.0230), (.0062, -.0230)]]; return np.r_[T_, S], F
 def chiave(k):
@@ -314,4 +315,4 @@ def cuoci(uscita, solo=None, operai=4):
     for n in PEZZI: L = Q.get(n) or pickle.load(open(f'{DISP}/{n}.pk', 'rb')); A.mesh(n, *L[1:], reticolo=RET, da=1, **EXTRA[n]); F.mesh(n, L[0], reticolo=RET); print(n, [len(m.t) for m in L], end='  ' if n not in Q else ' *  ')
     print(); return A.scrivi(uscita), F.scrivi(uscita.replace('.txt', '_fini.txt'))
 if __name__ == '__main__':
-    import time; t0 = time.time(); import persone, chiome, abiti, accessori; print(persone.cuoci(sys.argv[1], sys.argv[2:] or None), round(time.time() - t0, 1), 's')
+    import time; t0 = time.time(); import persone, chiome, abiti, accessori, cripto; print(persone.cuoci(sys.argv[1], sys.argv[2:] or None), round(time.time() - t0, 1), 's')

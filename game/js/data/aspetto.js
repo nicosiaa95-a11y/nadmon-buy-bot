@@ -16,6 +16,8 @@ export const CAMPI = [
   ['cal', 'c', 0xf2ece6], ['luc', 'c', 0x39dcff], ['fer', 'c', 0xc9ccd4],
   // disegno sulla pelle e suo colore, bianco dell'occhio, pupilla
   ['peP', 'n', 0], ['pe2', 'c', 0x39dcff], ['ocB', 'c', 0xffffff], ['puC', 'c', 0x130806],
+  // cappuccio; stampa davanti, dove, dietro, misura, luce e colori; linee al neon e colori
+  ['cap', 'n', 0], ['emF', 'n', 0], ['emP', 'n', 0], ['emD', 'n', 0], ['emG', 'q', 50], ['emL', 'q', 0], ['emA', 'c', 0xffffff], ['emB', 'c', 0xffffff], ['led', 'n', 0], ['leA', 'c', 0xb37aff], ['leB', 'c', 0x39dcff],
 ];
 export const TIPO = Object.fromEntries(CAMPI.map(([k, t]) => [k, t])), BASE = Object.fromEntries(CAMPI.map(([k, , d]) => [k, d]));
 /** il personaggio dell'amministratore, ricalcato dalla sua immagine */

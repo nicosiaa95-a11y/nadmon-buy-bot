@@ -4,7 +4,7 @@ import { h, icon, ui, sheet } from './ui.js';
 import { G, save } from '../state.js';
 import { emit } from '../core/util.js';
 import { TIPO, codice, daCodice } from '../data/aspetto.js';
-import { CAPI, CAPELLI, BARBE, ORECCHIE, ORECCHINI, FANTASIE, FINITURE_T, PARTI } from '../data/capi.js';
+import { CAPI, CAPELLI, BARBE, ORECCHIE, ORECCHINI, FANTASIE, FINITURE_T, PARTI, EMBLEMI, LINEE, CAPPUCCI, TINTE_E, TINTE_A, CORREDO } from '../data/capi.js';
 import { OCCHI_F, SOPRA_F, BOCCA_F, NASO_F, PUPILLE, RIFLESSI, IRIDI, GUANCE, LENTIGGINI, SEGNI, LATI, PELLE_F, CIGLIA } from '../data/viso.js';
 import { FAMIGLIE, PELLI, CHIOME, nomeTinta } from '../data/tinte.js';
 import { COMPLETI, aCaso } from '../data/gente.js';
@@ -14,6 +14,7 @@ const FONDO = 0x4a3782, ARMADIO = 24, nomi = L => L.map(x => typeof x === 'strin
    v = inquadratura dal vivo · f = inquadratura delle caselle · m = modelli [campo, nomi] · q = cursori [campo, nome, 1 se parte da zero]
    s = scelte brevi [campo, nomi, etichetta] · c = canali di colore [campo, nome, tinte in più, quando si vede] · via = campi azzerati mentre si lavora qui */
 const pelle = ['pel', 'Pelle', 'pelli'], occhi = [['iSA', 'Sopra'], ['iSB', 'Sotto']], chioma = [['caA', 'Capelli', 'chiome'], ['caP', 'Punte', 'chiome'], ['caS', 'Ciocche', 'chiome']];
+const conE = L => L.emF || L.emD, stampa = { q: [['emG', 'Grandezza'], ['emL', 'Luce', 1]], c: [['emA', 'Stampa sopra', 0, conE], ['emB', 'Stampa sotto', 0, conE]] };
 const capo = (s, v, f = v, via = []) => ({ id: s, n: CAPI[s].n, cap: s, v, f, via, m: [s, nomi(CAPI[s].v)] });
 const SEZIONI = [
   { id: 'idee', n: 'Idee', ic: 'gruccia', p: [{ id: 'completi', n: 'Completi', v: 'tutto' }, { id: 'salvati', n: 'I tuoi', v: 'tutto' }] },
@@ -40,12 +41,20 @@ const SEZIONI = [
     { id: 'dettaglio', n: 'Dettaglio', v: 'testa', f: 'testa', via: ['hat'], m: ['caX', nomi(CAPELLI.caX.v)], c: chioma },
     { id: 'sfumature', n: 'Sfumature', v: 'testa', f: 'testa', via: ['hat'], q: [['caQ', 'Punte colorate', 1], ['caL', 'Luce', 1]], c: chioma }] },
   { id: 'vestiti', n: 'Vestiti', ic: 'shirt', p: [{ ...capo('top', 'busto', 'busto', ['bac']), togli: { nec: 0 } }, capo('leg', 'gambe'), capo('fee', 'piedi'), capo('glo', 'mani'), { id: 'finiture', n: 'Calze e luci', v: 'tutto', c: [['cal', 'Calze'], ['luc', 'Luci'], ['fer', 'Metallo']] }] },
+  { id: 'stampe', n: 'Stampe e neon', ic: 'stemma', p: [
+    { id: 'petto', n: 'Davanti', v: 'busto', f: 'petto', via: ['bac', 'nec'], m: ['emF', nomi(EMBLEMI)], s: [['emP', ['Al centro', 'Sul cuore'], 'Dove']], ...stampa },
+    { id: 'retro', n: 'Sulla schiena', v: 'schiena', f: 'dorso', via: ['bac'], m: ['emD', nomi(EMBLEMI)], ...stampa },
+    { id: 'linee', n: 'Linee al neon', v: 'tutto', f: 'busto', via: ['bac'], m: ['led', LINEE], c: [['leA', 'Neon sopra', 0, L => L.led], ['leB', 'Neon sotto', 0, L => L.led]] },
+    { id: 'cappuccio', n: 'Cappuccio', v: 'testa', f: 'testa', via: ['hat'], m: ['cap', CAPPUCCI], c: [['topA', 'Tessuto'], ['topB', 'Fodera']] }] },
   { id: 'accessori', n: 'Accessori', ic: 'cappello', p: [capo('hat', 'testa'), capo('eye', 'viso'), capo('nec', 'busto', 'collo'), { id: 'orecchini', n: 'Orecchini', v: 'orecchio', f: 'orecchio', via: ['hat'], m: ['orn', nomi(ORECCHINI)], c: [['orC', 'Orecchini', 0, L => L.orn > 0]] }, capo('bac', 'schiena')] },
 ];
 // chi mette un accessorio per la prima volta lo trova già in tinta, non bianco
 const PRIME = { hat: [0x3a2a8c, 0xf5c542, 0x39dcff], eye: [0x16151a, 0x39dcff, 0xf5c542], nec: [0x8a2ff0, 0xf5c542, 0x1d9bf0], glo: [0x23213a, 0xf5c542, 0xffffff], bac: [0x3a2a8c, 0xf5c542, 0x39dcff] };
 const lontano = (a, b) => Math.abs((a >> 16) - (b >> 16)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.abs((a & 255) - (b & 255)) > 90, stacca2 = (L, s, i) => { if (!i || lontano(L[s + 'A'], L[s + 'B'])) return {}; const c = L[s + 'C']; return { [s + 'B']: lontano(L[s + 'A'], c) ? c : lontano(L[s + 'A'], 0x7a4be0) ? 0x7a4be0 : 0x39dcff }; };
-const prime = (L, s, i) => i && !L[s] && PRIME[s] && [0, 1, 2].every(j => L[s + 'ABC'[j]] === 0xffffff) ? { [s + 'A']: PRIME[s][0], [s + 'B']: PRIME[s][1], [s + 'C']: PRIME[s][2] } : {};
+const uguali = (L, s, c) => [0, 1, 2].every(j => L[s + 'ABC'[j]] === c[j]), prime = (L, s, i) => { if (!i || !PRIME[s] || !(!L[s] && uguali(L, s, [0xffffff, 0xffffff, 0xffffff]) || [PRIME[s], ...Object.values(TINTE_A[s] || {})].some(c => uguali(L, s, c)))) return {}; const c = TINTE_A[s]?.[i] || PRIME[s]; return { [s + 'A']: c[0], [s + 'B']: c[1], [s + 'C']: c[2] }; };
+// un capo a tema arriva con il suo corredo; tornando a un capo qualunque si ritrovano tessuto e stampa di prima. Una stampa mai ritoccata cambia colori insieme al disegno
+const TEMA = Object.keys(CORREDO.top[17]), buio = (c, k) => [16, 8, 0].reduce((v, s) => v | Math.round((c >> s & 255) * k) << s, 0), chiaro = c => (c >> 16) * .3 + (c >> 8 & 255) * .59 + (c & 255) * .11 > 176, dueE = (i, c) => chiaro(c) ? [buio(TINTE_E[i][1], .92), buio(TINTE_E[i][1], .52)] : TINTE_E[i]; // su un tessuto chiaro la stampa si scurisce
+const tinge = (L, i) => { if (!i) return {}; const a = conE(L), n = dueE(i, L.topA); return !a || [TINTE_E[a], dueE(a, L.topA)].some(c => L.emA === c[0] && L.emB === c[1]) ? { emA: n[0], emB: n[1], ...(a || L.emL ? {} : { emL: 45 }) } : {}; };
 // dove si tocca il corpo: sezione e parte, punto a riposo in metri (x vale da tutti e due i lati), raggio; il cappello vince sui capelli se c'è
 const TOCCHI = [['occhi', 'forma', .12, .975, .25, .062], ['viso', 'sopracciglia', .11, 1.062, .24, .034], ['viso', 'naso', 0, .914, .28, .026], ['viso', 'bocca', 0, .862, .27, .036], ['viso', 'guance', .185, .895, .20, .042], ['corpo', 'orecchie', .285, .955, -.01, .046], ['capelli', 'davanti', 0, 1.19, .20, .10], ['capelli', 'davanti', .19, 1.15, .10, .10], ['capelli', 'dietro', 0, 1.06, -.27, .17], ['capelli', 'dietro', .25, 1.02, -.12, .10], ['accessori', 'nec', 0, .745, .12, .034], ['vestiti', 'top', 0, .60, .14, .09], ['vestiti', 'top', .17, .60, 0, .07], ['accessori', 'bac', 0, .60, -.15, .12], ['vestiti', 'glo', .26, .43, .02, .06], ['vestiti', 'leg', .085, .27, .05, .09], ['vestiti', 'leg', .085, .27, -.06, .09], ['vestiti', 'fee', .09, .06, .07, .07], ['vestiti', 'fee', .09, .06, -.06, .06]];
 
@@ -59,7 +68,7 @@ function sfuma(el) { const v = () => { const d = el.scrollWidth - el.clientWidth
 
 /** l'atelier: args {nuovo} = si crea il personaggio, si va avanti con la casa */
 function atelier(api, titolo) {
-  const V = G.vill, pl = V.pl, L = { ...G.s.look }, S = V.S, nuovo = !!api.args?.nuovo, passato = [], futuro = [], ultima = {}; let sez = SEZIONI[nuovo ? 1 : 5], par = sez.p[0], asp = 'm', can = null, fam = '', griglia = [], due = 0, sporco = 0, tG = 0, ultG = '', ultT = 0;
+  const V = G.vill, pl = V.pl, L = { ...G.s.look }, S = V.S, nuovo = !!api.args?.nuovo, passato = [], futuro = [], ultima = {}; let sez = SEZIONI[nuovo ? 1 : 5], par = sez.p[0], asp = 'm', can = null, fam = '', griglia = [], due = 0, sporco = 0, tG = 0, ultG = '', ultT = 0, resto = null;
   api.L = L; const corpo = h('div.atelier'), scheda = h('div.scheda-parte'), tav = h('div.tavolozza'), aspetti = h('div.pasti.aspetti', { role: 'group', 'aria-label': 'Che cosa cambiare', hidden: true });
   // dal vivo: al massimo un cambio per fotogramma
   const via = p => ({ ...Object.fromEntries((p.via || []).map(k => [k, 0])), ...(p.mostra || {}) }), vesti = () => { sporco = 0; pl.g.vesti({ ...L, ...via(par) }); }, dopo = () => { if (!sporco) sporco = requestAnimationFrame(vesti); };
@@ -71,7 +80,7 @@ function atelier(api, titolo) {
   const ritrai = () => { for (const q of griglia) G.ritratti.chiedi(q.look(), q.f, FONDO, { c: q.c }); }, poi = (ms = 420) => { clearTimeout(tG); tG = setTimeout(ritrai, ms); };
   const casella = (f, look, o, ...altro) => { const c = G.ritratti.chiedi(look(), f, FONDO); griglia.push({ f, look, c }); return h('button.capo', o, c, h('span.nome', o['aria-label']), ...altro); };
   const segna = (el, b) => { for (const x of el.querySelectorAll('[aria-pressed]')) x.setAttribute('aria-pressed', String(x === b)); };
-  const usa = (k, v, g) => { ricorda(g || k); Object.assign(L, cambi(k, v)); dopo(); }, cambi = (k, i) => ({ ...(CAPI[k] ? prime(L, k, i) : /P$/.test(k) && CAPI[k.slice(0, -1)] ? stacca2(L, k.slice(0, -1), i) : {}), [k]: i });
+  const usa = (k, v, g) => { ricorda(g || k); if (k === 'top' && CORREDO.top[v] && !CORREDO.top[L.top]) resto = Object.fromEntries(TEMA.map(q => [q, L[q]])); Object.assign(L, cambi(k, v)); dopo(); }, cambi = (k, i) => ({ ...(k === 'top' ? i === L.top ? {} : CORREDO.top[i] || CORREDO.top[L.top] && resto || {} : k === 'emF' || k === 'emD' ? tinge(L, i) : CAPI[k] ? prime(L, k, i) : /P$/.test(k) && CAPI[k.slice(0, -1)] ? stacca2(L, k.slice(0, -1), i) : {}), [k]: i });
 
   // ---- modelli, misure, scelte brevi
   const modelli = (k, N, f, altri = {}) => { const el = h('div.griglia', { role: 'group', 'aria-label': par.n }, N.map((n, i) => casella(f, () => ({ ...L, ...via(par), ...par.togli, ...altri, ...cambi(k, i) }), { 'aria-pressed': String(L[k] === i), 'aria-label': n, title: n, onclick: e => { if (L[k] === i) return; usa(k, i); segna(el, e.currentTarget); pl.g.atterra(.45); emit('ui', 'sel'); viste(); tavolozza(); nota(); } }))); return el; };

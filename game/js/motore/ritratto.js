@@ -6,7 +6,7 @@ import { Persona } from './persona.js';
 import { codice } from '../data/aspetto.js';
 const RAD = Math.PI / 180, Q = 900; // sta lassù, fuori dalle ombre del villaggio
 // vista: [altezza del punto guardato, distanza, giro, inclinazione, di lato]
-const VISTE = { viso: [1.04, 2.14, 19, 2], occhi: [.985, .86, 9, 0], bocca: [.885, .78, 13, 1], testa: [1.10, 2.65, 26, 6], nuca: [1.05, 2.7, 206, 6], orecchio: [.97, 1.15, 74, 2], collo: [.76, 1.75, 14, 4], busto: [.60, 2.25, 18, 6], mani: [.50, 1.25, 38, 6, .28], gambe: [.31, 1.95, 20, 8], piedi: [.12, 1.4, 32, 18], posa: [.72, 3.85, 20, 6], terra: [.50, 2.95, 26, 9], schiena: [.66, 2.9, 206, 8], tutto: [.71, 4.0, 22, 7] };
+const VISTE = { viso: [1.04, 2.14, 19, 2], occhi: [.985, .86, 9, 0], bocca: [.885, .78, 13, 1], testa: [1.10, 2.65, 26, 6], nuca: [1.05, 2.7, 206, 6], orecchio: [.97, 1.15, 74, 2], collo: [.76, 1.75, 14, 4], busto: [.60, 2.25, 18, 6], mani: [.50, 1.25, 38, 6, .28], gambe: [.31, 1.95, 20, 8], piedi: [.12, 1.4, 32, 18], posa: [.72, 3.85, 20, 6], terra: [.50, 2.95, 26, 9], schiena: [.66, 2.9, 206, 8], petto: [.60, 1.60, 12, 4], dorso: [.60, 1.65, 194, 4], tutto: [.71, 4.0, 22, 7] };
 export class Ritratti {
   constructor(R, S, n = 160) {
     this.R = R; this.n = n; this.sc = new T.Scene(); this.sc.matrixWorldAutoUpdate = false; this.cam = new T.PerspectiveCamera(24, 1, .2, 40); this.lastre = {}; this.coda = []; this.fatti = new Map(); this.S = S; this.g = null;
