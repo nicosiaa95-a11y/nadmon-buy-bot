@@ -81,7 +81,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
  if(st==20.&&uPavi.z>.5){ float f=1.-s01(dot(N,V)); f*=f; vec2 p=gl_FragCoord.xy*uPx,k=uPx*(2.5+uPavi.w*5.); p.y+=(t.a-.5)*uPavi.w*.030; p.x+=(t.g-.5)*uPavi.w*.012; vec3 r=lin((texture(uRifl,p+k).rgb+texture(uRifl,p-k).rgb+texture(uRifl,p+vec2(k.x,-k.y)).rgb+texture(uRifl,p+vec2(-k.x,k.y)).rgb)*.25); c+=r*uPavi.x*(.30+1.2*f)*(.5+.5*t.a)*ao; }
 #endif
  // i tubi al neon (luce piena, senza lucido) hanno il cuore chiaro e il colore sui bordi
- float neon=step(.90,luce)*step(luc0,.06)*step(st,.5),lg=mix(LUCE_G,.80,neon),acc=luce*(lg+(1.-lg)*uNotte); vec3 lc=alb*(1.45+.35*uNotte)*(1.-.30*vetro); if(neon>.5){float q=s01(dot(N,V)); q*=q; lc=mix(alb*1.18,alb*.92+.24,q*q*.75);} c=mix(c,lc,s01(acc)); acc*=1.-.42*vetro; c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
+ float neon=step(.90,luce)*step(luc0,.06)*step(st,.5),lg=mix(LUCE_G,.80,neon),acc=luce*(lg+(1.-lg)*uNotte); vec3 lc=alb*(1.45+.35*uNotte)*(1.-.30*vetro); if(neon>.5){float q=s01(dot(N,V)); q*=q; lc=mix(alb*1.18,alb*1.02+.10,q*q*.75);} c=mix(c,lc,s01(acc)); acc*=1.-.42*vetro; c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
 #ifdef VELO // davanti a chi gioca: gli alberi si velano tutti, pareti e tetti si aprono in un cerchio sfumato; ciò che è addosso alla telecamera svanisce
  vec2 bq=(gl_FragCoord.xy-uBuco.xy)/max(uBuco.z,1.); float via=smoothstep(6.4,3.2,1./gl_FragCoord.w)*.96;
 #if VELO==2
