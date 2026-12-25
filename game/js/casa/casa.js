@@ -36,9 +36,9 @@ export const immagineDi = n => arte.get(n);
 /** punto del mondo a (u, v) metri da un mobile, nel suo verso (v = davanti) */
 export const locale = (m, u, v) => { const a = m[3] * OTT, s = Math.sin(a), c = Math.cos(a); return [CX + m[1] + u * c + v * s, CZ + m[2] + v * c - u * s]; };
 /** posti a sedere: [di lato, in avanti, quota del cuscino] */
-const SEDILI = { cuccia: [[0, .08, .43]], divano: [[-.36, .13, .50], [.36, .13, .50]], poltrona: [[0, .07, .50]], sedia: [[0, .03, .54]], pouf: [[0, 0, .37]] };
+const SEDILI = { cuccia: [[0, .08, .43]], divano: [[-.36, .27, .515], [.36, .27, .515]], poltrona: [[0, .15, .505]], sedia: [[0, .03, .54]], pouf: [[0, 0, .37]] };
 /** letti: in avanti e quota del bacino di chi dorme */
-const LETTI = { letto: { u: -.10, v: -.10, y: .625, lato: -1 }, amaca: { v: 0, y: .50, lato: 1, tipo: 4 } };
+const LETTI = { letto: { u: -.10, v: -.10, y: .555, lato: -1 }, amaca: { v: 0, y: .42, lato: 1, tipo: 4 } };
 
 export class Casa {
   constructor(V, pa) {
