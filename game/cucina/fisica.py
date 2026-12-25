@@ -85,9 +85,9 @@ def fiume(pk):
 if __name__ == '__main__':
     ca = leggi('../data/case.txt'); ve = leggi('../data/verde.txt'); M = {}
     for n in ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'sartoria', 'emporio'): M[n] = solidi(ca, n, .30, 1.15, sempl=.07)
-    for n, z in (('casa2', 2.49), ('casa3', 2.19)): M[n]['d'] = [[0, z, .84, .16]] # gradino davanti alla porta
-    M['casa0']['d'] = [[0, 2.28, 1.20, .05], [0, 2.20, .98, .11]]
-    M['casa4']['d'] = [[0, 0, 2.58, .16]]; M['casa1']['d'] = [[0, 2.30, .92, .09], [0, 2.10, .88, .187], [0, 1.72, .92, .28]]
+    def gradi(*L): return [[round(x, 3), round(z, 3), r, h] for w, z0, z1, h in L for r in [min(.54, (z1 - z0) / 2 + .2)] for z in np.arange(z1 - r, z0 + r - .3, -.62) for x in (-(w - r), 0, w - r)] # gradini larghi w da z0 a z1, alti h
+    M['casa0']['d'] = [[0, 2.28, 1.20, .05], [0, 2.20, .98, .11]]; M['casa1']['d'] = [[0, 2.30, .92, .09], [0, 2.10, .88, .187], [0, 1.72, .92, .28]]
+    M['casa2']['d'] = gradi((1.02, 2.9, 3.52, .08), (.98, 2.6, 3.20, .16), (.94, 1.7, 2.90, .24)); M['casa3']['d'] = gradi((1.0, 2.5, 3.06, .09), (.96, 2.2, 2.74, .18), (.92, 1.4, 2.44, .26)); M['casa4']['d'] = gradi((.98, 2.5, 3.06, .07), (.94, 2.2, 2.74, .14), (.90, 1.2, 2.44, .21))
     for n in ('sartoria', 'emporio'): M[n]['d'] = [[0, 2.02, .80, .20]]
     for n in ('lampione', 'lampione2', 'paletto', 'panchina', 'staccionata', 'bacheca', 'cartello', 'posta', 'stendardo', 'cassa', 'barile', 'vasca', 'fioriera', 'braciere', 'totem1', 'totem2', 'totem3', 'totem4'): M[n] = solidi(ca, n, .12, .9)
     for n in ('guglia1', 'guglia2'): M[n] = solidi(ca, n, 1.5, 4.5, sempl=.12)

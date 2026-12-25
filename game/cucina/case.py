@@ -2,7 +2,7 @@
 # Tinte cambiabili: 1 muri, 2 tetto, 3 porta e infissi, 4 accento. Le luci (per la mappa dei lampioni) stanno in LUCI.
 from forme import *
 import piante as Pi
-import cyber as Y, arredi as A, onda as On, botteghe as Q
+import cyber as Y, arredi as A, onda as On, botteghe as Q, ville as Z
 LUCI = {}; CREMA = '#808080'  # .5 = tinta piena
 AMBRA = '#ffc873'; LEGNO1, LEGNO2 = '#8c6552', '#b98a6c'; PIETRA1, PIETRA2 = '#4b4390', '#a296de'; OTTONE = '#e9b866'; MET1, MET2 = '#8f83c9', '#d9d2f2'
 def slot(m, k, v=.5): m.c[:] = v; return m.tinta(k)
@@ -401,7 +401,7 @@ def cassetta_posta():
     b = lastra(portale(.34, .36, 8), .46, .03, seg=2).tr(0, .82, -.23); P = [slot(b, 4, .5).mat(METALLO).lucido(.4), tornio([(.05, 0), (.045, .84)], 8).col('#8a624f', '#b98a6c').mat(CORTECCIA, .8), lastra(portale(.27, .28, 8), .015, 0).tr(0, .85, .232).col('#fff4e0'), scatola(.025, .26, .05, .01).tr(.20, .95, .05).col('#ff6fa5')]; return ao(unisci(P), .6, 32, passo=.004, mxs=2)
 def stendardo_palo(): P = [tornio(raccorda([(.13, 0), (.13, .10), (.06, .18), (.05, 3.5), (.09, 3.55), (0, 3.68)], .02, 2), 10, 30).col('#5b4a86', '#8f7fcf').mat(METALLO).lucido(.3), stendardo(1.9, .72).tr(0, 3.30, .10), tubo([(0, 3.33, 0), (0, 3.33, .10)], .025, 5).col(OTTONE)]; return ao(unisci(P), 1.2, 32, passo=.01, mxs=2)
 def tutti():
-    return dict(casa0=Y.bitcoin, casa1=On.chiave, casa2=lambda: casa(2), casa3=torre, casa4=razzo, cupola=cupola, osservatorio=osservatorio, sartoria=Q.negozio, emporio=Q.emporio, lampione=lambda: Y.lampione(), lampione2=lambda: Y.lampione('#d79bff', '#b45cff', (.72, .42, 1.), 'lampione2', 'lumaca'), paletto=Y.paletto, panchina=A.panchina, staccionata=A.staccionata, ponte=A.ponte_luce, ponte_pietra=A.ponte_arco, molo=A.molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=A.fontana, bacheca=A.bacheca, portico=A.portico, braciere=A.braciere, vasca=A.vasca, fioriera=A.fioriera, totem1=lambda: A.totem('NCAT', nome='totem1'), totem2=lambda: A.totem('AΓOPA', (A.AMBRA, '#ffd98c'), 3.75, 'totem2'), totem3=lambda: A.totem('HODL', (A.CIANO, '#b48aff'), nome='totem3'), totem4=lambda: A.totem('GM', (A.ROSA, A.AMBRA), 2.2, 'totem4'), isola1=lambda: A.isola(1), isola2=lambda: A.isola(2), isola3=lambda: A.isola(3), palco=palco, soglia=soglia, capsula=capsula, cartello=A.cartello, posta=A.cassetta_posta, stendardo=A.stendardo_palo, cassa=A.cassa, barile=A.barile)
+    return dict(casa0=Y.bitcoin, casa1=On.chiave, casa2=Z.etere, casa3=Z.sole, casa4=Z.diamante, cupola=cupola, osservatorio=osservatorio, sartoria=Q.negozio, emporio=Q.emporio, lampione=lambda: Y.lampione(), lampione2=lambda: Y.lampione('#d79bff', '#b45cff', (.72, .42, 1.), 'lampione2', 'lumaca'), paletto=Y.paletto, panchina=A.panchina, staccionata=A.staccionata, ponte=A.ponte_luce, ponte_pietra=A.ponte_arco, molo=A.molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=A.fontana, bacheca=A.bacheca, portico=A.portico, braciere=A.braciere, vasca=A.vasca, fioriera=A.fioriera, totem1=lambda: A.totem('NCAT', nome='totem1'), totem2=lambda: A.totem('AΓOPA', (A.AMBRA, '#ffd98c'), 3.75, 'totem2'), totem3=lambda: A.totem('HODL', (A.CIANO, '#b48aff'), nome='totem3'), totem4=lambda: A.totem('GM', (A.ROSA, A.AMBRA), 2.2, 'totem4'), isola1=lambda: A.isola(1), isola2=lambda: A.isola(2), isola3=lambda: A.isola(3), palco=palco, soglia=soglia, capsula=capsula, cartello=A.cartello, posta=A.cassetta_posta, stendardo=A.stendardo_palo, cassa=A.cassa, barile=A.barile)
 GRANDI = ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'cupola', 'osservatorio', 'sartoria', 'emporio', 'arco', 'ponte', 'ponte_pietra', 'molo', 'palco', 'soglia', 'capsula', 'portico', 'fontana', 'isola1', 'isola2')
 def dentro(m, d=.045): m.p = m.p - m.n * d; return m # la sagoma d'ombra sta appena sotto la superficie vera
 def senza(m, d):
@@ -412,7 +412,7 @@ def cuoci(n):
     """un modello con i suoi livelli di dettaglio; torna anche luci, vetri e ologrammi, perché si lavora in più processi"""
     import time
     t = time.time(); m = tutti()[n](); L = [m]
-    if n in ('casa3', 'casa4', *Y.EDIFICI): q = 11000 / max(len(m.t), 38000); L += [senza(m, .13).semplifica(q, .09, .16), senza(m, .55).grezzo(3400, .10), dentro(senza(m, .5).grezzo(700))]
+    if n in Y.EDIFICI: q = 11000 / max(len(m.t), 38000); L += [senza(m, .13).semplifica(q, .09, .16), senza(m, .55).grezzo(3400, .10), dentro(senza(m, .5).grezzo(700))]
     elif len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
     elif len(m.t) > 180: L += [m.copia().semplifica(.35, .10, .10), m.copia().grezzo(70)]
     return n, L, {**LUCI, **Y.LUCI}.get(n), Y.VETRO.get(n), Y.OLO.get(n), time.time() - t

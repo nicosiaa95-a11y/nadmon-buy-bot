@@ -3,7 +3,7 @@
 from forme import *
 import piante as Pi
 LUCI = {}    # nome -> [(x, y, z, raggio, colore, forza)]
-EDIFICI = ('casa0', 'casa1', 'casa2', 'sartoria', 'emporio')  # quelli ricchi: livelli di dettaglio più curati
+EDIFICI = ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'sartoria', 'emporio')  # quelli ricchi: livelli di dettaglio più curati
 VETRO = {}   # nome -> mesh trasparente (colore = tinta del vetro, occlusione = quanto è opaco)
 OLO = {}     # nome -> [(ologramma, x, y, z, scala, giro)]
 NERO, NERO1, GOMMA = '#33313a', '#45424d', '#232127'
