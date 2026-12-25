@@ -26,9 +26,24 @@ def livello(x, z):
     for i in (1, 2, 3, 4, 5): k[shapely.contains_xy(L[i], x, z)] = i
     return k
 def quota(x, z): k = livello(x, z); h = np.asarray(H, 'f8')[k]; m = k == 0; h[m] = letto(x[m], z[m]); return h
-def giro(c, passo):
-    """ricampiona un anello a passo costante, tenendo le curve"""
-    c = np.asarray(c)[:, :2]; c = c[:-1] if np.allclose(c[0], c[-1]) else c; q = np.r_[c, c[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; n = max(8, int(round(l[-1] / passo))); s = np.arange(n) / n * l[-1]; return np.c_[np.interp(s, l, q[:, 0]), np.interp(s, l, q[:, 1])], s, l[-1]
+def radi(R, tol, salto):
+    """quali punti di un anello bastano: dove è dritto se ne tiene uno ogni «salto»"""
+    n = len(R); k = [0]; i = 0
+    while i < n:
+        j = i + 1
+        while j < n and j - i < salto:
+            A, B = R[i], R[(j + 1) % n]; d = B - A; q = R[i + 1:j + 1] - A; e = np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) / (np.hypot(*d) + 1e-9)
+            if e.max() > tol: break
+            j += 1
+        i = j
+        if i < n: k.append(i)
+    return np.array(k)
+LIEVE = False # versione per i quadri lontani e per il riflesso: stesse linee, meno righe e niente minuzie
+def giro(c, passo, tol=0.):
+    """ricampiona un anello a passo costante, tenendo le curve; con tol i tratti dritti hanno meno punti"""
+    c = np.asarray(c)[:, :2]; c = c[:-1] if np.allclose(c[0], c[-1]) else c; q = np.r_[c, c[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; n = max(8, int(round(l[-1] / passo))); s = np.arange(n) / n * l[-1]; R = np.c_[np.interp(s, l, q[:, 0]), np.interp(s, l, q[:, 1])]
+    if tol: k = radi(R, tol, max(1, int(2.4 / passo))); R, s = R[k], s[k]
+    return R, s, l[-1]
 def normali2(P): t = norm(np.roll(P, -1, 0) - np.roll(P, 1, 0)); return np.c_[t[:, 1], -t[:, 0]]
 def fascia(righe, chiuso=True, taglia=None):
     """superficie fra righe di punti (tutte lunghe uguale)"""
@@ -43,11 +58,11 @@ def tinte(a, b, X): t = .5 + .5 * np.sin(X[:, 0] * .115 + 1.7 * np.sin(X[:, 1] *
 def orlo(R, N, s, h, k, ok, corto=False):
     """bordo della terrazza: una fascia di pietra chiara dal dorso tondo, con la striscia luminosa incassata nel fianco"""
     n = len(R); g = lambda o, y: np.c_[R[:, 0] + N[:, 0] * o, np.full(n, h + y), R[:, 1] + N[:, 1] * o]; f = .72 if corto else 1.
-    prof = [(-.50, .0), (-.465, .042), (.05, .042), (.125, .015), (.165, -.055), (.165, -.135 * f)], [(.165, -.225 * f), (.160, -.36 * f), (.115, -.415 * f), (-.12, -.43 * f)]; L = []
+    prof = ([(-.50, .0), (.06, .042), (.165, -.055), (.165, -.135 * f)], [(.165, -.225 * f), (.115, -.415 * f), (-.12, -.43 * f)]) if LIEVE else ([(-.50, .0), (-.465, .042), (.05, .042), (.125, .015), (.165, -.055), (.165, -.135 * f)], [(.165, -.225 * f), (.155, -.39 * f), (-.12, -.43 * f)]); L = []; AO = ([.85, 1, .95, .85], [.8, .6, .4]) if LIEVE else ([.80, .95, 1, 1, .95, .85], [.8, .7, .4])
     for i, p in enumerate(prof):
         P, T = fascia([g(o, y) for o, y in p], True, ok); d = np.gradient(np.array(p), axis=0); nr = norm(np.c_[-d[:, 1], d[:, 0]]); nn = np.concatenate([norm(np.c_[N[:, 0] * a, np.full(n, b), N[:, 1] * a]) for a, b in nr]); v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(p), axis=0), axis=1))]
-        m = M(P, T, nn, np.c_[np.tile(s, len(p)), np.repeat(v, n)]); m.orienta(); m.col(PIETRA[1] if i == 0 else PIETRA[0]); m.mat(INTONACO).vento(UVV).lucido(.30); m.a = np.repeat([.80, .95, 1, 1, .95, .85] if i == 0 else [.8, .8, .62, .4], n); L.append(m)
-    q = [(.165, -.135 * f), (.140, -.150 * f), (.140, -.210 * f), (.165, -.225 * f)]; P, T = fascia([g(o, y) for o, y in q], True, ok); m = M(P, T, np.tile(np.c_[N[:, 0], np.zeros(n), N[:, 1]], (4, 1)), np.zeros((4 * n, 2))); m.orienta(); m.c = np.tile(tinte(*LED[k], R), (4, 1)); L.append(neon(m, None)); return L
+        m = M(P, T, nn, np.c_[np.tile(s, len(p)), np.repeat(v, n)]); m.orienta(); m.col(PIETRA[1] if i == 0 else PIETRA[0]); m.mat(INTONACO).vento(UVV).lucido(.30); m.a = np.repeat(AO[i], n); L.append(m)
+    q = [(.163, -.135 * f), (.163, -.225 * f)]; P, T = fascia([g(o, y) for o, y in q], True, ok); m = M(P, T, np.tile(np.c_[N[:, 0], np.zeros(n), N[:, 1]], (2, 1)), np.zeros((2 * n, 2))); m.orienta(); m.c = np.tile(tinte(*LED[k], R), (2, 1)); L.append(neon(m, None)); return L
 def _telaio(P, n): t = np.array([n[1], 0, -n[0]]); return np.array([P[0], 0, P[1]]), t, np.array([n[0], 0, n[1]])
 def pannello(P, n, w, y0, y1, off, sag=0, seg=1, arco_=False):
     """lastrina verticale sul muro, larga w fra y0 e y1 (con la cima ad arco), staccata di off"""
@@ -64,14 +79,16 @@ def edera(P, n, y, l, r):
     m = M(np.array(V), T, np.array(NN), np.zeros((len(V), 2))); m.c = np.clip(np.array(C), 0, 1); m.mat(PIENO); return m.doppia()
 def parete(R0, h, base, ok_f, seme, k=2):
     """muro di sostegno a campate: zoccolo, specchiature scure fra lesene chiare, architrave; il giro più alto è un muro di città con finestre"""
-    r = np.random.default_rng(seme); q = np.r_[R0, R0[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; tot = l[-1]; nb = max(3, int(round(tot / 3.1))); La = tot / nb; e = np.arange(nb) * La; m_ = max(2, int(math.ceil((La - .48) / .95))); S = []; Tp = []; Q = []
-    for i in range(nb): S += [e[i], e[i] + .025, e[i] + .435, e[i] + .46] + [e[i] + .46 + (La - .46) * j / m_ for j in range(1, m_)]; Tp += [0, 1, 1, 0] + [0] * (m_ - 1); Q += [i] * (3 + m_)
+    r = np.random.default_rng(seme); q = np.r_[R0, R0[:1]]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; tot = l[-1]; nb = max(3, int(round(tot / 3.1))); La = tot / nb; e = np.arange(nb) * La; mm = max(2, int(math.ceil((La - .48) / .95))); S = []; Tp = []; Q = []; f1 = lambda s_: np.c_[np.interp(s_ % tot, l, q[:, 0]), np.interp(s_ % tot, l, q[:, 1])]
+    for i in range(nb):
+        z = f1(e[i] + np.linspace(.46, La, 9)); d = z[-1] - z[0]; fr = np.abs((z[:, 0] - z[0, 0]) * d[1] - (z[:, 1] - z[0, 1]) * d[0]).max() / (np.hypot(*d) + 1e-9); m_ = 1 if fr < .02 else min(2, mm) if fr < (.12 if LIEVE else .07) else mm
+        S += [e[i], e[i] + .025, e[i] + .435, e[i] + .46] + [e[i] + .46 + (La - .46) * j / m_ for j in range(1, m_)]; Tp += [0, 1, 1, 0] + [0] * (m_ - 1); Q += [i] * (3 + m_)
     S = np.array(S); Tp = np.array(Tp, bool); Q = np.array(Q); N0 = normali2(R0); N0 = norm(N0 + .5 * (np.roll(N0, 1, 0) + np.roll(N0, -1, 0))); f2 = lambda s_, A: np.c_[np.interp(s_, l, np.r_[A[:, 0], A[:1, 0]]), np.interp(s_, l, np.r_[A[:, 1], A[:1, 1]])]; X = f2(S, R0); N = norm(f2(S, N0)); n = len(S)
     bh = base(X + N * .75); bh = np.minimum(bh, h - .3); bb = np.full(nb, 9e9); np.minimum.at(bb, Q, bh); bh = bb[Q]; top = h - .36; Ht = top - bh; a = np.minimum(.24, Ht * .28); b = np.minimum(.36, Ht * .28); tono = 1 + r.normal(0, .035, nb)[Q]
-    righe = [(top + .02 + 0 * bh, -.07, .05, 1), (top - a + .04, -.07, .08, 1), (top - a, -.17, .025, 0)]
+    righe = [(top + .02 + 0 * bh, -.07, .05, 1), (top - a, -.17, .025, 0)] if LIEVE else [(top + .02 + 0 * bh, -.07, .05, 1), (top - a + .04, -.07, .08, 1), (top - a, -.17, .025, 0)]
     alto = Ht.max() > 4
-    if alto: y = bh + Ht * .50; righe += [(y + .17, -.17, .025, 0), (y + .12, .02, .10, 1), (y - .12, .02, .10, 1), (y - .17, -.17, .025, 0)]
-    righe += [(bh + b, -.17, .025, 0), (bh + b - .05, .03, .10, 1), (bh - .22, .04, .11, 1)]
+    if alto: y = bh + Ht * .50; righe += [(y + .15, -.17, .025, 0), (y, .06, .12, 1), (y - .15, -.17, .025, 0)] if LIEVE else [(y + .17, -.17, .025, 0), (y + .12, .02, .10, 1), (y - .12, .02, .10, 1), (y - .17, -.17, .025, 0)]
+    righe += [(bh + b, -.17, .025, 0), (bh - .22, .04, .11, 1)] if LIEVE else [(bh + b, -.17, .025, 0), (bh + b - .05, .03, .10, 1), (bh - .22, .04, .11, 1)]
     rows = []; cc = []; un = []; ao_ = []
     for y, op, ol, fa in righe: o = np.where(Tp, ol, op); rows.append(np.c_[X[:, 0] + N[:, 0] * o, y, X[:, 1] + N[:, 1] * o]); t = ss(0, 1, (y - bh) / np.maximum(Ht, .3)); c = misto(MURO[0], MURO[1], t); cl = misto(LESENA[0], LESENA[1], t); c = np.where((Tp | (fa == 1))[:, None], cl * (.72 if fa and not alto else .80) if False else cl, c); c = np.where((~Tp & (fa == 1))[:, None], cl * .62, c); cc.append(np.clip(c * tono[:, None], 0, 1)); un.append(np.c_[S / 2.4, y / 2.4])
     ok = ok_f(X) if ok_f else np.ones(n, bool); P, T = fascia(rows, True, ok); m = M(P, T, np.tile(np.c_[N[:, 0], np.zeros(n), N[:, 1]], (len(righe), 1)), np.concatenate(un)); m.c = np.concatenate(cc); m.orienta(); m.liscia(30); m.mat(INTONACO).vento(UVV).lucido(.34); G = [m]
@@ -91,15 +108,15 @@ def parete(R0, h, base, ok_f, seme, k=2):
             continue
         if Hb < 1.2: continue
         if g < .22: # nicchia ad arco con la luce calda
-            G.append(pannello(P, nn, .62, y0, min(y1, y0 + 1.15), -.155, arco_=True).col('#ffb255').mat(PIENO).luce(.98).lucido(.8)); G.append(cornicetta(P, nn, .66, y0 - .02, min(y1, y0 + 1.15) + .03, -.15).col(LESENA[1]).mat(INTONACO).vento(UVV).lucido(.3))
+            G.append(pannello(P, nn, .62, y0, min(y1, y0 + 1.15), -.155, arco_=True).col('#ffb255').mat(PIENO).luce(.98).lucido(.8)); None if LIEVE else G.append(cornicetta(P, nn, .66, y0 - .02, min(y1, y0 + 1.15) + .03, -.15).col(LESENA[1]).mat(INTONACO).vento(UVV).lucido(.3))
         elif g < .50: # tagli di luce verticali
             t = np.array([nn[1], -nn[0]]); 
             for x in ((0,) if g < .36 else (-.42, .42)): G.append(neon(pannello(P + t * x, nn, .055, y0 + .05, y1 - .02, -.150), col[int(x > 0)]))
         elif g < .72: # losanga di bronzo in rilievo
-            yc = (y0 + y1) / 2; o, t, d = _telaio(P, nn); z = min(.42, (y1 - y0) * .42); G.append(tubo(np.array([o + t * x + np.array([0, yc + y, 0]) - d * .14 for x, y in ((0, z), (z * .8, 0), (0, -z), (-z * .8, 0))]), .028, 5, chiuso=True).col('#c99a5a').mat(METALLO).vento(UVV).lucido(.5)); G.append(neon(pannello(P, nn, .13, yc - .065, yc + .065, -.145), col[1]))
+            yc = (y0 + y1) / 2; o, t, d = _telaio(P, nn); z = min(.42, (y1 - y0) * .42); None if LIEVE else G.append(tubo(np.array([o + t * x + np.array([0, yc + y, 0]) - d * .14 for x, y in ((0, z), (z * .8, 0), (0, -z), (-z * .8, 0))]), .028, 5, chiuso=True).col('#c99a5a').mat(METALLO).vento(UVV).lucido(.5)); G.append(neon(pannello(P, nn, .13, yc - .065, yc + .065, -.145), col[1]))
         if r.random() < .34:
-            for _ in range(r.integers(2, 5)): x = r.uniform(-.44, .44) * (La - .3); t = np.array([nn[1], -nn[0]]); G.append(edera(P + t * x, nn, h - .30 + .25 * r.random(), min(Hb * .75, r.uniform(.45, 1.5)), r))
-    return unisci(G)
+            for _ in range(r.integers(2, 5)): x = r.uniform(-.44, .44) * (La - .3); t = np.array([nn[1], -nn[0]]); x = edera(P + t * x, nn, h - .30 + .25 * r.random(), min(Hb * .75, r.uniform(.45, 1.5)), r); G.append(None if LIEVE else x)
+    return unisci([x for x in G if x is not None])
 def dentro_quadro(R): return (np.abs(R[:, 0]) < W.E - .05) & (np.abs(R[:, 1]) < W.E - .05)
 def scale_libere(R, k, mar=.0):
     """niente frangia sotto le scale"""
@@ -113,7 +130,7 @@ def prato(P, k, sotto=None):
     for g in getattr(P, 'geoms', [P]):
         if g.area < 1: continue
         g = orient(g, 1); Rn = []; E = []; V = []; n0 = 0
-        for c in [g.exterior] + list(g.interiors): R, s, l = giro(c.coords, .62); N = normali2(R); q = R - N * .50; b = ~dentro_quadro(R); q[b] = R[b]; V.append(q); m = len(q); E += [(n0 + i, n0 + (i + 1) % m) for i in range(m)]; n0 += m
+        for c in [g.exterior] + list(g.interiors): R, s, l = giro(c.coords, .62, .014); N = normali2(R); q = R - N * .50; b = ~dentro_quadro(R); q[b] = R[b]; V.append(q); m = len(q); E += [(n0 + i, n0 + (i + 1) % m) for i in range(m)]; n0 += m
         V = np.concatenate(V); x0, z0, x1, z1 = g.bounds; st = 3.3; X, Z = np.meshgrid(np.arange(x0, x1, st), np.arange(z0, z1, st * .866)); X = X + (np.arange(len(Z)) % 2)[:, None] * st / 2 + rng.uniform(-.4, .4, X.shape); q = np.c_[X.ravel(), Z.ravel()]; gi = g.buffer(-1.7)
         if gi.is_empty: q = q[:0]
         else: q = q[shapely.contains_xy(gi, q[:, 0], q[:, 1])]
@@ -129,23 +146,24 @@ def scala(w=3.2, dh=2.6, n=8, prof=5.0, k=2):
     """gradinata scura con il filo di luce sotto ogni pedata e due spallette chiare; bordo alto nell'origine, scende verso +z"""
     P = []; p = prof / n; a = dh / n; c0, c1 = LED[k]
     for i in range(n + 1):
-        y = -a * i; f = p + (.55 if i == 0 else .16); s = scatola(w - .1, .62, f, .035, 2); s.tr(0, y - .62 + (.022 if i == 0 else 0), i * p - p / 2 + (.10 if i else -.14)); s.col(misto('#3d3364', '#4d4178', .5 + .3 * math.sin(i * 2.1))); s.mat(INTONACO, 1.6).vento(UVV).lucido(.55); P.append(s)
-        z1 = i * p - p / 2 + (.10 if i else -.14) + f / 2; b = scatola(w - .1, .05, .09, .02).tr(0, y - .046 + (.022 if i == 0 else 0), z1 - .02); P.append(b.col(PIETRA[1]).mat(INTONACO).vento(UVV).lucido(.3)); P.append(neon(scatola(w - .34, .030, .02, .008).tr(0, y - .088, z1 + .004), misto(c0, c1, i / n)))
+        y = -a * i; f = p + (.55 if i == 0 else .16); s = cubo(w - .1, .62, f) if LIEVE else scatola(w - .1, .62, f, .035, 1); s.tr(0, y - .62 + (.022 if i == 0 else 0), i * p - p / 2 + (.10 if i else -.14)); s.col(misto('#3d3364', '#4d4178', .5 + .3 * math.sin(i * 2.1))); s.mat(INTONACO, 1.6).vento(UVV).lucido(.55); P.append(s)
+        z1 = i * p - p / 2 + (.10 if i else -.14) + f / 2; b = cubo(w - .1, .05, .09).tr(0, y - .046 + (.022 if i == 0 else 0), z1 - .02); P.append(b.col(PIETRA[1]).mat(INTONACO).vento(UVV).lucido(.3)); P.append(neon(cubo(w - .34, .030, .02).tr(0, y - .088, z1 + .004), misto(c0, c1, i / n)))
     for sg in (-1, 1):
-        pr = raccorda([(-.55, -.9), (-.55, .20), (.15, .24), (prof + .05, -dh + .30), (prof + .42, -dh + .24), (prof + .42, -dh - .4), (prof * .6, -dh - .4)], [0, .10, .25, .2, .12, 0, 0], 3); b = lastra(pr, .42, .07, liscio=50, seg=2); b.rot('y', -90); b.tr(sg * w / 2 + .21, 0, 0); b.col(PIETRA[0], PIETRA[1], (-dh, .2)); b.mat(INTONACO, 1.8).vento(UVV).lucido(.3); P.append(b)
-        L = curva([(sg * (w / 2 - .012), .06, .05), (sg * (w / 2 - .012), .06, .20), (sg * (w / 2 - .012), -dh + .12, prof + .02), (sg * (w / 2 - .012), -dh + .10, prof + .34)], 5); t = tubo(L, .022, 5); P.append(neon(t, None)); P[-1].c = misto(c0, c1, ss(0, prof, t.p[:, 2]))
+        pr = raccorda([(-.55, -.9), (-.55, .20), (.15, .24), (prof + .05, -dh + .30), (prof + .42, -dh + .24), (prof + .42, -dh - .4), (prof * .6, -dh - .4)], [0, .10, .25, .2, .12, 0, 0], 1 if LIEVE else 3); b = lastra(pr, .42, .07, liscio=50, seg=0 if LIEVE else 2); b.rot('y', -90); b.tr(sg * w / 2 + .21, 0, 0); b.col(PIETRA[0], PIETRA[1], (-dh, .2)); b.mat(INTONACO, 1.8).vento(UVV).lucido(.3); P.append(b)
+        L = curva([(sg * (w / 2 - .012), .06, .05), (sg * (w / 2 - .012), .06, .20), (sg * (w / 2 - .012), -dh + .12, prof + .02), (sg * (w / 2 - .012), -dh + .10, prof + .34)], 5); t = tubo(L, .022, 3 if LIEVE else 4, not LIEVE); P.append(neon(t, None)); P[-1].c = misto(c0, c1, ss(0, prof, t.p[:, 2]))
     return unisci(P)
-def tutto():
-    t0 = time.time(); P = []; segm = []
+def tutto(lieve=False):
+    global LIEVE, rng
+    LIEVE = lieve; rng = np.random.default_rng(11); t0 = time.time(); P = []; segm = []
     # superfici sepolte dal livello sopra non servono
     for k in (1, 2, 3, 4, 5):
         LK = L[k].intersection(QUADRO); P.append(prato(LK, k, L[k + 1].intersection(QUADRO) if k < 5 else None)); GI = None
         for g in getattr(LK, 'geoms', [LK]):
             g = orient(g, 1)
             for c in [g.exterior] + list(g.interiors):
-                R, s, l = giro(c.coords, .62); N = normali2(R); dq = dentro_quadro(R); ok = dq & np.roll(dq, -1) & scale_libere(R, k, .5)
+                R, s, l = giro(c.coords, .62, .014); N = normali2(R); dq = dentro_quadro(R); ok = dq & np.roll(dq, -1) & scale_libere(R, k, .5)
                 corto = k == 1; P += orlo(R, N, s, H[k], k, ok, corto); base = lambda X: quota(X[:, 0], X[:, 1]); P.append(parete(R, H[k], base, dentro_quadro, k * 97 + len(P), k))
-                R2, _, _ = giro(c.coords, .9); N2 = normali2(R2); b = quota(*(R2 + N2 * .8).T); d2 = dentro_quadro(R2)
+                R2, _, _ = giro(c.coords, .9, .035); N2 = normali2(R2); b = quota(*(R2 + N2 * .8).T); d2 = dentro_quadro(R2)
                 for i in range(len(R2)):
                     j = (i + 1) % len(R2)
                     if d2[i] and d2[j]: segm.append((*R2[i], *R2[j], H[k], min(b[i], b[j])))
@@ -183,16 +201,26 @@ def cascata(z0, y0, y1, w0, w1, n=22):
     h = y0 - y1; pr = [(-1.6, .05), (-.8, .05), (-.2, .02), (.25, -.10), (.52, -.40), (.66, -.90)] + [(.66 + .30 * ((i + 1) / 7), -.90 - (h - .90) * (i + 1) / 7) for i in range(7)]; pr = np.array(pr); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pr, axis=0), axis=1))]; U = np.linspace(-1, 1, n + 1); V = []; uv = []; c = []
     for (o, y), s in zip(pr, l): t = np.clip(-y / h, 0, 1); w = w0 + (w1 - w0) * t; b = .16 * np.sin(U * 5 + 1) * t + .08 * np.sin(U * 13) * t - .35 * U ** 2 * t; V.append(np.c_[-14 + U * w, np.full(n + 1, y0 + y), z0 + o + b]); uv.append(np.c_[U * w, np.full(n + 1, s)]); c.append(np.c_[np.full(n + 1, t), 1 - np.abs(U), np.full(n + 1, s / l[-1])])
     q = np.arange(len(pr) * (n + 1)).reshape(len(pr), n + 1); a, b_, c_, d = q[:-1, :-1].ravel(), q[1:, :-1].ravel(), q[1:, 1:].ravel(), q[:-1, 1:].ravel(); V = np.concatenate(V); m = M(V, np.r_[np.c_[a, b_, c_], np.c_[a, c_, d]], np.tile(norm(np.array([0, .35, 1.])), (len(V), 1)), np.concatenate(uv)); m.c = np.concatenate(c); return m
-def a_pezzi(P, m, nome='t', lato=36., n=4):
+def affetta(m, lato=36., n=4):
+    """taglia lungo le righe dei quadri: così la versione ricca di un quadro e quella leggera del vicino finiscono sulla stessa linea"""
+    for ax in (0, 2):
+        for i in range(1, n): m, _ = taglia(m, lambda p: p[:, ax] - (i - n / 2) * lato, 1)
+    return m
+def a_pezzi(P, livelli, nome='t', lato=36., n=4):
     """divide per quadri; tutti i quadri usano lo stesso reticolo, così i bordi combaciano esatti"""
-    c = m.p[m.t].mean(1); i = np.clip(np.floor((c[:, 0] + lato * n / 2) / lato), 0, n - 1).astype(int); j = np.clip(np.floor((c[:, 2] + lato * n / 2) / lato), 0, n - 1).astype(int); q = 1 / 1024.
+    q = 1 / 1024.; D = []
+    for m in livelli: c = m.p[m.t].mean(1); D.append([np.clip(np.floor((c[:, k] + lato * n / 2) / lato), 0, n - 1).astype(int) for k in (0, 2)])
     for a in range(n):
         for b in range(n):
-            s = (i == a) & (j == b)
-            if s.sum() < 4: continue
-            o = m.copia(); o.t = m.t[s]; o.pulisci(); P.mesh(f'{nome}{a}{b}', o, reticolo=((-lato * n / 2 + lato * (a + .5), 7., -lato * n / 2 + lato * (b + .5)), q))
+            L = []
+            for m, (i, j) in zip(livelli, D):
+                s = (i == a) & (j == b)
+                if s.sum() < 4: continue
+                o = m.copia(); o.t = m.t[s]; L.append(o.pulisci())
+            if len(L) == len(livelli): P.mesh(f'{nome}{a}{b}', *L, reticolo=((-lato * n / 2 + lato * (a + .5), 7., -lato * n / 2 + lato * (b + .5)), q)); print(f'{nome}{a}{b}', [len(o.t) for o in L])
     return P
+def ombreggia(m): ao(m, 5., 40, False, passo=.25, mxs=4, su=.03); er = m.e[:, 0] == ERBA; pia = er & (m.n[:, 1] > .98); m.a[pia] = 1.; m.a[m.e[:, 2] > .9] = 1.; return m
 if __name__ == '__main__':
-    m, S = tutto(); t = time.time(); ao(m, 5., 40, False, passo=.25, mxs=4, su=.03); er = m.e[:, 0] == ERBA; pia = er & (m.n[:, 1] > .98); m.a[pia] = 1.; m.a[m.e[:, 2] > .9] = 1.; print('occlusione', round(time.time() - t, 1), 's'); P = Pacco(); a_pezzi(P, m)
+    m, S = tutto(); m2, _ = tutto(True); t = time.time(); m, m2 = (ombreggia(affetta(x)) for x in (m, m2)); print('occlusione', round(time.time() - t, 1), 's'); P = Pacco(); a_pezzi(P, (m, m2))
     P.mesh('lago', lago()); P.mesh('fiume', fiume()); P.mesh('cascata1', cascata(-55.7, H[5], H[3] + .1, 1.9, 2.3)); P.mesh('cascata2', cascata(-52.6, H[3], W.ACQUA_FIUME, 2.5, 3.0))
     x = np.arange(560) * .25 - 70 + .125; X, Z = np.meshgrid(x, x); lv = livello(X, Z); hh = np.where(lv == 0, 0, 0.); v = lv == 0; hh[v] = letto(X[v], Z[v]); P.dati('livelli', lv.astype('u1')); P.dati('letto', np.round(hh * 1000).astype('i2')); P.dati('muri', S.astype('f4')); P.dati('scale', np.array(SC, 'f4')); print(P.scrivi(sys.argv[1]), round(time.time() - t, 1))
