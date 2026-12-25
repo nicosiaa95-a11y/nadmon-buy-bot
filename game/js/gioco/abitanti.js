@@ -37,7 +37,7 @@ export class Abitanti {
   /** se è in casa e sveglio si entra; se è fuori, chi lo conosce trova la porta aperta */
   bussa(a) {
     const n = a.d0.nome, noto = G.s.amici[a.id]; this.V.pl.g.fai('prende', .5); emit('bussa', a); if (a.dorme()) return ui.sub('', pesca(['Da dentro si sente russare. Con ritmo.', '«Zzz… ancora cinque minuti…»', n + ' dorme. Meglio ripassare più tardi.'])); if (!a.dentro && !noto) return ui.sub('', n + ' è in giro. ' + this.dove(a));
-    if (a.dentro) ui.sub('', pesca(['«Avanti, è aperto!»', '«Entra, entra!»', '«Chi è? Anzi, non importa: vieni!»']), 1800); this.pa.nido.entra({ ...VISITE[a.id], id: a.id, nome: n, o: a.edificio, casa: cleanHome(casaDi(a.id, G.s.side)), ospite: a.dentro ? a : null, dove: this.dove(a) });
+    if (a.dentro) ui.sub('', pesca(['«Avanti, è aperto!»', '«Entra, entra!»', '«Chi è? Anzi, non importa: vieni!»']), 1800); this.pa.nido.entra({ ...VISITE[a.id], id: a.id, nome: n, o: a.edificio, casa: { ...cleanHome(casaDi(a.id, G.s.side)), mod: 9 }, ospite: a.dentro ? a : null, dove: this.dove(a) });
   }
   /** dove si trova, in parole */
   dove(a) { if (a.dentro) return a.dorme() ? 'In casa, dorme.' : 'In casa: bussa pure.'; return zona(a.p); }

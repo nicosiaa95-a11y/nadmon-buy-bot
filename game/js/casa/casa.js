@@ -5,7 +5,6 @@ import { Rend } from '../motore/rend.js';
 import { mettiOra } from '../motore/ora.js';
 import { apri, immagine } from '../motore/pacco.js';
 import { Ombrine } from '../motore/figura.js';
-import { Schermo } from '../motore/schermo.js';
 import { Ologramma } from './ologramma.js';
 import { T_ } from '../motore/effetti.js';
 import { Officina } from './officina.js';
@@ -13,7 +12,6 @@ import { Miniature } from './miniature.js';
 import { TINTE } from '../data/wardrobe.js';
 import { Stanza, CX, CZ, OTT, veduta } from './stanza.js';
 import { Azioni } from '../gioco/azioni.js';
-import { Tabellone } from '../gioco/tabellone.js';
 import { porta } from '../gioco/passante.js';
 import { MOBILI, MISURE } from '../data/furniture.js';
 import { MODELLI, tinteDi } from '../data/modelli.js';
@@ -40,7 +38,7 @@ export const locale = (m, u, v) => { const a = m[3] * OTT, s = Math.sin(a), c = 
 /** posti a sedere: [di lato, in avanti, quota del cuscino] */
 const SEDILI = { cuccia: [[0, .08, .43]], divano: [[-.36, .13, .50], [.36, .13, .50]], poltrona: [[0, .07, .50]], sedia: [[0, .03, .54]], pouf: [[0, 0, .37]] };
 /** letti: in avanti e quota del bacino di chi dorme */
-const LETTI = { letto: { v: -.10, y: .70, lato: 1 }, amaca: { v: 0, y: .50, lato: 1, tipo: 4 } };
+const LETTI = { letto: { u: -.10, v: -.10, y: .625, lato: -1 }, amaca: { v: 0, y: .50, lato: 1, tipo: 4 } };
 
 export class Casa {
   constructor(V, pa) {
@@ -82,8 +80,14 @@ export class Casa {
   _monta(pk) {
     const { V, v } = this, { R, pl, occ, fx } = V, casa = this.dati, B = R.ql === 'bassa'; this.era = { alto: occ.alto, dist: occ.dist, tieni: pl.tieni, t: performance.now() }; pl.tieni = null; V.fu = { suolo: U.uSuolo.value, lamp: U.uLamp.value, mappa: U.uMappa.value.clone(), F: V.F };
     this.rV = R._rt(B ? 768 : 1536, B ? 384 : 768); this._veduta(); veduta(this.rV.texture); fx.vuota(); this.pa.altri.svuota(); this.roba = [pl.g.mesh, Ombrine.unica.mesh, fx.mesh, ...(v?.ospite ? [v.ospite.g.mesh] : [])]; this.fuori = R.insieme(Rend.scene(), this.roba); R.chiudi({ raggio: 7.6, lontano: 16, om: 640 });
-    const st = this.st = new Stanza(V, pk, casa, { art: immagineDi, porta: v ? v.porta ?? 0x6a4fd0 : this.tinte()[2], cerca: !!v, schermo: (q, s) => this._schermo(q, s) }); V.usaFisica(st.F); V.dentro = this; this.t = 0; this.tM = 0; this._schermi(); pl.metti(CX, CZ + st.d / 2 - 1.05, 0, Math.PI);
+    const st = this.st = new Stanza(V, pk, casa, { art: immagineDi, porta: v ? v.porta ?? 0x6a4fd0 : this.tinte()[2], cerca: !!v, schermo: (q, s) => this._schermo(q, s) }); V.usaFisica(st.F); V.dentro = this; this._ripara(st); this.t = 0; this.tM = 0; this._schermi(); pl.metti(CX, CZ + st.d / 2 - 1.05, 0, Math.PI);
     occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = 0; occ.fov = 36; occ.giro = 45 * RAD; occ.alto = 33 * RAD; occ.dist = DIST[casa.misura]; occ.sed = 0; occ.scossa = 0; occ.subito(this._centro()); occ.passo(.001, this._centro(), FERMO, NULLA, st.F); st.subito(R.cam); this._usi(); this.pronta = 0; if (v?.ospite) { this.osp = new Ospite(this, v.ospite, v.in); this._usi(); } ui.casa(!v);
+  }
+  /** i mobili possono avere cambiato misura da quando la casa è stata salvata: chi non ci sta più si sposta di poco, o torna nel magazzino */
+  _ripara(st) {
+    const o = Object.assign(Object.create(Officina.prototype), { st, V: this.V, casa: st.casa }), area = q => q.d.w * (q.d.t === 'w' ? q.d.h : q.d.d), L = st.pezzi.filter(q => !o.valido(q)).sort((a, b) => area(a) - area(b)); let sp = 0, via = 0;
+    for (const q of L) { if (o.valido(q)) continue; if (q.d.t === 'w' ? o._accanto(q, 3) : (o._dentro(q), o.valido(q) || o._vicino(q, 4))) { sp++; continue; } const i = st.casa.mobili.indexOf(q.m); if (i >= 0) st.casa.mobili.splice(i, 1); st.togli(q); via++; }
+    if (!(sp + via)) return; st._finestre(); st.aggiorna(); if (this.v) return; save(); setTimeout(() => ui.toast({ t: 'I mobili hanno un aspetto nuovo', s: via ? (via > 1 ? via + ' non ci stavano più e sono' : 'Uno non ci stava più ed è') + ' nel magazzino.' : 'Qualcuno si è spostato di poco per starci bene.', ic: 'sofa' }), 1600);
   }
   _smonta() {
     const { V, pa, st, era, q } = this, { R, pl, occ, fx } = V, fu = V.fu; this.suona = 0; this.occhiale = null; this.osp?.via(); this.osp = null; pa.altri.svuota(); if (pl.seduto) pl.seduto = null; pa.seduta = 0; pl.g.emo = null; V.scia.guida(null); fx.vuota(); if (st) st.via(); this.st = null; V.dentro = null; if (this.fuori) { R.insieme(this.fuori, this.roba); R.altra = null; this.fuori = null; }
@@ -118,11 +122,11 @@ export class Casa {
   /** il monitor mostra l'andamento vero, come il tabellone in piazza */
   _schermo(q, st) {
     if (q.id === 'postazione') { if (!q.sch) { q.sch = new Ologramma(this.V.R); q.Ms = new T.Matrix4().makeTranslation(.12, 1.76, -.44); st.schermi.push(q.sch); q.schermo = () => this._spegni(q, st); } else this.V.R.acque.add(q.sch.mesh); return; }
-    if (q.id !== 'monitor') return; if (!q.sch) { q.sch = new Schermo(this.V.R, 1.36, .78, 836, 480); st.schermi.push(q.sch); q.schermo = () => this._spegni(q, st); } else this.V.R.scena.add(q.sch.mesh);
+    if (q.id !== 'monitor') return; if (!q.sch) { q.sch = new Ologramma(this.V.R, 1.36, .78, 0, 734); st.schermi.push(q.sch); q.schermo = () => this._spegni(q, st); } else this.V.R.acque.add(q.sch.mesh);
     const a = { o: q.sch.mesh, u: q.u, y: q.y, z: .086, Q: new T.Matrix4(), p: q.p }; st.pareti[q.p].app.push(a); q.altri.push(a); st.vecchi[q.p] = 9; this.tM = 0;
   }
   _spegni(q, st) { const i = st.schermi.indexOf(q.sch); if (i >= 0) st.schermi.splice(i, 1); q.sch?.via(); q.sch = null; }
-  _schermi() { for (const s of this.st.schermi) { if (s.disegna) { s.disegna(); continue; } const g = s.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17103a'; g.fillRect(0, 0, 836, 480); g.translate(38, 0); Tabellone.prototype.disegna.call(null, g); s.aggiorna(); } }
+  _schermi() { for (const s of this.st.schermi) s.disegna(); }
   // ---- ogni fotogramma ---------------------------------------------------------------------------------
   /** il centro dell'inquadratura segue solo in parte: la stanza resta tutta in vista */
   _centro() { const { V, st } = this, p = V.pl.p, m = DIST[st.casa.misura], v = V.R.L < V.R.A, z = clamp((m - V.occ.dist) / (m - 6.5)) * .8, k = (a) => a + (1 - a) * z; return C.set(CX + (p.x - CX) * k(v ? .86 : .45), V.pl.y * .5 - .15, CZ + (p.z - CZ) * k(v ? .6 : .42)); }
@@ -163,7 +167,7 @@ export class Casa {
   luce(q) { const st = this.st; if (q.m[5]) q.m.length = 5; else q.m[5] = 1; st._vesti(q); st.posa(q); st._lampade(); emit('interruttore', !q.m[5]); this.V.pl.g.fai('prende', .5); save(); }
   marea() { const p = trend.phase; ui.sub('', p.left == null ? 'Le lancette sono ferme all’ultima lettura vera del Rift.' : PHASE[p.id].nome + '. ' + PHASE[p.next].nome + ' fra ' + fmtTime(p.left) + '. ' + PHASE[p.id].dove, 5200); }
   async dormi(q) {
-    const { V, pa } = this, { pl } = V, L = LETTI[q.id] || LETTI.letto, m = q.m, yaw = m[3] * OTT + (L.lato ? Math.PI / 2 : 0), [x, z] = locale(m, 0, L.v), [ux, uz] = this._sbocco(m, 0, q.d.d / 2 + .34); if (this.occupato) return; this.occupato = true; pl.siediti({ x, y: q.y + L.y, z, yaw, tipo: L.tipo || 3, ux, uz });
+    const { V, pa } = this, { pl } = V, L = LETTI[q.id] || LETTI.letto, m = q.m, yaw = m[3] * OTT + (L.lato || 0) * Math.PI / 2, [x, z] = locale(m, L.u || 0, L.v), [ux, uz] = this._sbocco(m, 0, q.d.d / 2 + .34); if (this.occupato) return; this.occupato = true; pl.siediti({ x, y: q.y + L.y, z, yaw, tipo: L.tipo || 3, ux, uz });
     if (pa.altri.lista().length) { const n = await ui.say({ chi: null, testo: 'Nel Rift non sei solo: il tempo corre uguale per tutti, quindi qui si riposa e basta. Un pisolino?', scelte: [{ t: 'Un pisolino' }, { t: 'Resto solo sdraiato' }] }); ui.sayEnd(); if (n === 0) { pl.g.fai('dorme', 9); emit('dorme'); pa.tU = 20; pl.g.umore = 'felice'; } this.occupato = false; pa.riposo = 1; return; }
     const S = [['Fino all’alba', 6.6, 'info'], ['Fino a mezzogiorno', 12, 'info'], ['Fino al tramonto', 18.4, 'info'], ['Fino a notte', 22, 'moon']].map(s => ({ ...s, d: (s[1] - V.ora + 24) % 24 })).filter(s => s.d > .7), n = await ui.say({ chi: null, testo: V.ora > 20 || V.ora < 5 ? 'Il letto è caldo e fuori ci sono le stelle. Fino a quando dormi?' : 'Un pisolino non ha mai fatto male a nessuno. Fino a quando dormi?', scelte: [...S.map(s => ({ t: s[0] })), { t: 'Resto solo sdraiato' }] }); ui.sayEnd(); const s = S[n]; if (!s) { this.occupato = false; pa.riposo = 1; return; }
     pl.g.fai('dorme', 99); emit('dorme'); await new Promise(k => setTimeout(k, 900)); await ui.fade(true, 800, 'Zzz…'); G.s.sfas += s.d; await new Promise(k => setTimeout(k, 700)); pa.giornata(); this.tV = 0; await ui.fade(false, 900); pl.g.emo = null; pl.g.umore = 'felice'; pa.tU = 10; pl.alzati(); this.occupato = false; ui.banner('Giorno ' + G.giorno() + ', ' + fascia(V.ora), 'Ben svegliato'); pa.salva(true); emit('sveglia');

@@ -79,7 +79,7 @@ export class Stanza {
     // pareti: una forma per lato, origine al centro del bordo interno, si guarda verso +z. forme = una per ogni modo di finire dei due capi
     this.pareti = [0, 1, 2, 3].map(i => { const l = i % 2 ? d : w, g = muro(l, false, false, veste), o = this._mesh(g, m, { rif: true }); L.push(o); const a = [0, -90, 180, 90][i] * RAD, c = [[0, -D2], [W2, 0], [0, D2], [-W2, 0]][i], nz = [Math.sin(a), Math.cos(a)]; return { i, o, a, c, nz, l, forme: { 0: g }, capi: 0, B: new M4().makeRotationY(a).setPosition(CX + c[0], 0, CZ + c[1]), app: [] }; }); this.vecchi.fill(9);
     // porta di casa sulla parete davanti, con lo zerbino
-    this.porta = this._appendi('porta', 2, 0, 0, .0, [0, 0, hex(this.colPorta)]); L.push(this.porta.o); const z = this._mesh(this._geo('zerbino', [led[0]]), materia({ STANZA: 1 })); z.matrix.makeTranslation(CX, .002, CZ + D2 - .42).multiply(z.geometry.userData.Q); z.matrixWorld.copy(z.matrix); L.push(z);
+    this.porta = this._appendi('porta', 2, 0, 0, .0, [led[0], this.veste.guscio, hex(this.colPorta), led[1]]); L.push(this.porta.o); const z = this._mesh(this._geo('zerbino', [led[0]]), materia({ STANZA: 1 })); z.matrix.makeTranslation(CX, .002, CZ + D2 - .42).multiply(z.geometry.userData.Q); z.matrixWorld.copy(z.matrix); L.push(z);
   }
   /** i capi di una parete sono tondi quando la vicina è abbassata */
   _capi(w) { const n = (this.k[(w.i + 3) % 4] < .9 ? 1 : 0) + (this.k[(w.i + 1) % 4] < .9 ? 2 : 0); if (n === w.capi) return; w.capi = n; const g = w.forme[n] ??= muro(w.l, n & 1, n & 2, this.veste); for (const o of [w.o, w.o.userData.spe, w.o.userData.gem]) if (o) o.geometry = g; }

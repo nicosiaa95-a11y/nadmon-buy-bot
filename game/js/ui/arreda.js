@@ -15,7 +15,7 @@ let scheda = 'mobili', cat = 'riposo', parte = 0; const viste = {}, fila = [];
 /** anteprime di carte e pavimenti: un disegno per fotogramma, poi restano pronte */
 function anteprima(k, i) {
   const n = 176, c = h('canvas', { width: n, height: n }), id = k + i, copia = s => c.getContext('2d').drawImage(s, 0, 0); if (viste[id]) { copia(viste[id]); return c; }
-  const F = FINITURE[k][i]; fila.push(() => { if (!viste[id]) { const t = k === 'muro' ? parete(i, F[1], F[2], 512) : pavimento(i, F[1], F[2], 512), m = viste[id] = document.createElement('canvas'); m.width = m.height = n; m.getContext('2d').drawImage(t, 0, 0, 288, 288, 0, 0, n, n); } copia(viste[id]); }); if (fila.length === 1) requestAnimationFrame(function giro() { fila[0]?.(); fila.shift(); if (fila.length) requestAnimationFrame(giro); }); return c;
+  const F = FINITURE[k][i]; fila.push(() => { if (!viste[id]) { const t = k === 'muro' ? parete(i, F[1], F[2], 512) : pavimento(i, F[1], F[2], 512), m = viste[id] = document.createElement('canvas'); m.width = m.height = n; const g = m.getContext('2d'); g.fillStyle = esa(F[2]); g.fillRect(0, 0, n, n); /* sotto le parti che fanno luce da sé, semitrasparenti */ g.drawImage(t, 0, 0, 288, 288, 0, 0, n, n); } copia(viste[id]); }); if (fila.length === 1) requestAnimationFrame(function giro() { fila[0]?.(); fila.shift(); if (fila.length) requestAnimationFrame(giro); }); return c;
 }
 /** si può colorare solo ciò che ha almeno una parte dipinta */
 const dipinto = {}; const tinge = id => dipinto[id] ??= !MOBILI[id].art && (() => { const s = nido().st.pk.geo(id, 0).userData.slot; return !!s && s.includes(1); })();

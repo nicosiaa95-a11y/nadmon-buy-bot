@@ -1,12 +1,13 @@
 """Pacco dei mobili: python mobili.py ../data/mobili.txt [nomi]. Con dei nomi rifà solo quelli; gli altri vengono dalla dispensa (cartella DISPENSA)."""
 import os, pickle, sys, time
 from mobili0 import *
-import mobili0, stanza
+import stanza, stanza2
 PIATTI = ('tappeto', 'tappetoL', 'tappetoS', 'zerbino', 'ore', 'minuti', 'zolla1', 'zolla2', 'zolla3', 'zollaC')
 DISP = os.environ.get('DISPENSA', '/tmp/dispensa_mobili')
-def tutti(): return {**mobili0.modelli(), **stanza.CYBER}
+TANTI = {**stanza.TANTI, **stanza2.TANTI2}
+def tutti(): return {**stanza.CYBER, **stanza2.CYBER2}
 def _fai(n):
-    t = time.time(); m = tutti()[n](); L = [m]; mx = stanza.TANTI.get(n, 5200)
+    t = time.time(); m = tutti()[n](); L = [m]; mx = TANTI.get(n, 5200)
     if len(m.t) > mx: L[0] = m = m.semplifica(mx / len(m.t), .006, .5)
     if len(m.t) > 900: L.append(m.copia().semplifica(.38, .018, .35))
     if n not in PIATTI: L.append(dentro(m.copia().grezzo(420 if len(m.t) > 2500 else 200, .10)))
