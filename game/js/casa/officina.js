@@ -7,7 +7,7 @@ import { G, spend, save, segna } from '../state.js';
 import { emit, clamp, damp, wrap } from '../core/util.js';
 const RAD = Math.PI / 180, TAN = Math.tan(17 * RAD), CELLA = .25, MEZZA = .125, MAX = 70, V3 = T.Vector3;
 /** mobili che stanno bene con la schiena al muro, e quelli alti che non vanno davanti a una finestra */
-const AL_MURO = new Set(['letto', 'divano', 'libreria', 'armadio', 'baule', 'bancone', 'scrivania', 'acquario', 'jukebox', 'serra', 'specchio', 'tiragraffi', 'lampada', 'pianta', 'amaca', 'chitarra', 'poltrona']);
+const AL_MURO = new Set(['letto', 'divano', 'libreria', 'armadio', 'baule', 'bancone', 'scrivania', 'acquario', 'jukebox', 'serra', 'specchio', 'tiragraffi', 'lampada', 'pianta', 'amaca', 'chitarra', 'poltrona', 'postazione', 'torre', 'cassaforte', 'zamia']);
 /** spostamenti da provare intorno a un punto, dal più vicino */
 const INTORNO = (() => { const L = []; for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) L.push([i * CELLA, j * CELLA, Math.hypot(i, j) * CELLA]); return L.sort((a, b) => a[2] - b[2]); })();
 /** impronta luminosa sotto il pezzo scelto: ciano se il posto va bene, rossa se no */
@@ -26,7 +26,7 @@ export class Officina {
   ingombro(q) { const a = q.m[3] * OTT, s = Math.abs(Math.sin(a)), c = Math.abs(Math.cos(a)); return [q.d.w / 2 * c + q.d.d / 2 * s, q.d.w / 2 * s + q.d.d / 2 * c]; }
   /** due mobili girati si sovrappongono per più di e metri? */
   tocca(a, b, e = .05) {
-    if (b.id === 'sedia') [a, b] = [b, a]; if (a.id === 'sedia' && b.d.cat === 'tavoli' && b.d.su) e = .30; const A = a.m[3] * OTT, B = b.m[3] * OTT, U = [[Math.cos(A), -Math.sin(A)], [Math.sin(A), Math.cos(A)]], W = [[Math.cos(B), -Math.sin(B)], [Math.sin(B), Math.cos(B)]], dx = b.m[1] - a.m[1], dz = b.m[2] - a.m[2], pr = (R, d, x, z) => d.w / 2 * Math.abs(R[0][0] * x + R[0][1] * z) + d.d / 2 * Math.abs(R[1][0] * x + R[1][1] * z);
+    if (b.id === 'sedia') [a, b] = [b, a]; if (a.id === 'sedia' && b.d.cat === 'tavoli' && (b.d.su || b.id === 'postazione')) e = .34; const A = a.m[3] * OTT, B = b.m[3] * OTT, U = [[Math.cos(A), -Math.sin(A)], [Math.sin(A), Math.cos(A)]], W = [[Math.cos(B), -Math.sin(B)], [Math.sin(B), Math.cos(B)]], dx = b.m[1] - a.m[1], dz = b.m[2] - a.m[2], pr = (R, d, x, z) => d.w / 2 * Math.abs(R[0][0] * x + R[0][1] * z) + d.d / 2 * Math.abs(R[1][0] * x + R[1][1] * z);
     for (const [x, z] of [...U, ...W]) if (Math.abs(dx * x + dz * z) >= pr(U, a.d, x, z) + pr(W, b.d, x, z) - e) return false; return true;
   }
   /** il mobile su cui sta (o starebbe) un oggetto piccolo */

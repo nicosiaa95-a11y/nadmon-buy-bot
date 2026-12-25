@@ -6,6 +6,7 @@ import { mettiOra } from '../motore/ora.js';
 import { apri, immagine } from '../motore/pacco.js';
 import { Ombrine } from '../motore/figura.js';
 import { Schermo } from '../motore/schermo.js';
+import { Ologramma } from './ologramma.js';
 import { T_ } from '../motore/effetti.js';
 import { Officina } from './officina.js';
 import { Miniature } from './miniature.js';
@@ -37,9 +38,9 @@ export const immagineDi = n => arte.get(n);
 /** punto del mondo a (u, v) metri da un mobile, nel suo verso (v = davanti) */
 export const locale = (m, u, v) => { const a = m[3] * OTT, s = Math.sin(a), c = Math.cos(a); return [CX + m[1] + u * c + v * s, CZ + m[2] + v * c - u * s]; };
 /** posti a sedere: [di lato, in avanti, quota del cuscino] */
-const SEDILI = { cuccia: [[0, .02, .33]], divano: [[-.36, .13, .50], [.36, .13, .50]], poltrona: [[0, .07, .50]], sedia: [[0, .04, .52]], pouf: [[0, 0, .37]] };
+const SEDILI = { cuccia: [[0, .08, .43]], divano: [[-.36, .13, .50], [.36, .13, .50]], poltrona: [[0, .07, .50]], sedia: [[0, .03, .54]], pouf: [[0, 0, .37]] };
 /** letti: in avanti e quota del bacino di chi dorme */
-const LETTI = { letto: { v: .06, y: .54 }, amaca: { v: 0, y: .50, lato: 1, tipo: 4 } };
+const LETTI = { letto: { v: -.10, y: .70, lato: 1 }, amaca: { v: 0, y: .50, lato: 1, tipo: 4 } };
 
 export class Casa {
   constructor(V, pa) {
@@ -116,10 +117,12 @@ export class Casa {
   _veduta() { const { V } = this; V.foto(VISTA, this.rV); this.oV = V.sole; this.tV = V.R.ql === 'bassa' ? 45 : 20; }
   /** il monitor mostra l'andamento vero, come il tabellone in piazza */
   _schermo(q, st) {
-    if (q.id !== 'monitor') return; if (!q.sch) { q.sch = new Schermo(this.V.R, 1.36, .78, 836, 480); st.schermi.push(q.sch); q.schermo = () => { const i = st.schermi.indexOf(q.sch); if (i >= 0) st.schermi.splice(i, 1); q.sch.via(); q.sch = null; }; } else this.V.R.scena.add(q.sch.mesh);
+    if (q.id === 'postazione') { if (!q.sch) { q.sch = new Ologramma(this.V.R); q.Ms = new T.Matrix4().makeTranslation(.12, 1.76, -.44); st.schermi.push(q.sch); q.schermo = () => this._spegni(q, st); } else this.V.R.acque.add(q.sch.mesh); return; }
+    if (q.id !== 'monitor') return; if (!q.sch) { q.sch = new Schermo(this.V.R, 1.36, .78, 836, 480); st.schermi.push(q.sch); q.schermo = () => this._spegni(q, st); } else this.V.R.scena.add(q.sch.mesh);
     const a = { o: q.sch.mesh, u: q.u, y: q.y, z: .086, Q: new T.Matrix4(), p: q.p }; st.pareti[q.p].app.push(a); q.altri.push(a); st.vecchi[q.p] = 9; this.tM = 0;
   }
-  _schermi() { for (const s of this.st.schermi) { const g = s.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17103a'; g.fillRect(0, 0, 836, 480); g.translate(38, 0); Tabellone.prototype.disegna.call(null, g); s.aggiorna(); } }
+  _spegni(q, st) { const i = st.schermi.indexOf(q.sch); if (i >= 0) st.schermi.splice(i, 1); q.sch?.via(); q.sch = null; }
+  _schermi() { for (const s of this.st.schermi) { if (s.disegna) { s.disegna(); continue; } const g = s.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17103a'; g.fillRect(0, 0, 836, 480); g.translate(38, 0); Tabellone.prototype.disegna.call(null, g); s.aggiorna(); } }
   // ---- ogni fotogramma ---------------------------------------------------------------------------------
   /** il centro dell'inquadratura segue solo in parte: la stanza resta tutta in vista */
   _centro() { const { V, st } = this, p = V.pl.p, m = DIST[st.casa.misura], v = V.R.L < V.R.A, z = clamp((m - V.occ.dist) / (m - 6.5)) * .8, k = (a) => a + (1 - a) * z; return C.set(CX + (p.x - CX) * k(v ? .86 : .45), V.pl.y * .5 - .15, CZ + (p.z - CZ) * k(v ? .6 : .42)); }
@@ -150,11 +153,11 @@ export class Casa {
       if (u === 'siedi') (SEDILI[id] || [[0, 0, .5]]).forEach((s, j) => { const [sx, sz] = locale(m, s[0], s[1]), yaw = m[3] * OTT, S = { x: sx, y: q.y + s[2] - .2225, z: sz, yaw, tipo: 1, ay: 0, chi: null }; [S.ux, S.uz] = this._sbocco(m, s[0], d.d / 2 + .34); this.sedili.push(S); agg({ id: 'q' + i + '_' + j, x: sx, y: q.y, z: sz, r: 1.15, h: 1.25, t: 'Siediti', ic: 'sofa', se: () => !S.chi, fn: () => { const [ux, uz] = this._sbocco(m, s[0], d.d / 2 + .34); pl.siediti({ x: sx, y: q.y + s[2] - .222, z: sz, yaw, ux, uz, tipo: 1 }); } }); });
       else if (u === 'dormi') { if (!v) agg({ id: 'q' + i, x, y: 0, z, r: 1.55, h: 1.35, t: 'Riposa', ic: 'bed', fn: () => this.dormi(q) }); }
       else if (u === 'vesti') { const [a, b] = fronte(.1); if (!v || id === 'specchio') agg({ id: 'q' + i, x: a, y: 0, z: b, r: 1.0, h: 1.9, fum: { x, y: 0, z }, t: id === 'specchio' ? 'Specchiati' : id === 'armadio' ? 'Apri l’armadio' : 'Cambiati', ic: 'shirt', fn: () => ui.open('vestiario') }); }
-      else if (u === 'trend' || u === 'marea') { const p = this._muro(q), f = this._muro(q, .1); agg({ id: 'q' + i, ...p, y: 0, r: 1.1, h: q.y + d.h / 2 + .1, fum: { ...f, y: 0 }, t: u === 'trend' ? 'Leggi l’andamento' : 'Guarda la marea', ic: u === 'trend' ? 'chart' : 'clock', fn: () => u === 'trend' ? ui.open('andamento') : this.marea() }); }
+      else if (u === 'trend' || u === 'marea') { const w = d.t === 'w', [a, b] = fronte(.3), [e, o] = fronte(-.1), p = w ? this._muro(q) : { x: a, z: b }, f = w ? this._muro(q, .1) : { x: e, z: o }; agg({ id: 'q' + i, ...p, y: 0, r: w ? 1.1 : 1.0, h: w ? q.y + d.h / 2 + .1 : 1.5, fum: { ...f, y: 0 }, t: u === 'trend' ? 'Leggi l’andamento' : 'Guarda la marea', ic: u === 'trend' ? 'chart' : 'clock', fn: () => u === 'trend' ? ui.open('andamento') : this.marea() }); }
       else if (u === 'guarda') agg({ id: 'q' + i, x, y: 0, z, r: 1.15, h: 1.6, t: 'Guarda fuori', ic: 'scope', fn: () => ui.open('telescopio') });
       else if (u === 'musica') { const [a, b] = fronte(.1); agg({ id: 'q' + i, x: a, y: 0, z: b, r: 1.0, h: 1.75, fum: { x, y: 0, z }, t: () => this.suona ? 'Ferma la musica' : 'Metti un disco', ic: 'music', fn: () => { this.suona = this.suona ? 0 : 1; this.jb = q; emit('jukebox', this.suona); if (this.suona) { pl.g.fai('balla', 5); } } }); }
       else if (u === 'suona') agg({ id: 'q' + i, x, y: 0, z, r: 1.0, h: 1.35, t: 'Suona', ic: 'music', fn: () => { pl.g.fai('balla', 6); this.arp = 6; emit('chitarra'); } });
-      else if (d.luce) { const w = d.t === 'w', p = w ? this._muro(q) : { x, z }, alta = Math.min(1.9, w ? q.y + .3 : q.y + d.h + .2); agg({ id: 'q' + i, ...p, y: 0, r: w ? .9 : .95, h: alta, fum: w ? { ...this._muro(q, .1), y: 0 } : null, peso: .45, t: () => q.m[5] ? 'Accendi' : 'Spegni', ic: 'lamp', fn: () => this.luce(q) }); }
+      else if (d.luce && !d.fissa) { const w = d.t === 'w', p = w ? this._muro(q) : { x, z }, alta = Math.min(1.9, w ? q.y + .3 : q.y + d.h + .2); agg({ id: 'q' + i, ...p, y: 0, r: w ? .9 : .95, h: alta, fum: w ? { ...this._muro(q, .1), y: 0 } : null, peso: .45, t: () => q.m[5] ? 'Accendi' : 'Spegni', ic: 'lamp', fn: () => this.luce(q) }); }
     });
   }
   luce(q) { const st = this.st; if (q.m[5]) q.m.length = 5; else q.m[5] = 1; st._vesti(q); st.posa(q); st._lampade(); emit('interruttore', !q.m[5]); this.V.pl.g.fai('prende', .5); save(); }
