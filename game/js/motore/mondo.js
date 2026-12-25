@@ -114,8 +114,9 @@ export class Mondo {
       }
       for (let l = 0; l < nl; l++) manda(L[l], CNT[l]); if (G.vt) { manda(G.vt, nv); if (nv) G.va.needsUpdate = true; } if (G.o) manda(G.o, no); if (G.s) manda(G.s, ns); if (G.b) { manda(G.b[0], nb); G.b[1].count = nb; G.b[1].visible = nb > 0; if (nb) G.v.needsUpdate = true; }
     }
+    for (const m of this.olo || []) { const s = m.geometry.boundingSphere, p = s.center; m.visible = Math.hypot(p.x - c.x, p.z - c.z) - s.radius < lon && vis(p.x, p.y, p.z, s.radius); }
     this.citta?.scegli(FR, K, D, q.rif > .4);
-    const F = this.sfera; if (F) { const p = F.c, d = Math.hypot(p.x - c.x, p.z - c.z); F.mostra(d < lon && (d < 16 || vis(p.x, p.y, p.z, 1.9))); const om = ombra(p.x, p.y, p.z, 1.9); for (const o of F.pezzi) { o.userData.noOm = !om; o.userData.noRif = !(lg || pv && d < 30); } if (occhio && F.copre(c, occhio)) cop = true; if (dt < 1) F.passo(dt, occhio || c); }
+    const F = this.sfera; if (F) { const p = F.c, d = Math.hypot(p.x - c.x, p.z - c.z); F.mostra(d < lon && (d < 16 || vis(p.x, p.y, p.z, 1.9))); F.livello(d < 17 * det ? 0 : 1); const om = ombra(p.x, p.y, p.z, 1.9); for (const o of F.pezzi) { o.userData.noOm = !om; o.userData.noRif = !(lg || pv && d < 30); } if (occhio && F.copre(c, occhio)) cop = true; if (dt < 1) F.passo(dt, occhio || c); }
     this.coperto = cop;
   }
   /** quota del suolo (senza ponti e scale: quelli li aggiunge la fisica) */

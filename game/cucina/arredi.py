@@ -145,7 +145,7 @@ def candele(n=11, w=2.0, h=.80, seme=4):
     """grafico a candele (solo un disegno): sale, inciampa, riparte"""
     g = np.random.default_rng(seme); L = []; y = .10; X = np.linspace(-w / 2, w / 2, n); pun = []
     for i, x in enumerate(X):
-        d = g.uniform(.05, .17) * (1 if i not in (3, 4, 7) else -.75); a, b = y, y + d; y = b; c = '#58f0c8' if d > 0 else '#ff6fb0'; lo, hi = min(a, b), max(a, b); e = w / n * .30; q = scatola(e * 2, hi - lo, e * 1.2, 0).tr(x, lo, 0); L.append(_o(q, 1, c, .85, .30)); L.append(_o(q.copia(), 3, c, .30, .30)); L.append(filo(np.array([(x, lo - .05, 0), (x, hi + .06, 0)]), c, .006, .95, giro=.30, seg=3)); pun.append((x, hi + .11, 0))
+        d = g.uniform(.05, .17) * (1 if i not in (3, 4, 7) else -.75); a, b = y, y + d; y = b; c = '#58f0c8' if d > 0 else '#ff6fb0'; lo, hi = min(a, b), max(a, b); e = w / n * .30; q = cubo(e * 2, hi - lo, e * 1.2).tr(x, lo, 0); L.append(_o(q, 1, c, .85, .30)); L.append(_o(q.copia(), 3, c, .30, .30)); L.append(filo(np.array([(x, lo - .05, 0), (x, hi + .06, 0)]), c, .006, .95, giro=.30, seg=3)); pun.append((x, hi + .11, 0))
     L.append(filo(curva(pun, 3), '#ffe39a', .008, .95, giro=.30)); k = pun[-1]; L.append(filo(np.array([(k[0] - .10, k[1] + .02, 0), (k[0] + .02, k[1] + .06, 0), (k[0] + .0, k[1] - .07, 0)]), '#ffe39a', .008, .95, giro=.30)); m = unisci(L); return m
 def olo_candele(): return candele()
 def olo_fascio():
@@ -209,11 +209,12 @@ def occhi(seme=5):
     for it in range(1500):
         T = norm(np.cross([0, 1., 0], C + [1e-6, 0, 0])); B = np.cross(C, T); D = C[None] - C[:, None]; h = np.einsum('ijk,ik->ij', D, T); v = np.einsum('ijk,ik->ij', D, B) / .74; d = np.sqrt(h * h + v * v) + 1e-9; vis = (C @ C.T) > .1; m = r[:, None] + r[None] + .020; ov = np.where(vis, np.maximum(0, m - d), 0); np.fill_diagonal(ov, 0); w = r[None] ** 2 / (r[:, None] ** 2 + r[None] ** 2); F = -(((h / d) * ov * w)[..., None] * T[:, None] + ((v / d) * ov * w)[..., None] * B[:, None]).sum(1); C += F * .55; C[0] = (0, .02, 1.); C = norm(C)
     print('occhi', n, 'sovrapposti', int((ov > .03).sum() // 2), 'massimo', round(float(ov.max()), 3)); return np.c_[C, r, g.uniform(-.16, .16, n) * (np.arange(n) > 6)].astype('f4')
-def armilla(R=1.38, w=.085, col=AMBRA, n=72):
+def armilla(R=1.38, w=.085, col=AMBRA, n=60, leggera=False):
     """anello di bronzo che gira attorno alla sfera: filo di luce dentro, borchie e una lucina che corre"""
-    sez = np.array([(-.030, -w / 2), (.030, -w / 2), (.038, 0), (.030, w / 2), (-.030, w / 2), (-.022, 0)]); P = [oro(spazza(sez + [R, 0], 0, 360, n, False))]; P.append(led(giro(R + .040, 0, n), col, .011, True)); P.append(led(giro(R - .026, 0, n), col, .009, True))
-    for i in range(12): a = 30 * i; P.append(oro(sfera(.034 if i % 3 else .056, 6)).tr(R + .02, 0, 0).rot('y', a))
-    for i in range(4): P.append(sfera(.030, 8).tr(R + .075, 0, 0).rot('y', 90 * i).col('#fff2d8').luce(1.).mat(PIENO))
+    sez = np.array([(-.030, -w / 2), (.030, -w / 2), (.038, 0), (.030, w / 2), (-.030, w / 2), (-.022, 0)]); P = [oro(spazza(sez + [R, 0], 0, 360, n, False))]; P.append(led(giro(R + .040, 0, n), col, .011, True, 3)); P.append(led(giro(R - .026, 0, n), col, .009, True, 3))
+    if leggera: return unisci(P)
+    for i in range(12): a = 30 * i; P.append(oro(tornio([(0, -1), (.87, -.5), (.87, .5), (0, 1)], 8, 100).sc(.034 if i % 3 else .056)).tr(R + .02, 0, 0).rot('y', a))
+    for i in range(4): P.append(sfera(.030, 6).tr(R + .075, 0, 0).rot('y', 90 * i).col('#fff2d8').luce(1.).mat(PIENO))
     return unisci(P)
 # ---- isole sospese ----------------------------------------------------------------------------------------------------------------
 def roccia(R=4., H=4.6, seme=1, seg=22):

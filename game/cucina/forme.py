@@ -247,6 +247,27 @@ def tubo(P, r=.05, seg=8, tappi=True, chiuso=False, schiaccia=1., punta=False):
     if tappi and not chiuso and not punta:
         for f in ((.93, .36), (.72, .69), (.38, .92), (0., 1)): anello(P[-1] + T[-1] * R[-1] * f[1] * .6, k - 1, R[-1] * f[0], f[0], f[1], L[-1])
     n = len(pos); g = np.arange(n * (seg + 1)).reshape(n, seg + 1); a_, b_, c_, d_ = g[:-1, :-1].ravel(), g[:-1, 1:].ravel(), g[1:, 1:].ravel(), g[1:, :-1].ravel(); t = np.r_[np.c_[a_, b_, c_], np.c_[a_, c_, d_]]; p = np.concatenate(pos); q = p[t]; t = t[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 1e-11]; return M(p, t, np.concatenate(nor), np.concatenate(uv))
+def cubo(w, h, d):
+    """dodici triangoli, base a y = 0: da lontano gli smussi non servono"""
+    x, z = w / 2, d / 2; F = [((1, 0, 0), [(x, 0, z), (x, 0, -z), (x, h, -z), (x, h, z)]), ((-1, 0, 0), [(-x, 0, -z), (-x, 0, z), (-x, h, z), (-x, h, -z)]), ((0, 0, 1), [(-x, 0, z), (x, 0, z), (x, h, z), (-x, h, z)]), ((0, 0, -1), [(x, 0, -z), (-x, 0, -z), (-x, h, -z), (x, h, -z)]), ((0, 1, 0), [(-x, h, z), (x, h, z), (x, h, -z), (-x, h, -z)]), ((0, -1, 0), [(-x, 0, -z), (x, 0, -z), (x, 0, z), (-x, 0, z)])]
+    return M([p for _, q in F for p in q], [t for i in range(6) for t in ((i * 4, i * 4 + 1, i * 4 + 2), (i * 4, i * 4 + 2, i * 4 + 3))], [n for n, _ in F for _ in range(4)])
+def sfoltisci(P, tol, chiuso=False):
+    """toglie da una linea spezzata i punti che non la cambiano (Douglas-Peucker)"""
+    P = np.asarray(P, 'f8')
+    if len(P) < 3: return P
+    Q = np.r_[P, P[:1]] if chiuso else P; k = np.zeros(len(Q), bool); k[[0, -1]] = True; m = int(np.argmax(np.linalg.norm(Q - Q[0], axis=1))) if chiuso else 0; k[m] = True; L = [(0, m), (m, len(Q) - 1)]
+    while L:
+        a, b = L.pop()
+        if b - a < 2: continue
+        d = Q[b] - Q[a]; v = Q[a + 1:b] - Q[a]; t = np.clip(v @ d / max(d @ d, 1e-12), 0, 1); e = np.linalg.norm(v - t[:, None] * d, axis=1); i = int(np.argmax(e))
+        if e[i] > tol: k[a + 1 + i] = True; L += [(a, a + 1 + i), (a + 1 + i, b)]
+    return Q[k][:-1] if chiuso else Q[k]
+def nastro_olo(P, r, chiuso=False, scala=1., tol=.35):
+    """linea che lo shader allarga di traverso allo sguardo: per ogni punto due vertici uguali; normale = verso, uv.y = mezzo spessore × scala, luce 0/1 = lato. r numero o lista"""
+    P = np.asarray(P, 'f8'); R = np.full(len(P), r, 'f8') if np.ndim(r) == 0 else np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(r)), r)
+    if np.ndim(r) == 0: P = sfoltisci(P, tol * r, chiuso); R = R[:len(P)]
+    n = len(P); d = norm(np.roll(P, -1, 0) - P); a, b = (np.roll(d, 1, 0), d) if chiuso else (np.r_[d[:1], d[:-1]], np.r_[d[:-1], d[-2:-1]]); T = norm(a + b + 1e-9); k = 1 / np.clip((T * b).sum(1), .66, 1); i = np.arange(n if chiuso else n - 1); j = (i + 1) % n
+    m = M(np.repeat(P, 2, 0), np.r_[np.c_[2 * i, 2 * i + 1, 2 * j + 1], np.c_[2 * i, 2 * j + 1, 2 * j]], np.repeat(T, 2, 0), np.c_[np.zeros(2 * n), np.repeat(R * k * scala, 2)]); m.e[:, 2] = np.tile([0., 1.], n); return m
 def _area(P): x, y = P[:, 0], P[:, 1]; return .5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
 def triangola(anelli):
     """poligono con buchi -> triangoli (antiorari)"""

@@ -430,4 +430,4 @@ def kit(P, solo=None):
     return P
 if __name__ == '__main__':
     import sys
-    P = Pacco(); kit(P, sys.argv[2:] or None); P.mesh('armilla1', A.armilla()); P.mesh('armilla2', A.armilla(1.64, .055, A.VIOLA)); P.dati('occhi', A.occhi(), y=A.SFERA_Y, r=A.SFERA_R); [P.mesh(n, m) for n, m in Y.ologrammi().items()]; P.dati('olo', np.zeros(1, 'u1'), tab=Y.OLO); P.dati('luci', np.array([[list(LUCI).index(k), *l[:4], *l[4], l[5]] for k in LUCI for l in LUCI[k]], 'f4'), nomi=list(LUCI)); print(P.scrivi(sys.argv[1]))
+    P = Pacco(); kit(P, sys.argv[2:] or None); P.mesh('armilla1', A.armilla(), A.armilla(n=28, leggera=True)); P.mesh('armilla2', A.armilla(1.64, .055, A.VIOLA), A.armilla(1.64, .055, A.VIOLA, 32, True)); P.dati('occhi', A.occhi(), y=A.SFERA_Y, r=A.SFERA_R); [P.mesh(n, m) for n, m in Y.ologrammi().items()]; P.dati('olo', np.zeros(1, 'u1'), tab=Y.OLO); P.dati('luci', np.array([[list(LUCI).index(k), *l[:4], *l[4], l[5]] for k in LUCI for l in LUCI[k]], 'f4'), nomi=list(LUCI)); print(P.scrivi(sys.argv[1]))

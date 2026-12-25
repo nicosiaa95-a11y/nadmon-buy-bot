@@ -107,18 +107,23 @@ def paletto(acc='#ff9a3c', L=(1, .62, .30)):
 # ---- ologrammi: 0 filo di luce, 1 velo che si vede di taglio, 2 fascio, 3 disco. giro < .5 dondola, > .5 gira; fisso = non galleggia ----
 CIANO = '#3fd2ff'
 def _o(m, tipo, c, a, giro=.62, fisso=0): m.col(c) if isinstance(c, str) else m.col(*c); m.a[:] = a; m.e[:, 0] = tipo; m.e[:, 1] = giro; m.e[:, 2] = 0; m.e[:, 3] = fisso; return m
-def filo(P, c=CIANO, r=.0075, a=.95, chiuso=False, giro=.62, fisso=0, seg=4): return _o(tubo(P, r, seg, not chiuso, chiuso), 0, c, a, giro, fisso)
+def filo(P, c=CIANO, r=.0075, a=.95, chiuso=False, giro=.62, fisso=0, seg=0):
+    """filo di luce: un nastro che il gioco gira sempre verso chi guarda, due triangoli a tratto (normale = verso del filo, uv.y = spessore, luce = lato)"""
+    m = nastro_olo(P, r, chiuso, 16.); l = m.e[:, 2].copy(); _o(m, 0, c, a, giro, fisso); m.e[:, 2] = l; return m
+def punto(p, r, c, a=1., giro=.62, fisso=0):
+    """un puntino tondo: quattro vertici nello stesso posto, il gioco li allarga"""
+    m = M(np.tile(np.asarray(p, 'f8'), (4, 1)), [[0, 1, 2], [0, 2, 3]], np.tile([r * 8, 0, 0.], (4, 1)), [(0, 0), (.5, 0), (.5, .5), (0, .5)]); return _o(m, 4, c, a, giro, fisso)
 def cerchio(r, y=0, n=36, inc=(0, 0)): a = np.linspace(0, 2 * math.pi, n + 1)[:-1]; P = np.c_[r * np.cos(a), 0 * a, r * np.sin(a)]; return P @ rotm('x', inc[0]).T @ rotm('z', inc[1]).T + [0, y, 0]
 def base_olo(r=.22, y=-.40, c=CIANO, h=.26):
     """cerchi del proiettore e fascio che sale"""
     L = [filo(cerchio(q, y, 28), c, .006 if i else .008, .9, True, .5, 1, 3) for i, q in enumerate((r, r * .68, r * .36))]; L.append(_o(griglia(lambda u, v: np.stack([(r * (1 + .10 * v)) * np.cos(u * 2 * math.pi), y + h * v, (r * (1 + .10 * v)) * np.sin(u * 2 * math.pi)], 1), 28, 1), 2, c, .34, .5, 1)); d = tornio([(r, 0), (0, .0)], 24); L.append(_o(d.tr(0, y - .004, 0), 3, c, .10, .5, 1)); return L
 def globo(r, c=CIANO, mer=4, par=3, giro=.62, a=.75):
-    L = [_o(sfera(r * .985, 18, r * .985), 1, c, .55, giro)]
+    L = [_o(sfera(r * .985, 12, r * .985), 1, c, .55, giro)]
     for i in range(mer): q = cerchio(r, 0, 26) @ rotm('x', 90).T @ rotm('y', 180 / mer * i).T; L.append(filo(q, c, .0045, a, True, giro, 0, 3))
     for i in range(par): t = math.radians(-90 + 180 * (i + 1) / (par + 1)); L.append(filo(cerchio(r * math.cos(t), r * math.sin(t), 26), c, .0045, a, True, giro, 0, 3))
     return L
 def olo_pianeta(c=CIANO, c2='#86ecff'):
-    I = (18, 14); L = globo(.185, c); L += [filo(cerchio(q, 0, 40, I), c2, .006, .95, True, .56, 0, 3) for q in (.255, .335)]; k = tornio([(.335, 0), (.255, 0)], 40); k.p = k.p @ rotm('x', I[0]).T @ rotm('z', I[1]).T; L.append(_o(k, 3, c, .22, .56)); a = np.array([.295, 0, 0]) @ rotm('x', I[0]).T @ rotm('z', I[1]).T; L.append(_o(sfera(.026, 8).tr(*a), 0, '#ffffff', .95, .56)); return unisci(L + base_olo(.23, -.42, c))
+    I = (18, 14); L = globo(.185, c); L += [filo(cerchio(q, 0, 40, I), c2, .006, .95, True, .56, 0, 3) for q in (.255, .335)]; k = tornio([(.335, 0), (.255, 0)], 40); k.p = k.p @ rotm('x', I[0]).T @ rotm('z', I[1]).T; L.append(_o(k, 3, c, .22, .56)); a = np.array([.295, 0, 0]) @ rotm('x', I[0]).T @ rotm('z', I[1]).T; L.append(punto(a, .026, '#ffffff', .95, .56)); return unisci(L + base_olo(.23, -.42, c))
 def olo_lumaca(c=CIANO, c2='#86ecff'):
     """conchiglia a spirale con la testina, come nella foto"""
     t = np.linspace(0, 5.2 * math.pi, 84); r = .020 * np.exp(.155 * t); f = lambda t, k=1.: np.c_[-.020 * np.exp(.155 * t) * k * np.cos(t), .020 * np.exp(.155 * t) * k * np.sin(t), 0 * t]; L = [filo(f(t), c2, .008, .95, giro=.30)]

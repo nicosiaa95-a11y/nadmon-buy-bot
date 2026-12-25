@@ -193,7 +193,7 @@ def olo_rombi(c='#ffc02e', c2='#fff2c4', c3='#ff8f2e'):
     for i in range(8):
         for j in range(i + 1, 8):
             if abs(np.linalg.norm(V[i] - V[j]) - 2 * s) < 1e-6: L.append(filo([V[i], V[j]], c2, .010, 1., False, .60, 0, 4))
-    q = scatola(2 * s, 2 * s, 2 * s, .002).tr(0, -s, 0); q.p = q.p @ rotm('x', 45).T @ rotm('z', 35.26).T; q.n = q.n @ rotm('x', 45).T @ rotm('z', 35.26).T; L.append(Y._o(q, 1, c, .60, .60))
+    q = cubo(2 * s, 2 * s, 2 * s).tr(0, -s, 0); q.p = q.p @ rotm('x', 45).T @ rotm('z', 35.26).T; q.n = q.n @ rotm('x', 45).T @ rotm('z', 35.26).T; L.append(Y._o(q, 1, c, .60, .60))
     for a in range(4): t = a * math.pi / 2; g = rombo(.13, .13); m = [filo(f(g), c2, .008, 1., True, .60, 0, 4), W._v(g, c, .55, .60)]; m = unisci(m); m.rot('y', math.degrees(t) + 90).tr(.62 * math.cos(t), 0, -.62 * math.sin(t)); L.append(m)
     L += [filo(cerchio(.74, .0, 52, (9, 6)), c3, .006, .85, True, .56, 0, 3)]; return unisci(L + fascio(c, .20, .40, -1.10, -.46) + base_olo(.24, -1.10, c3, .30))
 Y.OLOGRAMMI.update(etere=olo_etere, sole=olo_sole, rombi=olo_rombi)

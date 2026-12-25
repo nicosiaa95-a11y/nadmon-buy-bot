@@ -58,7 +58,7 @@ def olo_galassia(c='#8f7bff', c2='#f2ecff', c3='#6fe6ff'):
     r = np.random.default_rng(4); L = []
     for b in range(3):
         t = np.linspace(.12, 1., 20); a = b * 2.094 + t * 4.4; q = np.c_[t * np.cos(a), .05 * np.sin(a * 2), t * np.sin(a)]; L.append(filo(q, (c, c3, c)[b], .010, .85, False, .57, 0, 3))
-        for i in range(16): k = r.uniform(.15, 1.05); a = b * 2.094 + k * 4.4 + r.normal(0, .16); L.append(Y._o(sfera(r.uniform(.012, .030), 5).tr(k * math.cos(a), r.normal(0, .05), k * math.sin(a)), 0, (c2, c3, '#ffd9a0')[i % 3], 1., .57))
+        for i in range(16): k = r.uniform(.15, 1.05); a = b * 2.094 + k * 4.4 + r.normal(0, .16); L.append(Y.punto((k * math.cos(a), r.normal(0, .05), k * math.sin(a)), r.uniform(.012, .030), (c2, c3, '#ffd9a0')[i % 3], 1., .57))
     return unisci(L + [Y._o(sfera(.10, 12), 1, c2, 1., .57), Y._o(sfera(.20, 12, .10), 1, c, .7, .57), filo(cerchio(1.16, 0, 52, (4, 3)), c3, .007, .8, True, .54, 0, 3)])
 def occhio_mec(R=1.95):
     """la sfera del telescopio, sguardo verso +z: guscio, palpebre, anello della lente, iride a raggi e pupilla a serratura"""
