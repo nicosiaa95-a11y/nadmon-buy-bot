@@ -81,7 +81,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
 #elif defined(ARTE)
  t=vec4(texture(uArte,vU).rgb,.5); g=t.rgb;
 #elif defined(STANZA)
- if(st==20.){ t=texture(uPav,vU); g=vC.rgb*t.rgb; if(uPavi.y>0.){ vec2 k=vW.xz*2.,e=abs(fract(k-.5)-.5)/fwidth(k); g=mix(g,vec3(1.),uPavi.y*(1.-s01(min(e.x,e.y)-.2))); } } else if(st==21.){ t=vec4(texture(uMur,vU).rgb,.5); g=vC.rgb*t.rgb; } else { t=texture(uMat,vec3(vU,st)); g=tinto(vC.rgb,t.rgb,st); }
+ float lum=0.; if(st==20.){ t=texture(uPav,vU); lum=s01((1.-t.a)*2.); t.a=1.; g=vC.rgb*t.rgb; if(uPavi.y>0.){ vec2 k=vW.xz*2.,e=abs(fract(k-.5)-.5)/fwidth(k); g=mix(g,vec3(1.),uPavi.y*(1.-s01(min(e.x,e.y)-.2))); } } else if(st==21.){ t=texture(uMur,vU); lum=s01((1.-t.a)*2.); t.a=.5; g=vC.rgb*t.rgb; } else { t=texture(uMat,vec3(vU,st)); g=tinto(vC.rgb,t.rgb,st); }
  if(vW.y<.06)ao*=mix(1.,texture(uSuolo,(vW.xz-uMappa.xy)*uMappa.zw).r,smoothstep(.5,.8,N.y));
 #else
  t=texture(uMat,vec3(vU,st)); g=tinto(vC.rgb,t.rgb,st);
@@ -107,7 +107,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
  if(sott>0.){ vec2 z=vW.xz*.13; float ca=min(texture(uRumo,z+uT*.013).a,texture(uRumo,z*1.21-uT*.011+.4).a); c+=alb*uSoleC*ca*1.1*exp(-sott*.7)*smoothstep(0.,.25,sott); }
 #endif
 #ifdef STANZA
- if(st==20.&&uPavi.z>.5){ float f=1.-s01(dot(N,V)); f*=f; vec2 p=gl_FragCoord.xy*uPx,k=uPx*(2.5+uPavi.w*5.); p.y+=(t.a-.5)*uPavi.w*.030; p.x+=(t.g-.5)*uPavi.w*.012; vec3 r=lin((texture(uRifl,p+k).rgb+texture(uRifl,p-k).rgb+texture(uRifl,p+vec2(k.x,-k.y)).rgb+texture(uRifl,p+vec2(-k.x,k.y)).rgb)*.25); c+=r*uPavi.x*(.30+1.2*f)*(.5+.5*t.a)*ao; }
+ luce=max(luce,lum*.95); if(st==20.&&uPavi.z>.5){ float f=1.-s01(dot(N,V)); f*=f; vec2 p=gl_FragCoord.xy*uPx,k=uPx*(2.5+uPavi.w*5.); p.y+=(t.a-.5)*uPavi.w*.030; p.x+=(t.g-.5)*uPavi.w*.012; vec3 r=lin((texture(uRifl,p+k).rgb+texture(uRifl,p-k).rgb+texture(uRifl,p+vec2(k.x,-k.y)).rgb+texture(uRifl,p+vec2(-k.x,k.y)).rgb)*.25); c+=r*uPavi.x*(.30+1.2*f)*(.5+.5*t.a)*ao; }
 #endif
  // i tubi al neon (luce piena, senza lucido) hanno il cuore chiaro e il colore sui bordi
  float neon=step(.90,luce)*step(luc0,.06)*step(st,.5),lg=mix(LUCE_G,.80,neon),acc=luce*(lg+(1.-lg)*uNotte); vec3 lc=alb*(1.45+.35*uNotte)*(1.-.30*vetro); if(neon>.5){float q=s01(dot(N,V)); q*=q; lc=mix(alb*1.18,alb*1.02+.10,q*q*.75);} c=mix(c,lc,s01(acc)); acc*=1.-.42*vetro;

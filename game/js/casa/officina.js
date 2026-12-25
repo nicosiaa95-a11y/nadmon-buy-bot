@@ -36,7 +36,7 @@ export class Officina {
   valido(q) {
     const { st } = this, { w, d } = st, D = q.d, [, x, z] = q.m;
     if (D.t === 'w') {
-      const l = q.p % 2 ? d : w, h = D.w / 2, H = D.h / 2; if (Math.abs(q.u) + h > l / 2 - .02 || q.p === 2 && Math.abs(q.u) < h + .74 && q.y - H < 2.05) return false; for (let i = 0; i < st.vetri.length; i += 2) { const f = st.vetri[i]; if (f.p === q.p && Math.abs(f.u - q.u) < h + .78 && Math.abs(f.y - q.y) < H + .66) return false; }
+      const l = q.p % 2 ? d : w, h = D.w / 2, H = D.h / 2; if (Math.abs(q.u) + h > l / 2 - .02 || q.p === 2 && Math.abs(q.u) < h + .74 && q.y - H < 2.05) return false; for (const f of st.vetri) if (f.p === q.p && Math.abs(f.u - q.u) < h + f.hw + .18 && Math.abs(f.y - q.y) < H + f.hh + .18) return false;
       return !st.pezzi.some(o => o !== q && o.p === q.p && Math.abs(o.u - q.u) < h + o.d.w / 2 - .02 && Math.abs(o.y - q.y) < H + o.d.h / 2 - .02);
     }
     const [ex, ez] = this.ingombro(q); if (Math.abs(x) + ex > w / 2 + .03 || Math.abs(z) + ez > d / 2 + .03) return false; if (D.t === 'r') return true;
@@ -56,7 +56,7 @@ export class Officina {
   _trova(q) {
     const { st } = this, { w, d } = st, D = q.d;
     if (D.t === 'w') { for (const W of this._inVista()) { const l = (W.i % 2 ? d : w) / 2 - D.w / 2; for (let k = 0; k * MEZZA <= l; k++) for (const s of k ? [1, -1] : [1]) { q.p = W.i; q.u = s * k * MEZZA; q.y = D.y || 1.6; if (this.valido(q)) { const u = q.u; q.p = -1; this._muro(q, W.i, u); return true; } } } return false; }
-    const L = [], alto = D.h > 1.15, fin = (p, u) => alto && st.vetri.some((f, i) => i % 2 === 0 && f.p === p && Math.abs(f.u - u) < .75 + D.w / 2) ? 4 : 0;
+    const L = [], alto = D.h > 1.15, fin = (p, u) => alto && st.vetri.some(f => f.p === p && Math.abs(f.u - u) < f.hw + D.w / 2) ? 4 : 0;
     if (D.t === 's') for (const a of st.pezzi) if (a.d.su && a.d.t === 'f') for (const u of [0, .3, -.3, .55, -.55]) { const g = a.m[3] * OTT; if (Math.abs(u) < a.d.w / 2 - .1) L.push([a.m[1] + u * Math.cos(g), a.m[2] - u * Math.sin(g), a.m[3], Math.abs(u) + (a.d.su > 1.2 ? 2.5 : 0) + Math.hypot(a.m[1], a.m[2]) * .1]); }
     if (AL_MURO.has(q.id)) for (const [p, r, c] of [[0, 0, 0], [3, 2, .7], [1, 6, .7]]) { q.m[3] = r; const [ex, ez] = this.ingombro(q), l = p % 2 ? d / 2 - ez : w / 2 - ex; for (let k = 0; k * CELLA <= l; k++) for (const s of [1, -1]) { const u = s * k * CELLA; L.push(p ? [(p === 1 ? 1 : -1) * (w / 2 - ex), u, r, Math.abs(u) * .8 + c + fin(p, p === 1 ? u : -u)] : [u, -d / 2 + ez, r, Math.abs(u) * .8 + fin(0, u)]); } }
     L.sort((a, b) => a[3] - b[3]); for (const [a, b] of INTORNO) L.push([a, b + .25, 0, 9]); const libero = () => D.t !== 'r' || !st.pezzi.some(o => o !== q && o.d.t === 'r' && this.tocca(q, o)); for (const solo of D.t === 'r' ? [1, 0] : [0]) for (const [x, z, r] of L) { q.m[1] = x; q.m[2] = z; q.m[3] = r; this._dentro(q); if (this.valido(q) && (!solo || libero())) return true; } return false;

@@ -24,9 +24,9 @@ import { emit, clamp, fmtTime } from '../core/util.js';
 import { Ospite } from './ospite.js';
 import { scosta } from '../gioco/abitanti.js';
 const RAD = Math.PI / 180, C = new T.Vector3(), FERMO = { yaw: Math.PI, vel: 0, aria: false, seduto: false }, NULLA = [0, 0, 0];
-/** il villaggio visto dalle finestre: pianeta sul lago, ponte di corda, colonia */
-export const VISTA = { p: [-6.2, 5.2, 31.5], v: [5, 9.6, -20], fov: 44, asp: 2 };
-export const DIST = [10, 11.4, 13];
+/** il Rift visto dalle finestre: pianeta a sinistra, isola col tempietto sul lago, torre dell'occhio, ciliegi in basso a destra */
+export const VISTA = { p: [3, 9, 43], v: [19.5, 10.4, 10], fov: 45, asp: 2 };
+export const DIST = [12.2, 13.8, 15.6];
 let pacco = null; const arte = new Map();
 /** i modelli dei mobili: una volta sola, mentre si è sul titolo o alla prima porta */
 export const carica = base => pacco ??= apri(base + 'mobili.txt').catch(e => { pacco = null; throw e; });
@@ -80,9 +80,9 @@ export class Casa {
   _saluto() { if (!this.nuova) return; this.nuova = 0; ui.banner('Casa tua', 'La colonia ti ha lasciato l’essenziale'); setTimeout(() => { if (this.st && !ui.stack.length) ui.sub('', I.device === 'touch' ? 'Tocca il divano in alto per spostare e aggiungere mobili.' : 'Premi H per spostare e aggiungere mobili.', 6000); }, 3400); }
   _monta(pk) {
     const { V, v } = this, { R, pl, occ, fx } = V, casa = this.dati, B = R.ql === 'bassa'; this.era = { alto: occ.alto, dist: occ.dist, tieni: pl.tieni, t: performance.now() }; pl.tieni = null; V.fu = { suolo: U.uSuolo.value, lamp: U.uLamp.value, mappa: U.uMappa.value.clone(), F: V.F };
-    this.rV = R._rt(B ? 512 : 1024, B ? 256 : 512); this._veduta(); veduta(this.rV.texture); fx.vuota(); this.pa.altri.svuota(); this.roba = [pl.g.mesh, Ombrine.unica.mesh, fx.mesh, ...(v?.ospite ? [v.ospite.g.mesh] : [])]; this.fuori = R.insieme(Rend.scene(), this.roba); R.chiudi({ raggio: 7.6, lontano: 16, om: 640 });
+    this.rV = R._rt(B ? 768 : 1536, B ? 384 : 768); this._veduta(); veduta(this.rV.texture); fx.vuota(); this.pa.altri.svuota(); this.roba = [pl.g.mesh, Ombrine.unica.mesh, fx.mesh, ...(v?.ospite ? [v.ospite.g.mesh] : [])]; this.fuori = R.insieme(Rend.scene(), this.roba); R.chiudi({ raggio: 7.6, lontano: 16, om: 640 });
     const st = this.st = new Stanza(V, pk, casa, { art: immagineDi, porta: v ? v.porta ?? 0x6a4fd0 : this.tinte()[2], cerca: !!v, schermo: (q, s) => this._schermo(q, s) }); V.usaFisica(st.F); V.dentro = this; this.t = 0; this.tM = 0; this._schermi(); pl.metti(CX, CZ + st.d / 2 - 1.05, 0, Math.PI);
-    occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = 0; occ.fov = 36; occ.giro = 0; occ.alto = 33 * RAD; occ.dist = DIST[casa.misura]; occ.sed = 0; occ.scossa = 0; occ.subito(this._centro()); occ.passo(.001, this._centro(), FERMO, NULLA, st.F); st.subito(R.cam); this._usi(); this.pronta = 0; if (v?.ospite) { this.osp = new Ospite(this, v.ospite, v.in); this._usi(); } ui.casa(!v);
+    occ.gira(null); occ.k = 0; occ.scarto = [0, 0]; occ.auto = 0; occ.fov = 36; occ.giro = 45 * RAD; occ.alto = 33 * RAD; occ.dist = DIST[casa.misura]; occ.sed = 0; occ.scossa = 0; occ.subito(this._centro()); occ.passo(.001, this._centro(), FERMO, NULLA, st.F); st.subito(R.cam); this._usi(); this.pronta = 0; if (v?.ospite) { this.osp = new Ospite(this, v.ospite, v.in); this._usi(); } ui.casa(!v);
   }
   _smonta() {
     const { V, pa, st, era, q } = this, { R, pl, occ, fx } = V, fu = V.fu; this.suona = 0; this.occhiale = null; this.osp?.via(); this.osp = null; pa.altri.svuota(); if (pl.seduto) pl.seduto = null; pa.seduta = 0; pl.g.emo = null; V.scia.guida(null); fx.vuota(); if (st) st.via(); this.st = null; V.dentro = null; if (this.fuori) { R.insieme(this.fuori, this.roba); R.altra = null; this.fuori = null; }

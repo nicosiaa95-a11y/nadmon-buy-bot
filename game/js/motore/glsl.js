@@ -29,7 +29,7 @@ vec4 schermo(vec3 w){ // specchio sull'acqua, poi curvatura "a rotolo" lungo lo 
  if(uSpec.x>.5)w.y=uSpec.y-max(w.y-uSpec.y,0.);
  float d=max(dot(w.xz-uCur.xy,uCurD)-uCur.w,0.); w.y-=d*d*uCur.z; return projectionMatrix*(viewMatrix*vec4(w,1.));}
 `;
-export const LUCE = `uniform highp sampler2DShadow uOm; uniform sampler2D uSuolo,uLamp; uniform vec4 uPunti[${NP}]; uniform vec3 uPuntiC[${NP}]; uniform vec4 uFin[4],uFinS; uniform vec3 uFinC;
+export const LUCE = `uniform highp sampler2DShadow uOm; uniform sampler2D uSuolo,uLamp; uniform vec4 uPunti[${NP}]; uniform vec3 uPuntiC[${NP}]; uniform vec4 uFin[4],uFinM[4],uFinS; uniform vec3 uFinC;
 float ombra(vec3 w,vec3 N,float nl){ vec3 s=(uOmM*vec4(w+N*.045*(1.2-nl),1.)).xyz; vec2 a=abs(s.xy-.5); float k=max(a.x,a.y); if(k>.497||s.z>1.)return 1.; float e=uOmP.x,z=s.z-uOmP.y,r;
 #if OMBRE==0
  r=texture(uOm,vec3(s.xy,z));
@@ -42,8 +42,8 @@ float ombra(vec3 w,vec3 N,float nl){ vec3 s=(uOmM*vec4(w+N*.045*(1.2-nl),1.)).xy
  return mix(r,1.,smoothstep(.42,.497,k));}
 vec3 lampioni(vec3 w,vec3 N){ vec2 q=(w.xz-uMappa.xy)*uMappa.zw; vec4 l=texture(uLamp,q); float h=w.y-(l.a*24.-4.); return l.rgb*l.rgb*7.*uNotte*smoothstep(4.6,1.2,h)*(.62+.38*clamp(N.y+.35,0.,1.));}
 vec3 punti(vec3 w,vec3 N){ vec3 r=vec3(0.); for(int i=0;i<${NP};i++){vec4 p=uPunti[i]; if(p.w<=0.)continue; vec3 d=p.xyz-w; float q=dot(d,d)/(p.w*p.w); if(q<1.){float a=(1.-q);r+=uPuntiC[i]*a*a*clamp(dot(N,normalize(d))*.6+.4,0.,1.);}} return r;}
-// dentro casa: il sole che passa dalle finestre tonde. Dal punto si risale la luce fino alla parete e si guarda se lì c'è il vetro; il bordo si ammorbidisce con la distanza
-vec3 finestre(vec3 w,vec3 N){ float nl=s01(dot(N,uFinS.xyz)*1.25); if(nl<=0.)return vec3(0.); float q=0.; for(int i=0;i<4;i++){vec4 f=uFin[i]; if(f.w==0.)continue; bool z=f.w>0.; float s=z?uFinS.z:uFinS.x,t=(z?f.z-w.z:f.x-w.x)/s; if(t<=.02||t>9.)continue; vec3 p=w+uFinS.xyz*t-f.xyz; vec2 a=z?p.xy:p.zy; float R=abs(f.w),e=.016+.040*t,l=smoothstep(R+e,R-e,length(a)); if(l<=0.)continue; vec2 b=smoothstep(vec2(.016-e*.6),vec2(.020+e*.6),abs(a)); q+=l*mix(1.,b.x*b.y,s01(1.25-t*.16));} return uFinC*(q*nl*uFinS.w);}
+// dentro casa: la luce che passa dalle finestre. Dal punto si risale la luce fino alla parete e si guarda se lì c'è il vetro; il bordo si ammorbidisce con la distanza
+vec3 finestre(vec3 w,vec3 N){ float nl=s01(dot(N,uFinS.xyz)*1.25); if(nl<=0.)return vec3(0.); float q=0.; for(int i=0;i<4;i++){vec4 f=uFin[i]; if(f.w==0.)continue; bool z=f.w>0.; float s=z?uFinS.z:uFinS.x,t=(z?f.z-w.z:f.x-w.x)/s; if(t<=.02||t>9.)continue; vec3 p=w+uFinS.xyz*t-f.xyz; vec2 a=abs(z?p.xy:p.zy)-uFinM[i].xy+uFinM[i].z; float e=.02+.045*t; q+=smoothstep(e,-e,length(max(a,0.))+min(max(a.x,a.y),0.)-uFinM[i].z);} return uFinC*(q*nl*uFinS.w);}
 // alb: colore (lineare), ao: occlusione cotta, mor: quanto la luce gira attorno (foglie, pelo), vel: velluto sui bordi, luc: lucido
 vec3 illumina(vec3 alb,vec3 N,vec3 V,vec3 w,float ao,float mor,float vel,float luc,float tra){
  float nl=dot(N,uSole),d=s01((nl+mor)/(1.+mor)); d=mix(d*d,d,.42+mor*.35); float s=ombra(w,N,s01(nl)); s=mix(s,1.,0.); vec3 q=vec3(ao);

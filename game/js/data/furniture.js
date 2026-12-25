@@ -55,6 +55,6 @@ export const IDS = Object.keys(MOBILI);
 export const CATEGORIE = [['riposo', 'Riposo'], ['tavoli', 'Tavoli'], ['contenitori', 'Armadi'], ['tappeti', 'Tappeti'], ['luci', 'Luci'], ['verde', 'Verde'], ['quadri', 'Pareti'], ['speciali', 'Speciali']];
 export const MISURE = [{ n: 'Capsula', w: 6, d: 6, p: 0 }, { n: 'Modulo doppio', w: 8, d: 7, p: 120 }, { n: 'Grande modulo', w: 10, d: 8, p: 280 }];
 export const FINITURE = {
-  muro: [['Pannelli lilla', 0xa79fd6, 0x7d74b8], ['Notte', 0x2c2658, 0x1c1840], ['Crema', 0xe8dcc6, 0xb7a58c], ['Petrolio', 0x2f7f8a, 0x1d5562], ['Rosa polvere', 0xd9a0bf, 0xa8708f], ['Ambra', 0xd79a4a, 0x9c6a30], ['Ghiaccio', 0xc3d8f2, 0x8ea6cc], ['Prugna', 0x6d3f86, 0x482a5c]],
-  pav: [['Legno del ponte', 0x8b6450, 0x6d4c40], ['Metallo', 0x6f6a9a, 0x57527e], ['Pietra viola', 0x7667b4, 0x5b4e94], ['Assi chiare', 0xc9a67c, 0xa98760], ['Moquette', 0x4a3f8c, 0x40367a], ['Scacchi', 0xd8d2ee, 0x3a3363]],
+  muro: [['Guscio bianco', 0xe4dde9, 0xc4b8d6], ['Notte di circuiti', 0x231d40, 0x8f6bff], ['Nido d’avorio', 0xeee3d5, 0xcdb897], ['Correnti del lago', 0x153d4c, 0x3fe0d8], ['Rosa a pixel', 0xf0d3e2, 0xff6fbf], ['Officina', 0x35313a, 0xff9a3c], ['Cristallo', 0xcfdcf4, 0x6fdcff], ['Portico viola', 0x2b1b42, 0xb37aff]],
+  pav: [['Rovere chiaro', 0xc8956c, 0xb07c55], ['Lastre nere', 0x2c2742, 0x9a6bff], ['Esagoni', 0x5d4e8c, 0x3c3263], ['Spina di pesce', 0xd8b894, 0xbd976d], ['Moquette notte', 0x30285e, 0x7f6be0], ['Marmo a scacchi', 0xe2ddf0, 0x2c2548]],
 };
