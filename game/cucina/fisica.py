@@ -85,9 +85,10 @@ def fiume(pk):
 if __name__ == '__main__':
     ca = leggi('../data/case.txt'); ve = leggi('../data/verde.txt'); M = {}
     for n in ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'sartoria', 'emporio'): M[n] = solidi(ca, n, .30, 1.15, sempl=.07)
-    for n, z in (('casa1', 2.19), ('casa2', 2.49), ('casa3', 2.19)): M[n]['d'] = [[0, z, .84, .16]] # gradino davanti alla porta
+    for n, z in (('casa2', 2.49), ('casa3', 2.19)): M[n]['d'] = [[0, z, .84, .16]] # gradino davanti alla porta
     M['casa0']['d'] = [[0, 2.28, 1.20, .05], [0, 2.20, .98, .11]]
-    M['casa4']['d'] = [[0, 0, 2.58, .16]]
+    M['casa4']['d'] = [[0, 0, 2.58, .16]]; M['casa1']['d'] = [[0, 2.30, .92, .09], [0, 2.10, .88, .187], [0, 1.72, .92, .28]]
+    for n in ('sartoria', 'emporio'): M[n]['d'] = [[0, 2.02, .80, .20]]
     for n in ('lampione', 'lampione2', 'paletto', 'panchina', 'staccionata', 'bacheca', 'cartello', 'posta', 'stendardo', 'cassa', 'barile', 'vasca', 'fioriera', 'braciere', 'totem1', 'totem2', 'totem3', 'totem4'): M[n] = solidi(ca, n, .12, .9)
     for n in ('guglia1', 'guglia2'): M[n] = solidi(ca, n, 1.5, 4.5, sempl=.12)
     M['arco'] = solidi(ca, 'arco', -1.4, 2.6, sempl=.16, alto=9.2)

@@ -7,11 +7,11 @@ def liv(x, z): return int(Te.livello(np.array([x]), np.array([z]))[0])
 def q(x, z): k = liv(x, z); return W.H[k] if k else 0.
 def metti(m, x, z, r=0, y=None, k=1., c=None, **e): o = dict(m=m, p=[round(float(x), 2), round(float(q(x, z) if y is None else y), 2), round(float(z), 2)], r=round(float(r), 1)); o.update({} if k == 1 else dict(k=k)); o.update({} if c is None else dict(c=c)); o.update(e); O.append(o); return o
 # edifici ------------------------------------------------------------------------------------------------------------
-metti('cupola', -22.5, -15.5, 0, id='colonia'); metti('sartoria', -28.4, 11.5, 90, id='sartoria'); metti('emporio', -27.6, 20.5, 90, id='emporio'); metti('bacheca', -17.4, 3.6, -50, id='bacheca'); metti('fontana', -22, 0, 0, id='fontana'); metti('capsula', -20, 38.4, 0, id='capsula'); metti('osservatorio', 24, -55.4, 0, id='osservatorio'); metti('palco', 38.6, -22.2, -20, id='palco'); metti('soglia', -54.6, -11.4, 60, id='soglia')
-CASE = [('casa0', -42.6, -6.6, 90, ['34323a', '2a282f', '26242b', 'f7902a']), ('casa1', -35.2, 13.0, 200, ['4a4478', '6a3fe0', 'ff9f5a', 'ffb9d9']), ('casa2', -49.8, 8.6, 60, ['3a3f6c', '1fb4c8', 'ffb84f', '8fe9ff']), ('casa3', -34.6, -10.6, -90, ['3f3868', '4a35a8', 'ffb84f', 'ffe2a8']), ('casa1', -56.4, 17.8, 90, ['4f3f68', 'd6509a', '5a8fe0', 'ffc6ee']), ('casa2', -45.8, 18.6, 180, ['38466e', '5f7df0', 'ffb84f', 'b9c8ff'])]
+metti('cupola', -22.5, -15.5, 0, id='colonia'); metti('sartoria', -28.4, 11.5, 90, id='sartoria', c=['2b2930', 'f5b81c', '1f1d24', '9a4dff']); metti('emporio', -28.0, 21.0, 90, id='emporio', c=['2b2f3a', '19b8b0', '1d1f2a', 'ff5fb8']); metti('bacheca', -17.4, 3.6, -50, id='bacheca'); metti('fontana', -22, 0, 0, id='fontana'); metti('capsula', -20, 38.4, 0, id='capsula'); metti('osservatorio', 24, -55.4, 0, id='osservatorio'); metti('palco', 38.6, -22.2, -20, id='palco'); metti('soglia', -54.6, -11.4, 60, id='soglia')
+CASE = [('casa0', -42.6, -6.6, 90, ['34323a', '2a282f', '26242b', 'f7902a']), ('casa1', -35.2, 13.0, 200, ['ebe6ea', '9c82d8', '5a32b4', 'a06bff']), ('casa2', -49.8, 8.6, 60, ['3a3f6c', '1fb4c8', 'ffb84f', '8fe9ff']), ('casa3', -34.6, -10.6, -90, ['3f3868', '4a35a8', 'ffb84f', 'ffe2a8']), ('casa1', -56.4, 17.8, 90, ['cfe6ee', '4a8fd0', '2a5a9a', '5ff0ff']), ('casa2', -45.8, 18.6, 180, ['38466e', '5f7df0', 'ffb84f', 'b9c8ff'])]
 for i, (m, x, z, r, c) in enumerate(CASE):
-    metti(m, x, z, r, c=c, id=f'casa{i + 1}'); d, f = W.rot2(r); a = np.array([x, z]); D = 2.55 if m == 'casa2' else 2.2; p = a + d * (D + 1.5) + f * 1.55; metti('posta', *p, r, c=['ffffff', 'ffffff', 'ffffff', c[1]])
-    for s in (-1, 1) if m != 'casa0' else (): # staccionata ai due lati del giardino
+    metti(m, x, z, r, c=c, id=f'casa{i + 1}'); d, f = W.rot2(r); a = np.array([x, z]); D = 2.55 if m == 'casa2' else 3.3 if m == 'casa1' else 2.2; p = a + d * (D + 1.5) + f * 1.55; metti('posta', *p, r, c=['ffffff', 'ffffff', 'ffffff', c[1]])
+    for s in (-1, 1) if m not in ('casa0', 'casa1') else (): # staccionata ai due lati del giardino
         for t in (.0, 2.0): b = a + f * s * (3.55 if m != 'casa2' else 3.45) + d * (t + .7); metti('staccionata', *b, r + 90)
         b = a + f * s * 2.55 + d * 3.72; metti('staccionata', *b, r)
 # ponti e molo ---------------------------------------------------------------------------------------------------------
@@ -26,9 +26,9 @@ FX, FZ, RP = -22, 0, 7.9
 def attorno(a, r): return FX + r * math.sin(math.radians(a)), FZ + r * math.cos(math.radians(a))
 for a in (136, 224): metti('portico', *attorno(a, RP), a)
 for x, z in (attorno(156.5, 6.7), attorno(203.5, 6.7), (-25.6, -1.55), (-25.6, 3.55), (17.6, -37.6), (23.4, -37.6), (-23.4, 32.6), (-15.6, 41.6)): metti('braciere', x, z)
-for x, z, r in ((*attorno(78, 6.8), 0), (*attorno(309, 6.9), 0), (-18.5, 12.9, 0), (-18.3, 17.9, 0), (-18.1, 22.9, 0), (-25.6, 16.1, 0)): metti('vasca', x, z, r)
+for x, z, r in ((*attorno(78, 6.8), 0), (*attorno(309, 6.9), 0), (-18.5, 12.9, 0), (-18.3, 17.9, 0), (-18.1, 22.9, 0)): metti('vasca', x, z, r)
 for x, z, r in ((-18.4, 15.4, 90), (-18.2, 20.4, 90), (-33.4, 4.6, 90), (-33.4, -2.6, 90), (19.6, -48.9, 0), (28.4, -48.9, 0)): metti('fioriera', x, z, r)
-for m, x, z, r in (('totem1', -17.5, 27.6, 0), ('totem2', -18.2, 10.9, 0), ('totem3', -14.0, 31.5, 90), ('totem4', -37.7, -4.3, 90)): metti(m, x, z, r)
+for m, x, z, r in (('totem1', -17.5, 27.6, 0), ('totem2', -18.2, 10.9, 0), ('totem3', -14.0, 31.5, 90), ('totem4', -38.6, -10.9, 90)): metti(m, x, z, r)
 # arredi ----------------------------------------------------------------------------------------------------------------
 for a in (135, 225, 338): x, z = -22 + 4.75 * math.sin(math.radians(a)), 4.75 * math.cos(math.radians(a)); metti('panchina', x, z, a + 180)
 for x, z, r in ((-14.2, 5.4, 95), (-14.2, 11.2, 85), (-24.2, 41.2, 150), (-15.0, 34.2, -40), (19.2, -51.2, 15), (28.8, -51.2, -15), (9.6, 7.4, -100), (30.2, -18.6, 0), (47.6, 13.4, -95), (-58.0, -7.6, 100)): metti('panchina', x, z, r)
