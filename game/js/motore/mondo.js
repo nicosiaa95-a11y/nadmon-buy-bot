@@ -3,7 +3,7 @@ import * as T from '../../vendor/three.js';
 import { U } from './base.js';
 import { apri, strati, tingi, immagine, tela } from './pacco.js';
 import { materia, materiaOmbra } from './materia.js';
-import { matAcqua, creaCielo, orizzonte, UA } from './acqua.js';
+import { matAcqua, creaCielo, creaZampilli, orizzonte, UA } from './acqua.js';
 export const CHIOME = [[0x1f7468, 0x46b483, 0xb0f0b2], [0x2c8a78, 0x63cfa0, 0xc9f7c4], [0x4d3fa6, 0x8c6fe0, 0xd6bcff], [0xa5488f, 0xec8ac2, 0xffd3e6], [0x1f74a6, 0x4bb7d2, 0xbdf6f0], [0xc07a34, 0xf2b552, 0xffe8a4]];
 export const PINI = [[0x1d566a, 0x32958a, 0x97e4be], [0x40378f, 0x6a62c4, 0xb9b2ff]];
 export const FIORI = [[0xfff4fb, 0xffd95e], [0xffa9d6, 0xfff0a0], [0xb79bff, 0x4a2f9e], [0x8ff0ff, 0x2f6fd0]];
@@ -14,7 +14,7 @@ export class Mondo {
   constructor(R, base) { this.R = R; this.base = base; this.pk = {}; this.gruppi = []; this.luci = []; this.oggetti = []; this.posti = {}; }
   async carica(avanza = () => { }) {
     const b = this.base; let n = 0; const p = q => q.then(x => (avanza(++n / 9), x)); const [mat, terra, verde, semina, mappe, rumo, casa, luoghi, altri] = await Promise.all([p(strati(b, 17, this.R.q.mat < 1)), p(apri(b + 'terra.txt')), p(apri(b + 'verde.txt')), p(apri(b + 'semina.txt')), p(immagine(b + 'mappe.webp')), p(tela(b + 'acqua.webp', { rip: true })), p(apri(b + 'case.txt')), p(fetch(b + 'luoghi.json').then(r => r.json())), p(Promise.all((this.extra || []).map(x => apri(b + x + '.txt'))))]);
-    U.uMat.value = mat; UA.uRumo.value = rumo; this.pk = { terra, verde, semina, casa }; (this.extra || []).forEach((x, i) => this.pk[x] = altri[i]); this._suolo(mappe); this._letto(terra); this._terra(terra); this._acqua(terra); this._semina(semina, verde); this._edifici(luoghi, casa); this.lampade(); this.cielo = creaCielo(); this.R.scena.add(this.cielo); return this;
+    U.uMat.value = mat; UA.uRumo.value = rumo; this.pk = { terra, verde, semina, casa }; (this.extra || []).forEach((x, i) => this.pk[x] = altri[i]); this._suolo(mappe); this._letto(terra); this._terra(terra); this._acqua(terra); this._semina(semina, verde); this._edifici(luoghi, casa); this.R.acque.add(this.zampilli = creaZampilli(this.posti.fontana)); this.lampade(); this.cielo = creaCielo(); this.R.scena.add(this.cielo); return this;
   }
   /** quattro mappe grigie in una texture a quattro canali */
   _suolo(im) {

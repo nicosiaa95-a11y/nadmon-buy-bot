@@ -112,8 +112,9 @@ void main(){ if(uSfu>0.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(
  else { t=texture(uMat,vec3(vP.xy*k,st))*a.z+texture(uMat,vec3(vP.zy*k+.31,st))*a.x+texture(uMat,vec3(vP.xz*k+.57,st))*a.y; if(fa>0)g=fantasia(g,vB.rgb,fa,luce); g*=mix(vec3(1.),t.rgb*2.,st==8.?.11:st==10.?.35:.8); if(st==8.||st==15.){mor=.42;vel=.70;} else if(st==10.)vel=.15; luc*=.4+.6*smoothstep(.15,.85,t.a);
   if(fi==1){luc=max(luc,.42);vel=1.1;} else if(fi==2)luc=max(luc,.86); else if(fi==4)luce=max(luce,.85); else if(fi==5){ float n=dot(N,V); vec3 r=arco(n*1.15+vP.y*2.2+vP.x*1.3+.1); g=mix(g,g*.35+r*.75,.62); luc=max(luc,.80); } else if(fi==6){ vec2 c=(a.z>a.x?vP.xy:vP.zy)/.0052,i=floor(c); float h=hsh(i),s=step(.80,h)*bor(length(fract(c)-.5)-.40,.12+fwidth(c.y)*.5)*pow(s01(.5+.5*sin(h*90.+dot(V,vec3(31.,47.,23.)))),5.); g=mix(g,vec3(1.),s*.9); luce=max(luce,s); luc=max(luc,.30); } else if(fi==7)vel=2.3; }
  if(!cap&&!pel)g*=mix(vec3(1.),vec3(1.04,.96,.93),(1.-ao)*.8);
- g=mix(g,uOgg.rgb,uOgg.a); vec3 alb=lin(clamp(g,0.,1.)); luc=max(luc,occ*.62); vec3 c=illumina(alb,N,V,vW,ao,mor,vel*(1.-occ),luc,0.)+spe;
- if(cap)c+=alb*vec3(1.,.62,.30)*(.09*uSoleC+.24*uCie)*s01(.70-N.y*.7)*ao;
+ g=mix(g,uOgg.rgb,uOgg.a); vec3 alb=lin(clamp(g,0.,1.)); luc=max(luc,occ*.62); vec3 c=illumina(alb,N,V,vW,ao,mor,vel*(1.-occ),luc,0.);
+ if(cap){ c+=alb*vec3(1.,.62,.30)*(.09*uSoleC+.24*uCie)*s01(.70-N.y*.7)*ao; vec3 l=c/max(alb,vec3(.03)); float w=s01((l.r-l.b)/max(l.r,.05)*2.4-.1); c=alb*mix(l,vec3(dot(l,vec3(.34,.48,.18))),.52*w)*(1.+.12*w); } // la tinta di una luce calda arriva a metà: il biondo resta biondo anche al tramonto
+ c+=spe;
  if(pel){ float nv=s01(dot(N,V)); c+=alb*vec3(1.,.42,.26)*pow(1.-nv,2.6)*.14*(uCie+uSoleC*.3)*ao; c+=alb*vec3(1.,.66,.50)*(.15*uSoleC+.34*uCie)*s01(.66-N.y*.75)*ao; } // sangue sotto la pelle, sui bordi
  if(st==10.||fi==3){ vec3 rf=reflect(-V,N); c=mix(c,alb*mix(uTer*1.1,uCie*2.1+uSoleC*.35*pow(s01(dot(rf,uSole)),6.),smoothstep(-.25,.65,rf.y)),.55); }
  float acc=luce*(.42+.58*uNotte); acc=max(acc,vero*max(.30*uNotte,uPu.w)); c=mix(c,alb*(1.30+.45*uNotte),s01(acc)); c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(luce*(.42+.58*uNotte)+vero*max(.18*uNotte,uPu.w*.6))*.9); }`;

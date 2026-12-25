@@ -357,8 +357,7 @@ def guglia(seme=1, H=7., R=1.7):
 def fontana():
     P = [tornio(raccorda([(2.0, 0), (2.0, .30), (1.94, .46), (1.70, .46), (1.62, .40), (1.60, .16), (0, .14)], .05, 2), 40, 30).col(PIETRA1, PIETRA2, (0, .46)).mat(ROCCIA, 1.6), tornio([(1.62, .34), (0, .34)], 40).col('#4cc6e8').luce(.22).lucido(1.)]; P.append(tornio(raccorda([(.42, .14), (.42, .42), (.24, .62), (.20, 1.0), (.34, 1.14), (.78, 1.30), (.82, 1.40), (.74, 1.42), (.3, 1.32), (0, 1.32)], .05, 2), 28, 30).col(PIETRA1, PIETRA2).mat(ROCCIA, 1.4)); P.append(tornio([(.74, 1.385), (0, 1.385)], 28).col('#62d6f2').luce(.3).lucido(1.))
     g = tubo(np.c_[.30 * np.cos(np.linspace(.6, 5.4, 18)), np.linspace(1.72, 1.98, 18), .30 * np.sin(np.linspace(.6, 5.4, 18))], [.02, .10, .12, .10, .02], 10); P.append(g.col('#ffd98a', '#fff0c0').luce(.45).mat(METALLO).lucido(.6).rot('x', 90, (0, 1.85, 0))); P.append(sfera(.12, 12).tr(0, 1.86, 0).col('#9ff0ff').luce(.9)); P.append(tornio([(.10, 1.32), (.06, 1.40), (.05, 1.52), (.09, 1.56), (0, 1.58)], 10, 40).col('#ffd98a').mat(METALLO).lucido(.6))
-    for i in range(6): # zampilli ad arco
-        a = math.pi / 3 * i; q = np.array([[r * math.cos(a), 1.40 + .42 * math.sin(math.pi * (r - .70) / .62 * .62 + .5) - 1.55 * max(r - .85, 0) ** 1.15 * 1.4, r * math.sin(a)] for r in np.linspace(.70, 1.32, 8)]); P.append(tubo(q, [.018, .024, .030], 5).col('#d4f8ff').luce(.35).lucido(1.)); P.append(sfera(.11, 8, .035).tr(q[-1][0], .36, q[-1][2]).col('#eafcff').luce(.3))
+    # gli zampilli si muovono: li disegna js/motore/acqua.js
     LUCI['fontana'] = [(0, 1.0, 0, 4.4, (.35, .75, 1), .55)]; return ao(unisci(P), 1.8, 40, passo=.02, mxs=2)
 def bacheca():
     """tabellone dell'andamento: lo schermo (1.9 x 1.2 m, centro a 1.62) lo disegna il gioco"""
