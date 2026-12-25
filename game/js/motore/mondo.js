@@ -4,6 +4,7 @@ import { U } from './base.js';
 import { apri, strati, tingi, immagine, tela } from './pacco.js';
 import { materia, materiaOmbra } from './materia.js';
 import { matAcqua, creaCielo, creaZampilli, orizzonte, UA } from './acqua.js';
+import { materiaVetro, creaOlogrammi } from './neon.js';
 export const CHIOME = [[0x1f7468, 0x46b483, 0xb0f0b2], [0x2c8a78, 0x63cfa0, 0xc9f7c4], [0x4d3fa6, 0x8c6fe0, 0xd6bcff], [0xa5488f, 0xec8ac2, 0xffd3e6], [0x1f74a6, 0x4bb7d2, 0xbdf6f0], [0xc07a34, 0xf2b552, 0xffe8a4]];
 export const PINI = [[0x1d566a, 0x32958a, 0x97e4be], [0x40378f, 0x6a62c4, 0xb9b2ff]];
 export const FIORI = [[0xfff4fb, 0xffd95e], [0xffa9d6, 0xfff0a0], [0xb79bff, 0x4a2f9e], [0x8ff0ff, 0x2f6fd0]];
@@ -45,14 +46,21 @@ export class Mondo {
   _edifici(J, pk) {
     const per = new Map(), q = new T.Quaternion(), Y = new V3(0, 1, 0), P = new V3(), S = new V3(); for (const o of J.oggetti) { o.c = o.c?.map(x => parseInt(x, 16)); if (o.id) this.posti[o.id] = o; this.oggetti.push(o); const k = o.m + '|' + (o.c || ''); if (!per.has(k)) per.set(k, []); per.get(k).push(o); }
     for (const L of per.values()) { const n = L[0].m, M = L.map(o => ({ p: new V3(...o.p), m: new T.Matrix4().compose(P.set(...o.p), q.setFromAxisAngle(Y, o.r * Math.PI / 180), S.setScalar(o.k || 1)), s: o.k || 1, o })), picc = pk.j[n].r < 2.2; const G = this.gruppo(pk, n, M, 0, { cols: L[0].c, d: picc ? [12, 26] : [21, 46], max: picc ? 60 : 1e9, nome: L[0].id }); for (const o of L) o.g = G; }
+    this._ologrammi();
+  }
+  /** gli ologrammi di tutto il Rift, riuniti a zone; si rifanno solo quando una casa cambia modello */
+  _ologrammi() {
+    for (const m of this.olo || []) { m.removeFromParent(); m.geometry.dispose(); } this.olo = []; const pk = this.pk.casa; if (!pk.ha('olo')) return; const tab = pk.dati('olo').info.tab, L = [];
+    for (const o of this.oggetti) for (const [n, x, y, z, e = 1, dr = 0] of tab[o.m] || []) { const g = o.r * Math.PI / 180, s = Math.sin(g), c = Math.cos(g), k = o.k || 1; L.push({ n: 'olo_' + n, p: [o.p[0] + (x * c + z * s) * k, o.p[1] + y * k, o.p[2] + (z * c - x * s) * k], k: e * k, r: o.r + dr, f: Math.abs(Math.sin(o.p[0] * 12.9 + o.p[2] * 78.2 + x * 3.1)) }); }
+    this.olo = creaOlogrammi(pk, L); for (const m of this.olo) this.R.acque.add(m);
   }
   /** colora di nuovo un edificio (per esempio la casa del giocatore) */
-  ricolora(id, cols) { const o = this.posti[id], G = o?.g; if (!G) return; for (const m of [...G.l, ...(G.b || []), G.s]) if (m) { m.geometry = conTinta(tingi(this.pk.casa.geo(o.m, m.geometry.userData.l), cols), G.M.length); if (G.b?.includes(m)) m.geometry.setAttribute('aTinta', G.v); } o.c = cols; }
+  ricolora(id, cols) { const o = this.posti[id], G = o?.g; if (!G) return; for (const m of [...G.l, ...(G.b || []), G.s]) if (m) { m.geometry = conTinta(tingi(this.pk.casa.geo(o.m, m.geometry.userData.l), cols), G.M.length); if (G.b?.includes(m)) m.geometry.setAttribute('aTinta', G.v); } if (G.vt) { G.vt.geometry = conTinta(tingi(this.pk.casa.geo(o.m + '_v'), cols), G.M.length); G.vt.geometry.setAttribute('aTinta', G.va); } o.c = cols; }
   /** un altro modello al posto dello stesso edificio (la casa si sceglie all'inizio): stesso punto, stesso verso; i modelli già visti restano pronti */
   cambia(id, m, cols) {
     const o = this.posti[id], A = o?.g; if (!A) return; if (o.m !== m) {
-      const st = o.scorte ||= new Map(); A.sedi = [...A.l, A.o, A.s, ...(A.b || [])].filter(Boolean).map(x => [x, x.parent]); for (const [x] of A.sedi) x.removeFromParent(); this.gruppi.splice(this.gruppi.indexOf(A), 1); st.set(o.m, A); o.m = m;
-      const N = st.get(m); if (N) { for (const [x, p] of N.sedi) p.add(x); this.gruppi.push(N); o.g = N; } else o.g = this.gruppo(this.pk.casa, m, A.M, 0, { cols, d: A.d, max: A.max }); this.lampade();
+      const st = o.scorte ||= new Map(); A.sedi = [...A.l, A.o, A.s, A.vt, ...(A.b || [])].filter(Boolean).map(x => [x, x.parent]); for (const [x] of A.sedi) x.removeFromParent(); this.gruppi.splice(this.gruppi.indexOf(A), 1); st.set(o.m, A); o.m = m;
+      const N = st.get(m); if (N) { for (const [x, p] of N.sedi) p.add(x); this.gruppi.push(N); o.g = N; } else o.g = this.gruppo(this.pk.casa, m, A.M, 0, { cols, d: A.d, max: A.max }); this.lampade(); this._ologrammi();
     } this.ricolora(id, cols);
   }
   /** l'edificio con la scala di un momento: serve a farlo spuntare con un piccolo rimbalzo */
@@ -72,6 +80,7 @@ export class Mondo {
     const fai = (l, mat, dove, k = M.length) => { const g = geo(l), m = new T.InstancedMesh(g, mat, k); m.count = 0; m.visible = false; m.userData.Q = g.userData.Q; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.matrixAutoUpdate = false; m.frustumCulled = false; dove.add(m); return m; };
     for (let l = 0; l < L; l++) G.l.push(fai(l, materia(v), this.R.scena)); if (!/^ciuffo/.test(n)) G.o = fai(io, materiaOmbra(op.d ? { ...v, RETRO: 1 } : v), this.R.ombre); const h = pk.geo(n).userData.h, r = pk.geo(n).userData.r; for (const i of M) { i.a = false; if (!pic) for (const [c, s] of DIR) for (const q of [2.5, 6, 10]) if (!i.a && this._bagnato(i.p.x + c * (q + r * .4), i.p.z + s * (q + r * .4))) i.a = true; } if (M.some(i => i.a)) G.s = fai(r > 3 && !alb ? io : L - 1, materia(v), this.R.rifl);
     if (h[4] > 1.15 && !pic) { G.alto = h[4]; G.lar = alb ? Math.min(1.75, r * .62) : Math.min(h[3], h[5], -h[0], -h[2]) * .95; G.fino = G.lar < .5 || /^ponte/.test(n); const k = Math.min(8, M.length), lb = Math.min(1, L - 1); G.b = [1, 0].map(f => fai(lb, materia({ ...v, VELO: alb || G.lar < 1.7 ? 2 : 1, FONDO: f }), this.R.acque, k)); G.b[1].instanceMatrix = G.b[0].instanceMatrix; const a = G.v = new T.InstancedBufferAttribute(new Uint8Array(k * 4).fill(255), 4, true); a.setUsage(T.DynamicDrawUsage); G.b.forEach((m, i) => { m.renderOrder = 30 + i; m.geometry.setAttribute('aTinta', a); }); }
+    if (pk.ha(n + '_v')) { let g = pk.geo(n + '_v'); if (tinta) g = tingi(g, tinta); const m = G.vt = new T.InstancedMesh(conTinta(g, M.length), materiaVetro(), M.length); G.va = new T.InstancedBufferAttribute(new Uint8Array(M.length * 4).fill(255), 4, true); G.va.setUsage(T.DynamicDrawUsage); m.geometry.setAttribute('aTinta', G.va); m.userData.Q = g.userData.Q; m.count = 0; m.visible = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 22; this.R.acque.add(m); }
     G.r = r * 1.25 + .3; this.gruppi.push(G); return G;
   }
   /** sceglie cosa disegnare: cono visivo (con il mondo curvo), distanza, livello di dettaglio; a parte, chi fa ombra e chi si specchia. occhio = testa di chi gioca: ciò che la copre si vela con dolcezza */
@@ -87,15 +96,16 @@ export class Mondo {
     for (const z of this.zolle) z.userData.b = 0; if (occhio) for (let t = .97; t > .1; t -= .035) { const x = c.x + ex * t, z = c.z + ez * t; if (this.suolo(x, z) < 90 && this.suolo(x, z) > c.y + ey * t + .05) { cop = true; for (const o of this.zolle) { const p = o.userData.c; if (Math.abs(p.x - x) < 21 && Math.abs(p.z - z) < 21) o.userData.b = 1; } } }
     for (const z of this.zolle) { const p = z.userData.c, e = vis(p.x, p.y, p.z, z.userData.r), b = z.userData.b || (U.uBuco.value.z > 1 && z.userData.bv); z.userData.bv = b; z.visible = e && !b; for (const u of z.userData.veli) u.visible = e && !!b; }
     for (const G of this.gruppi) {
-      const L = G.l, nl = L.length; CNT.fill(0); let no = 0, ns = 0, nb = 0; const picM = G.max * (.6 + .4 * q.verde), maxM = Math.min(G.max, lon * 1.25 + G.r);
+      const L = G.l, nl = L.length; CNT.fill(0); let no = 0, ns = 0, nb = 0, nv = 0; const picM = G.max * (.6 + .4 * q.verde), maxM = Math.min(G.max, lon * 1.25 + G.r);
       for (const i of G.M) {
         const x = i.p.x, y = i.p.y, z = i.p.z, d = Math.hypot(x - c.x, y - c.y, z - c.z), r = G.r * i.s; if (d > (G.pic ? picM : maxM)) continue;
         if (G.o && ombra(x, y, z, r) && (!G.pic || d < 24)) MM.multiplyMatrices(i.m, G.o.userData.Q).toArray(G.o.instanceMatrix.array, no++ * 16);
         if (sp && i.a && G.s && d < 56 * Math.min(1, det) && vis(x, 2 * this.yLago - y, z, r)) MM.multiplyMatrices(i.m, G.s.userData.Q).toArray(G.s.instanceMatrix.array, ns++ * 16);
-        if (!vis(x, y, z, r)) { i.v = 0; continue; } if (G.b) { const k = occhio && d < 34 ? copre(i.p, i.s, G) : 0, p = 1 - Math.exp(-(k ? 9 : 6) * dt); if (k) cop = true; i.v = (i.v || 0) + ((k ? 1 : 0) - (i.v || 0)) * p; i.w = (i.w || 0) + ((k > 1 ? 1 : 0) - (i.w || 0)) * p; if (i.w > .985) continue; if (i.v > .02 && nb < 8) { G.v.array[nb * 4] = i.w * 255; G.v.array[nb * 4 + 3] = i.v * 255; MM.multiplyMatrices(i.m, G.b[0].userData.Q).toArray(G.b[0].instanceMatrix.array, nb++ * 16); continue; } }
+        if (!vis(x, y, z, r)) { i.v = 0; continue; } if (G.b) { const k = occhio && d < 34 ? copre(i.p, i.s, G) : 0, p = 1 - Math.exp(-(k ? 9 : 6) * dt); if (k) cop = true; i.v = (i.v || 0) + ((k ? 1 : 0) - (i.v || 0)) * p; i.w = (i.w || 0) + ((k > 1 ? 1 : 0) - (i.w || 0)) * p; if (i.w > .985) continue; }
+        if (G.vt) { G.va.array[nv * 4 + 3] = 255 * (1 - Math.max(i.v || 0, i.w || 0)); MM.multiplyMatrices(i.m, G.vt.userData.Q).toArray(G.vt.instanceMatrix.array, nv++ * 16); } if (G.b) { if (i.v > .02 && nb < 8) { G.v.array[nb * 4] = i.w * 255; G.v.array[nb * 4 + 3] = i.v * 255; MM.multiplyMatrices(i.m, G.b[0].userData.Q).toArray(G.b[0].instanceMatrix.array, nb++ * 16); continue; } }
         const e = d - r * .4; let l = e < G.d[0] * det ? 0 : e < G.d[1] * det ? 1 : 2; if (l >= nl) l = nl - 1; const m = L[l]; MM.multiplyMatrices(i.m, m.userData.Q).toArray(m.instanceMatrix.array, CNT[l]++ * 16);
       }
-      for (let l = 0; l < nl; l++) manda(L[l], CNT[l]); if (G.o) manda(G.o, no); if (G.s) manda(G.s, ns); if (G.b) { manda(G.b[0], nb); G.b[1].count = nb; G.b[1].visible = nb > 0; if (nb) G.v.needsUpdate = true; }
+      for (let l = 0; l < nl; l++) manda(L[l], CNT[l]); if (G.vt) { manda(G.vt, nv); if (nv) G.va.needsUpdate = true; } if (G.o) manda(G.o, no); if (G.s) manda(G.s, ns); if (G.b) { manda(G.b[0], nb); G.b[1].count = nb; G.b[1].visible = nb > 0; if (nb) G.v.needsUpdate = true; }
     } this.coperto = cop;
   }
   /** quota del suolo (senza ponti e scale: quelli li aggiunge la fisica) */

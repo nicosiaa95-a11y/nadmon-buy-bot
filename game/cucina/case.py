@@ -2,6 +2,7 @@
 # Tinte cambiabili: 1 muri, 2 tetto, 3 porta e infissi, 4 accento. Le luci (per la mappa dei lampioni) stanno in LUCI.
 from forme import *
 import piante as Pi
+import cyber as Y
 LUCI = {}; CREMA = '#808080'  # .5 = tinta piena
 AMBRA = '#ffc873'; LEGNO1, LEGNO2 = '#8c6552', '#b98a6c'; PIETRA1, PIETRA2 = '#9c8fce', '#cfc4ee'; OTTONE = '#e9b866'; MET1, MET2 = '#8f83c9', '#d9d2f2'
 def slot(m, k, v=.5): m.c[:] = v; return m.tinta(k)
@@ -400,24 +401,31 @@ def cassetta_posta():
     b = lastra(portale(.34, .36, 8), .46, .03, seg=2).tr(0, .82, -.23); P = [slot(b, 4, .5).mat(METALLO).lucido(.4), tornio([(.05, 0), (.045, .84)], 8).col('#8a624f', '#b98a6c').mat(CORTECCIA, .8), lastra(portale(.27, .28, 8), .015, 0).tr(0, .85, .232).col('#fff4e0'), scatola(.025, .26, .05, .01).tr(.20, .95, .05).col('#ff6fa5')]; return ao(unisci(P), .6, 32, passo=.004, mxs=2)
 def stendardo_palo(): P = [tornio(raccorda([(.13, 0), (.13, .10), (.06, .18), (.05, 3.5), (.09, 3.55), (0, 3.68)], .02, 2), 10, 30).col('#5b4a86', '#8f7fcf').mat(METALLO).lucido(.3), stendardo(1.9, .72).tr(0, 3.30, .10), tubo([(0, 3.33, 0), (0, 3.33, .10)], .025, 5).col(OTTONE)]; return ao(unisci(P), 1.2, 32, passo=.01, mxs=2)
 def tutti():
-    return dict(casa0=lambda: casa(0), casa1=lambda: casa(1), casa2=lambda: casa(2), casa3=torre, casa4=razzo, cupola=cupola, osservatorio=osservatorio, sartoria=lambda: bottega(0), emporio=lambda: bottega(1), lampione=lampione, paletto=paletto_luce, panchina=panchina, staccionata=staccionata, ponte=ponte_corda, ponte_pietra=ponte_pietra, molo=molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=fontana, bacheca=bacheca, palco=palco, soglia=soglia, capsula=capsula, cartello=cartello, posta=cassetta_posta, stendardo=stendardo_palo, cassa=lambda: ao(cassa(), .6, 32), barile=lambda: ao(barile(), .6, 32))
+    return dict(casa0=Y.bitcoin, casa1=lambda: casa(1), casa2=lambda: casa(2), casa3=torre, casa4=razzo, cupola=cupola, osservatorio=osservatorio, sartoria=lambda: bottega(0), emporio=lambda: bottega(1), lampione=lambda: Y.lampione(), lampione2=lambda: Y.lampione('#d79bff', '#b45cff', (.72, .42, 1.), 'lampione2', 'lumaca'), paletto=Y.paletto, panchina=panchina, staccionata=staccionata, ponte=ponte_corda, ponte_pietra=ponte_pietra, molo=molo, arco=arco_rift, guglia1=lambda: guglia(1), guglia2=lambda: guglia(5, 5.2, 1.5), fontana=fontana, bacheca=bacheca, palco=palco, soglia=soglia, capsula=capsula, cartello=cartello, posta=cassetta_posta, stendardo=stendardo_palo, cassa=lambda: ao(cassa(), .6, 32), barile=lambda: ao(barile(), .6, 32))
 GRANDI = ('casa0', 'casa1', 'casa2', 'casa3', 'casa4', 'cupola', 'osservatorio', 'sartoria', 'emporio', 'arco', 'ponte', 'ponte_pietra', 'molo', 'palco', 'soglia', 'capsula')
 def dentro(m, d=.045): m.p = m.p - m.n * d; return m # la sagoma d'ombra sta appena sotto la superficie vera
 def senza(m, d):
     """toglie i pezzi staccati più piccoli di d metri: da lontano non si vedono"""
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
     _, q = np.unique(np.round(m.p, 4), axis=0, return_inverse=True); q = q.ravel(); t = q[m.t]; n = q.max() + 1; e = np.r_[t[:, :2], t[:, 1:]]; _, g = cc(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), False); g = g[q]; k = g.max() + 1; lo = np.full((k, 3), 9e9); hi = -lo; np.minimum.at(lo, g, m.p); np.maximum.at(hi, g, m.p); return pezzo(m, (np.linalg.norm(hi - lo, axis=1) > d)[g[m.t[:, 0]]])
-def kit(P, solo=None):
+def cuoci(n):
+    """un modello con i suoi livelli di dettaglio; torna anche luci, vetri e ologrammi, perché si lavora in più processi"""
     import time
-    for n, f in tutti().items():
-        if solo and n not in solo: continue
-        t = time.time(); m = f(); L = [m]; 
-        if n in ('casa3', 'casa4'): L += [senza(m, .13).semplifica(.27, .045, .22), senza(m, .42).semplifica(.10, .20, .06), dentro(senza(m, .5).grezzo(700))]
-        elif len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
-        elif len(m.t) > 180: L += [m.copia().semplifica(.35, .10, .10), m.copia().grezzo(70)]
-        # l'ultimo livello serve solo per le ombre
-        P.mesh(n, *L, om=len(L) - 1); print(f'{n:14s} {[len(x.t) for x in L]}  {time.time() - t:.1f}s', flush=True)
+    t = time.time(); m = tutti()[n](); L = [m]
+    if n in ('casa3', 'casa4', *Y.EDIFICI): q = 11000 / max(len(m.t), 38000); L += [senza(m, .13).semplifica(q, .09, .16), senza(m, .55).grezzo(3400, .10), dentro(senza(m, .5).grezzo(700))]
+    elif len(m.t) > 700: L += [m.copia().semplifica(.30, .035, .25), m.copia().semplifica(.075, .20, .06), dentro(m.copia().grezzo(700 if len(m.t) > 5000 else 260))]
+    elif len(m.t) > 180: L += [m.copia().semplifica(.35, .10, .10), m.copia().grezzo(70)]
+    return n, L, {**LUCI, **Y.LUCI}.get(n), Y.VETRO.get(n), Y.OLO.get(n), time.time() - t
+def kit(P, solo=None):
+    from multiprocessing import Pool; N = [n for n in tutti() if not solo or n in solo]; peso = lambda n: -(n in GRANDI)
+    with Pool(4) as pool: R = {r[0]: r for r in pool.imap_unordered(cuoci, sorted(N, key=peso))}
+    for n in N:
+        _, L, lu, ve, ol, t = R[n]; P.mesh(n, *L, om=len(L) - 1) # l'ultimo livello serve solo per le ombre
+        if lu: LUCI[n] = lu
+        if ve is not None: P.mesh(n + '_v', ve)
+        if ol: Y.OLO[n] = ol
+        print(f'{n:14s} {[len(x.t) for x in L]}  {t:.1f}s', flush=True)
     return P
 if __name__ == '__main__':
     import sys
-    P = Pacco(); kit(P, sys.argv[2:] or None); P.dati('luci', np.array([[list(LUCI).index(k), *l[:4], *l[4], l[5]] for k in LUCI for l in LUCI[k]], 'f4'), nomi=list(LUCI)); print(P.scrivi(sys.argv[1]))
+    P = Pacco(); kit(P, sys.argv[2:] or None); [P.mesh(n, m) for n, m in Y.ologrammi().items()]; P.dati('olo', np.zeros(1, 'u1'), tab=Y.OLO); P.dati('luci', np.array([[list(LUCI).index(k), *l[:4], *l[4], l[5]] for k in LUCI for l in LUCI[k]], 'f4'), nomi=list(LUCI)); print(P.scrivi(sys.argv[1]))

@@ -8,10 +8,10 @@ def q(x, z): k = liv(x, z); return W.H[k] if k else 0.
 def metti(m, x, z, r=0, y=None, k=1., c=None, **e): o = dict(m=m, p=[round(float(x), 2), round(float(q(x, z) if y is None else y), 2), round(float(z), 2)], r=round(float(r), 1)); o.update({} if k == 1 else dict(k=k)); o.update({} if c is None else dict(c=c)); o.update(e); O.append(o); return o
 # edifici ------------------------------------------------------------------------------------------------------------
 metti('cupola', -22.5, -15.5, 0, id='colonia'); metti('sartoria', -28.4, 11.5, 90, id='sartoria'); metti('emporio', -27.6, 20.5, 90, id='emporio'); metti('bacheca', -17.4, 3.6, -50, id='bacheca'); metti('fontana', -22, 0, 0, id='fontana'); metti('capsula', -20, 38.4, 0, id='capsula'); metti('osservatorio', 24, -55.4, 0, id='osservatorio'); metti('palco', 38.6, -22.2, -20, id='palco'); metti('soglia', -54.6, -11.4, 60, id='soglia')
-CASE = [('casa0', -42.6, -6.6, 90, ['f9ecd6', 'ff8a78', '4fb7a8', 'ffc7dd']), ('casa1', -35.2, 13.0, 200, ['eee4fc', '7d6fe0', 'ff9f5a', 'ffb9d9']), ('casa2', -49.8, 8.6, 60, ['fff3dc', 'ffc65c', 'a06fe0', 'ffe0ec']), ('casa0', -34.6, -10.6, -90, ['e2f5ee', '3fb8a6', 'ff8a78', 'ffe2a8']), ('casa1', -56.4, 17.8, 90, ['ffe6ee', 'f07fb4', '5a8fe0', 'fff0c8']), ('casa2', -45.8, 18.6, 180, ['e6eefc', '5f9df0', 'ffb84f', 'ffd3e6'])]
+CASE = [('casa0', -42.6, -6.6, 90, ['34323a', '2a282f', '26242b', 'f7902a']), ('casa1', -35.2, 13.0, 200, ['eee4fc', '7d6fe0', 'ff9f5a', 'ffb9d9']), ('casa2', -49.8, 8.6, 60, ['fff3dc', 'ffc65c', 'a06fe0', 'ffe0ec']), ('casa3', -34.6, -10.6, -90, ['e2f5ee', '3fb8a6', 'ff8a78', 'ffe2a8']), ('casa1', -56.4, 17.8, 90, ['ffe6ee', 'f07fb4', '5a8fe0', 'fff0c8']), ('casa2', -45.8, 18.6, 180, ['e6eefc', '5f9df0', 'ffb84f', 'ffd3e6'])]
 for i, (m, x, z, r, c) in enumerate(CASE):
     metti(m, x, z, r, c=c, id=f'casa{i + 1}'); d, f = W.rot2(r); a = np.array([x, z]); D = 2.55 if m == 'casa2' else 2.2; p = a + d * (D + 1.5) + f * 1.55; metti('posta', *p, r, c=['ffffff', 'ffffff', 'ffffff', c[1]])
-    for s in (-1, 1): # staccionata ai due lati del giardino
+    for s in (-1, 1) if m != 'casa0' else (): # staccionata ai due lati del giardino
         for t in (.0, 2.0): b = a + f * s * (3.55 if m != 'casa2' else 3.45) + d * (t + .7); metti('staccionata', *b, r + 90)
         b = a + f * s * 2.55 + d * 3.72; metti('staccionata', *b, r)
 # ponti e molo ---------------------------------------------------------------------------------------------------------
@@ -32,11 +32,11 @@ S = W.sentieri(); T = S[0].union(S[1]); SC = shapely.union_all([W.rettangolo(s[:
 def buono(x, z, r): p = Point(x, z); return liv(x, z) > 0 and T.distance(p) > .12 and SC.distance(p) > .4 and all(np.hypot(x - o['p'][0], z - o['p'][2]) > {'cupola': 6.2, 'osservatorio': 5.4, 'palco': 4.6, 'capsula': 3.6, 'fontana': 3., 'soglia': 3.2, 'staccionata': 1.4}.get(o['m'], 4.4 if o['m'][:4] in ('casa', 'sart', 'empo') and o['m'] != 'cassa' else .9) for o in O if not o['m'].startswith('guglia')) and all(np.hypot(x - a, z - b) > r for a, b in messi) and min(b.distance(p) for b in Te.L_BORDI.values()) > .55
 Te.L_BORDI = {k: v.boundary for k, v in Te.L.items()}
 for t, w, P in W.SENTIERI:
-    L = LineString(P); n = 'lampione' if t == 0 else 'paletto'; passo = 7.6 if t == 0 else 6.4; d = 1.2
+    L = LineString(P); n = ('lampione', 'lampione2')[len(messi) % 2] if t == 0 else 'paletto'; passo = 7.6 if t == 0 else 6.4; d = 1.2
     while d < L.length:
         for prova in (lato, -lato):
             a, b = L.interpolate(max(d - .3, 0)), L.interpolate(min(d + .3, L.length)); v = np.array([b.x - a.x, b.y - a.y]); v /= np.linalg.norm(v) + 1e-9; c = L.interpolate(d); s = np.array([v[1], -v[0]]) * prova * (w / 2 + .50); x, z = c.x + s[0], c.y + s[1]
-            if buono(x, z, passo * .8): g = math.degrees(math.atan2(s[1], -s[0])); metti(n, x, z, g if n == 'lampione' else 0); messi.append((x, z)); lato = -prova; d += passo - 1.2; break
+            if buono(x, z, passo * .8): g = math.degrees(math.atan2(s[1], -s[0])); metti(n, x, z, g if n != 'paletto' else 0); messi.append((x, z)); lato = -prova; d += passo - 1.2; break
         d += 1.2
 if __name__ == '__main__':
     json.dump(dict(oggetti=O), open(sys.argv[1], 'w'), separators=(',', ':')); from collections import Counter; print(len(O), dict(Counter(o['m'] for o in O)))

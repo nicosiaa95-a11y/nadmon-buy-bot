@@ -4,7 +4,7 @@ import { Persona } from '../motore/persona.js';
 import { wrap, emit } from '../core/util.js';
 const cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, sm = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), RAD = Math.PI / 180;
 /** distanza della porta dal centro del modello */
-export const PORTE = { casa0: 2.24, casa1: 2.24, casa2: 2.56, casa3: 2.24, casa4: 2.24, sartoria: 2.88, emporio: 2.88, cupola: 4.22, osservatorio: 3.2, capsula: 2.38 };
+export const PORTE = { casa0: 2.5, casa1: 2.24, casa2: 2.56, casa3: 2.24, casa4: 2.24, sartoria: 2.88, emporio: 2.88, cupola: 4.22, osservatorio: 3.2, capsula: 2.38 };
 export const porta = o => { const a = o.r * RAD, s = Math.sin(a), c = Math.cos(a), d = PORTE[o.m] || 2.3, P = q => ({ x: o.p[0] + s * (d + q), z: o.p[2] + c * (d + q) }); return { fuori: P(.62), dentro: P(-.55), yaw: a }; };
 export class Passante {
   constructor(V, look, { seme = Math.random() * 100, passo = 1.45 } = {}) {

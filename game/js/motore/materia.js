@@ -44,7 +44,7 @@ uniform sampler2D uArte;
 #endif
 // il legno dipinto lascia intravedere appena le venature, quello naturale le mostra tutte
 vec3 tinto(vec3 c,vec3 t,float st){ if(st==5.){ float w=smoothstep(.0,.10,min(c.r-c.g,c.g-c.b))*smoothstep(.98,.78,c.g); t=mix(vec3(.5)+(t-.5)*.26,t,w);} return c*t*2.; }
-void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,ao=vC.a; vec4 t; vec3 g;
+void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),luce=vE.z/255.,luc=vE.w/255.,luc0=luc,ao=vC.a; vec4 t; vec3 g;
 #ifdef RIFL
  if(vW.y<uSpec.y-.01)discard;
 #endif
@@ -80,7 +80,8 @@ void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float st=floor(vE.x+.5),
 #ifdef STANZA
  if(st==20.&&uPavi.z>.5){ float f=1.-s01(dot(N,V)); f*=f; vec2 p=gl_FragCoord.xy*uPx,k=uPx*(2.5+uPavi.w*5.); p.y+=(t.a-.5)*uPavi.w*.030; p.x+=(t.g-.5)*uPavi.w*.012; vec3 r=lin((texture(uRifl,p+k).rgb+texture(uRifl,p-k).rgb+texture(uRifl,p+vec2(k.x,-k.y)).rgb+texture(uRifl,p+vec2(-k.x,k.y)).rgb)*.25); c+=r*uPavi.x*(.30+1.2*f)*(.5+.5*t.a)*ao; }
 #endif
- float acc=luce*(LUCE_G+(1.-LUCE_G)*uNotte); c=mix(c,alb*(1.45+.35*uNotte)*(1.-.30*vetro),s01(acc)); acc*=1.-.42*vetro; c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
+ // i tubi al neon (luce piena, senza lucido) hanno il cuore chiaro e il colore sui bordi
+ float neon=step(.90,luce)*step(luc0,.06)*step(st,.5),lg=mix(LUCE_G,.80,neon),acc=luce*(lg+(1.-lg)*uNotte); vec3 lc=alb*(1.45+.35*uNotte)*(1.-.30*vetro); if(neon>.5){float q=s01(dot(N,V)); q*=q; lc=mix(alb*1.18,alb*.92+.24,q*q*.75);} c=mix(c,lc,s01(acc)); acc*=1.-.42*vetro; c=nebbia(c,vW); o=vec4(gam(tono(c)),s01(acc)*.9);
 #ifdef VELO // davanti a chi gioca: gli alberi si velano tutti, pareti e tetti si aprono in un cerchio sfumato; ciò che è addosso alla telecamera svanisce
  vec2 bq=(gl_FragCoord.xy-uBuco.xy)/max(uBuco.z,1.); float via=smoothstep(6.4,3.2,1./gl_FragCoord.w)*.96;
 #if VELO==2
@@ -106,7 +107,7 @@ export const lascia = m => { tutti.delete(m); m.dispose(); };
 /** var: {IST,OSSA,VENTO,SUOLO,OGG,VELO,FONDO,STANZA,ARTE,SPENTO,lato}. VELO = trasparenza dolce (1 cerchio, 2 tutto), con FONDO che prima ne scrive la sola profondità. LUCE_G = quanta luce propria resta di giorno */
 export function materia(v = {}) {
   const k = JSON.stringify(v), solo = v.OGG || v.ARTE, h = cache.get(k); if (h && !solo) return h;
-  const def = { LUCE_G: (v.LUCE_G ?? .25).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL', 'VELO', 'STANZA', 'ARTE', 'SPENTO']) if (v[n]) def[n] = +v[n];
+  const def = { LUCE_G: (v.LUCE_G ?? .45).toFixed(2), OMBRE: OPZ.OMBRE }; for (const n of ['IST', 'OSSA', 'VENTO', 'SUOLO', 'OGG', 'RIFL', 'VELO', 'STANZA', 'ARTE', 'SPENTO']) if (v[n]) def[n] = +v[n];
   const un = { ...U }; if (v.SUOLO) un.uRumo = UA0.uRumo; if (v.STANZA) Object.assign(un, UST); if (v.ARTE) un.uArte = { value: null }; if (v.OGG) un.uOgg = { value: new T.Vector4(0, 0, 0, 0) };
   const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, defines: def, uniforms: un, side: v.lato === 2 ? T.DoubleSide : T.FrontSide }); if (v.VELO) { m.transparent = true; m.depthWrite = false; m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; if (v.FONDO) { m.fragmentShader = 'precision mediump float; out vec4 o; void main(){o=vec4(0.);}'; m.colorWrite = false; m.depthWrite = true; m.blending = T.NoBlending; } } m.userData.v = v; tutti.add(m); if (!solo) cache.set(k, m); return m;
 }
