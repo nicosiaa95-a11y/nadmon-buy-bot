@@ -6,6 +6,7 @@ import { materia, materiaOmbra } from './materia.js';
 import { matAcqua, creaCielo, creaZampilli, orizzonte, UA } from './acqua.js';
 import { materiaVetro, creaOlogrammi } from './neon.js';
 import { Sfera } from './occhi.js';
+import { Citta } from './citta.js';
 export const CHIOME = [[0x4a2fa0, 0x9c62e4, 0xe6b8ff], [0x5c2a9c, 0xc05fdc, 0xffb4f2], [0x33309c, 0x6a68ea, 0xb4c4ff], [0x7a2c94, 0xe066c4, 0xffc6ee], [0x14486e, 0x2e9aa8, 0x92f6e8], [0x6a3a86, 0xd87a9a, 0xffd0b0]];
 export const PINI = [[0x121b44, 0x245a72, 0x58a8a0], [0x1c1650, 0x3f3590, 0x8478d8]];
 export const FIORI = [[0xe9dcff, 0xffd95e], [0xff7ad8, 0xfff0a0], [0xa27cff, 0x4a2f9e], [0x5fe6ff, 0x2f6fd0]];
@@ -15,8 +16,8 @@ const p2 = (x, z, dx, dz, f, l) => [x + dx * l + dz * f, z + dz * l - dx * f], D
 export class Mondo {
   constructor(R, base) { this.R = R; this.base = base; this.pk = {}; this.gruppi = []; this.luci = []; this.oggetti = []; this.posti = {}; }
   async carica(avanza = () => { }) {
-    const b = this.base; let n = 0; const p = q => q.then(x => (avanza(++n / 10), x)); const [mat, terra, verde, semina, mappe, vie, rumo, casa, luoghi, altri] = await Promise.all([p(strati(b, 17, this.R.q.mat < 1)), p(apri(b + 'terra.txt')), p(apri(b + 'verde.txt')), p(apri(b + 'semina.txt')), p(immagine(b + 'mappe.webp')), p(immagine(b + 'vie.webp')), p(tela(b + 'acqua.webp', { rip: true })), p(apri(b + 'case.txt')), p(fetch(b + 'luoghi.json').then(r => r.json())), p(Promise.all((this.extra || []).map(x => apri(b + x + '.txt'))))]);
-    U.uMat.value = mat; UA.uRumo.value = rumo; this.pk = { terra, verde, semina, casa }; (this.extra || []).forEach((x, i) => this.pk[x] = altri[i]); this._suolo(mappe, vie); this._letto(terra); this._terra(terra); this._acqua(terra); this._semina(semina, verde); this._edifici(luoghi, casa); this.R.acque.add(this.zampilli = creaZampilli(this.posti.fontana)); if (casa.ha('occhi')) this.sfera = new Sfera(this.R, casa, this.posti.fontana.p); this.lampade(); this.cielo = creaCielo(); this.R.scena.add(this.cielo); this.R.rifl.add(creaCielo()); /* anche allo specchio: pianeta e torri nell'acqua e sulle lastre */ return this;
+    const b = this.base; let n = 0; const p = q => q.then(x => (avanza(++n / 11), x)); const [mat, terra, verde, semina, mappe, vie, rumo, casa, luoghi, citta, altri] = await Promise.all([p(strati(b, 17, this.R.q.mat < 1)), p(apri(b + 'terra.txt')), p(apri(b + 'verde.txt')), p(apri(b + 'semina.txt')), p(immagine(b + 'mappe.webp')), p(immagine(b + 'vie.webp')), p(tela(b + 'acqua.webp', { rip: true })), p(apri(b + 'case.txt')), p(fetch(b + 'luoghi.json').then(r => r.json())), p(apri(b + 'citta.txt')), p(Promise.all((this.extra || []).map(x => apri(b + x + '.txt'))))]);
+    U.uMat.value = mat; UA.uRumo.value = rumo; this.pk = { terra, verde, semina, casa }; (this.extra || []).forEach((x, i) => this.pk[x] = altri[i]); this._suolo(mappe, vie); this._letto(terra); this._terra(terra); this._acqua(terra); this._semina(semina, verde); this._edifici(luoghi, casa); this.R.acque.add(this.zampilli = creaZampilli(this.posti.fontana)); if (casa.ha('occhi')) this.sfera = new Sfera(this.R, casa, this.posti.fontana.p); this.lampade(); this.citta = new Citta(this.R, citta); this.cielo = creaCielo(); this.R.scena.add(this.cielo); this.R.rifl.add(creaCielo()); /* anche allo specchio: pianeta e torri nell'acqua e sulle lastre */ return this;
   }
   /** ombra ambientale e chiazze (una colonna di due mappe grigie), distanza e tipo dei sentieri (senza perdita): quattro canali di una texture */
   _suolo(im, vie) {
@@ -113,6 +114,7 @@ export class Mondo {
       }
       for (let l = 0; l < nl; l++) manda(L[l], CNT[l]); if (G.vt) { manda(G.vt, nv); if (nv) G.va.needsUpdate = true; } if (G.o) manda(G.o, no); if (G.s) manda(G.s, ns); if (G.b) { manda(G.b[0], nb); G.b[1].count = nb; G.b[1].visible = nb > 0; if (nb) G.v.needsUpdate = true; }
     }
+    this.citta?.scegli(FR, K, D, q.rif > .4);
     const F = this.sfera; if (F) { const p = F.c, d = Math.hypot(p.x - c.x, p.z - c.z); F.mostra(d < lon && (d < 16 || vis(p.x, p.y, p.z, 1.9))); const om = ombra(p.x, p.y, p.z, 1.9); for (const o of F.pezzi) { o.userData.noOm = !om; o.userData.noRif = !(lg || pv && d < 30); } if (occhio && F.copre(c, occhio)) cop = true; if (dt < 1) F.passo(dt, occhio || c); }
     this.coperto = cop;
   }
